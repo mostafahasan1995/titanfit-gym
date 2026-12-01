@@ -32,7 +32,7 @@ public sealed class FirstRunSetupTests(ApiFactory fx) : IClassFixture<ApiFactory
 
 public sealed class AuthTests(ApiFactory fx) : IClassFixture<ApiFactory>
 {
-    private static readonly string[] AnonymousRoutes = ["/health", "/api/auth/login", "/api/setup/status", "/api/setup/admin"];
+    private static readonly string[] AnonymousRoutes = ["/health", "/api/auth/login", "/api/setup/status", "/api/setup/admin", "/api/exchange-rates/reminder"];
 
     [Fact]
     public void Every_endpoint_states_who_may_call_it()
