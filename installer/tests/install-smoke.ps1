@@ -374,8 +374,29 @@ try {
     Assert-True ($registered.Count -gt 0 -and $registered[0] -ge $bundled) "VC++ runtime x64 registered: $($registered -join ', ') (bundled $bundled)"
     Assert-True (-not (Test-Path "$appDir\Reception\vc_redist.x64.exe") -and -not (Test-Path "$appDir\Setup\vc_redist.x64.exe")) 'vc_redist.x64.exe not left in the program folder'
 
-    Assert-SelfTest "$appDir\Reception\Gym.Reception.exe" @('OpenCV native library', 'Camera frame to member code', 'Member QR image', 'Check-in sounds')
-    Assert-SelfTest "$appDir\Cafeteria\Gym.Cafeteria.exe" @('Receipt drawing', 'Receipt print document')
+    # The station apps' encrypted local databases (local-first): the setup locked the folder; each self-test opens or
+    # creates its app's database with the DPAPI key of this PC (SQLCipher), and checks a wrong key is refused.
+    $localDir = Join-Path $dataRoot 'local'
+    Assert-True (Test-Path $localDir) '%ProgramData%\TitanFit\local created by the station setup'
+    $localAcl = Get-Acl $localDir
+    Assert-True ($localAcl.AreAccessRulesProtected) 'the local folder does not inherit permissions'
+    $localSids = Get-Sids $localDir
+    Assert-True (($localSids -join ',') -eq 'S-1-5-18,S-1-5-32-544,S-1-5-4') "the local folder: only SYSTEM, Administrators and Interactive ($($localSids -join ','))"
+    Assert-True (-not ($localSids | Where-Object { $_ -in 'S-1-1-0', 'S-1-5-11', 'S-1-5-32-545', 'S-1-5-2' })) 'the local folder: not Everyone, Authenticated Users, Users or Network'
+
+    Assert-SelfTest "$appDir\Reception\Gym.Reception.exe" @('OpenCV native library', 'Camera frame to member code', 'Member QR image', 'Check-in sounds', 'Local database (encrypted)')
+    Assert-SelfTest "$appDir\Cafeteria\Gym.Cafeteria.exe" @('Receipt drawing', 'Receipt print document', 'Local database (encrypted)')
+    $plainHeader = [Text.Encoding]::ASCII.GetBytes("SQLite format 3`0")
+    foreach ($db in 'reception.db', 'cafeteria.db') {
+        $file = Join-Path $localDir $db
+        Assert-True (Test-Path $file) "$db created by the self-test"
+        $head = New-Object byte[] 16
+        $stream = [IO.File]::Open($file, 'Open', 'Read', 'ReadWrite')
+        try { $null = $stream.Read($head, 0, 16) } finally { $stream.Dispose() }
+        Assert-True (-not [Linq.Enumerable]::SequenceEqual([byte[]]$head, [byte[]]$plainHeader)) "$db is encrypted (no plain SQLite header)"
+        Assert-True (((Get-Sids $file) -join ',') -eq 'S-1-5-18,S-1-5-32-544,S-1-5-4') "$db has the folder's permissions"
+    }
+    Assert-True (Test-Path (Join-Path $localDir 'station.key')) 'the database key (DPAPI, this PC only) is in the local folder'
 
     # 4. Uninstall ----------------------------------------------------------------------------------------------
     Write-Step '4. Uninstall station and server (silent)'
@@ -389,7 +410,7 @@ try {
     Assert-True (-not (Get-NetFirewallRule -Name 'TitanFit-Server-TCP-5080' -ErrorAction SilentlyContinue)) 'firewall rule removed'
     Assert-True ($null -eq (Get-ReminderStart)) 'the rate reminder logon start removed (HKLM Run)'
     Assert-True (-not (Test-Path "$appDir\Server\Gym.Api.exe") -and -not (Test-Path "$pgBin\postgres.exe")) 'server and PostgreSQL program files removed'
-    foreach ($kept in 'pgdata\PG_VERSION', 'server.json', 'database-admin.json', 'keys\jwt-signing.key', 'station.json', "backups\$($backup.Body.fileName)") {
+    foreach ($kept in 'pgdata\PG_VERSION', 'server.json', 'database-admin.json', 'keys\jwt-signing.key', 'station.json', 'local\reception.db', 'local\station.key', "backups\$($backup.Body.fileName)") {
         Assert-True (Test-Path (Join-Path $dataRoot $kept)) "kept: %ProgramData%\TitanFit\$kept"
     }
 

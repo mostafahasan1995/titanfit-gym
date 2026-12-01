@@ -36,6 +36,12 @@ public partial class AppShell : UserControl
         NavList.ItemsSource = navItems;
         ThemeToggle.ThemeRequested += (_, theme) => ThemeRequested?.Invoke(this, theme);
         PropertyChangedEventManager.AddHandler(ExchangeRates.Current, OnRateChanged, string.Empty);
+        if (context.Sync is { } sync)
+        {
+            // Raised by the sync engine on its own thread.
+            PropertyChangedEventManager.AddHandler(sync, OnSyncChanged, string.Empty);
+        }
+
         ApplyLanguage();
     }
 
@@ -133,6 +139,7 @@ public partial class AppShell : UserControl
         UpdateHeader();
         SetLiveStatus(liveStatus);
         UpdateRate();
+        UpdateSync();
 
         foreach (var view in views.Values.OfType<IShellPage>())
         {
@@ -180,6 +187,12 @@ public partial class AppShell : UserControl
     internal void SetLiveStatus(LiveStatus status)
     {
         liveStatus = status;
+        if (Context.Sync is not null)
+        {
+            UpdateSync();
+            return;
+        }
+
         var (brush, text) = status switch
         {
             LiveStatus.Connected => ("Brush.Good", CommonText.LiveConnected),
@@ -189,6 +202,135 @@ public partial class AppShell : UserControl
         };
         LiveDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, brush);
         LiveText.Text = text.For(UiLanguage.Current);
+    }
+
+    /// <summary>
+    /// A local-first station (Reception, Cafeteria): the status chip says online / offline and how many changes wait on
+    /// this PC; the banner says the PC works offline and how many changes the server refused (with the list).
+    /// </summary>
+    internal void UpdateSync()
+    {
+        if (Context.Sync is not { } sync)
+        {
+            return;
+        }
+
+        var language = UiLanguage.Current;
+        var online = sync.IsOnline || (liveStatus == LiveStatus.Connected && sync.PendingCount == 0);
+        var pending = sync.PendingCount;
+        var (brush, text) = (online, pending) switch
+        {
+            (true, 0) when sync.IsSyncing => ("Brush.Good", SyncText.Syncing.For(language)),
+            (true, 0) => ("Brush.Good", SyncText.Online.For(language)),
+            (true, _) => ("Brush.Warning", SyncText.OnlinePending.Format(language, pending)),
+            (false, 0) => ("Brush.Bad", SyncText.Offline.For(language)),
+            _ => ("Brush.Bad", SyncText.OfflinePending.Format(language, pending)),
+        };
+        LiveDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, brush);
+        LiveText.Text = BidiText.FixNumbers(text, language);
+        var lastSync = sync.LastSyncAt is { } at ? SyncText.LastSync.Format(language, DateText.DateAndTime(at, language)) : SyncText.NeverSynced.For(language);
+        LiveBorder.ToolTip = BidiText.FixNumbers(lastSync, language);
+        AutomationProperties.SetName(LiveBorder, SyncText.SyncStatus.For(language));
+
+        var attention = sync.Attention.Count;
+        if (attention > 0)
+        {
+            SyncBannerText.Text = BidiText.FixNumbers(SyncText.AttentionBanner.Format(language, attention), language);
+            SyncBanner.SetResourceReference(Border.BackgroundProperty, "Brush.BadSoft");
+            SyncBanner.SetResourceReference(Border.BorderBrushProperty, "Brush.BadLine");
+            SyncBannerIcon.SetResourceReference(Controls.Icon.ForegroundProperty, "Brush.Bad");
+            AttentionButton.Content = SyncText.ShowList.For(language);
+            AttentionButton.Visibility = Visibility.Visible;
+            SyncBanner.Visibility = Visibility.Visible;
+        }
+        else if (!online)
+        {
+            SyncBannerText.Text = pending > 0
+                ? BidiText.FixNumbers(SyncText.OfflineBannerPending.Format(language, pending), language)
+                : SyncText.OfflineBanner.For(language);
+            SyncBanner.SetResourceReference(Border.BackgroundProperty, "Brush.WarningSoft");
+            SyncBanner.SetResourceReference(Border.BorderBrushProperty, "Brush.WarningLine");
+            SyncBannerIcon.SetResourceReference(Controls.Icon.ForegroundProperty, "Brush.Warning");
+            AttentionButton.Visibility = Visibility.Collapsed;
+            SyncBanner.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            SyncBanner.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    /// <summary>The changes the server refused: what, who, when and why; each can be marked as handled.</summary>
+    internal Task ShowAttentionAsync()
+    {
+        if (Context.Sync is not { } sync)
+        {
+            return Task.CompletedTask;
+        }
+
+        var list = new StackPanel();
+        void Fill()
+        {
+            list.Children.Clear();
+            var language = UiLanguage.Current;
+            if (sync.Attention.Count == 0)
+            {
+                list.Children.Add(new TextBlock { Text = SyncText.AttentionEmpty.For(language), Style = (Style)FindResource("Text.Body") });
+                return;
+            }
+
+            foreach (var item in sync.Attention)
+            {
+                list.Children.Add(AttentionRow(item, language, async () =>
+                {
+                    await sync.DismissAsync(item.OpId).ConfigureAwait(true);
+                    Fill();
+                }));
+            }
+        }
+
+        Fill();
+        return Context.Ui.ShowDialogAsync(new DialogRequest
+        {
+            Title = SyncText.AttentionTitle,
+            Message = SyncText.AttentionText,
+            Content = list,
+            PrimaryText = CommonText.Close,
+            SecondaryText = null,
+            Width = 640,
+        });
+    }
+
+    private FrameworkElement AttentionRow(AttentionItem item, AppLanguage language, Func<Task> dismiss)
+    {
+        var card = new Border { Margin = new Thickness(0, 0, 0, 10) };
+        card.SetResourceReference(StyleProperty, "Card.Inset");
+        var panel = new DockPanel();
+        var handled = new Button { Content = SyncText.MarkHandled.For(language), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        handled.SetResourceReference(StyleProperty, "Button.Secondary");
+        handled.Click += async (_, _) => await dismiss().ConfigureAwait(true);
+        DockPanel.SetDock(handled, Dock.Right);
+        panel.Children.Add(handled);
+
+        var text = new StackPanel();
+        var what = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        what.SetResourceReference(StyleProperty, "Text.Strong");
+        BidiText.SetText(what, string.IsNullOrWhiteSpace(item.Summary)
+            ? SyncText.KindLabel(item.Kind).For(language)
+            : SyncText.KindLabel(item.Kind).For(language) + ": " + item.Summary);
+        text.Children.Add(what);
+        var why = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+        why.SetResourceReference(StyleProperty, "Text.Body");
+        why.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Bad");
+        why.Text = ErrorText.Describe(new GymApiException(System.Net.HttpStatusCode.BadRequest, item.Code, item.Message ?? item.Code ?? ""), language);
+        text.Children.Add(why);
+        var who = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+        who.SetResourceReference(StyleProperty, "Text.Caption");
+        who.Text = BidiText.FixNumbers(SyncText.MadeBy.Format(language, item.StaffName ?? "", DateText.DateAndTime(item.At, language)), language);
+        text.Children.Add(who);
+        panel.Children.Add(text);
+        card.Child = panel;
+        return card;
     }
 
     /// <summary>
@@ -350,6 +492,10 @@ public partial class AppShell : UserControl
     }
 
     private void OnLogoutClick(object sender, RoutedEventArgs e) => LogoutRequested?.Invoke(this, EventArgs.Empty);
+
+    private async void OnAttentionClick(object sender, RoutedEventArgs e) => await ShowAttentionAsync().ConfigureAwait(true);
+
+    private void OnSyncChanged(object? sender, PropertyChangedEventArgs e) => _ = Dispatcher.InvokeAsync(UpdateSync);
 
     private void OnServerSettingsClick(object sender, RoutedEventArgs e) => ServerSettingsRequested?.Invoke(this, EventArgs.Empty);
 

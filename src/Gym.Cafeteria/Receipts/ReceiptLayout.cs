@@ -55,7 +55,7 @@ public sealed record ReceiptLayout(AppLanguage Language, IReadOnlyList<ReceiptRo
             new(ReceiptRowKind.Brand, BrandName),
             new(ReceiptRowKind.Title, CafeteriaText.ReceiptTitle.For(language)),
             new(ReceiptRowKind.Separator),
-            new(ReceiptRowKind.Info, CafeteriaText.ReceiptNumber.For(language), Number(receipt.Number)),
+            new(ReceiptRowKind.Info, CafeteriaText.ReceiptNumber.For(language), SyncText.ReceiptNumber(receipt.Number, receipt.LocalNumber, language)),
             new(ReceiptRowKind.Info, CafeteriaText.ReceiptDate.For(language), DateText.DateAndTime(receipt.At, language)),
             new(ReceiptRowKind.Info, CafeteriaText.ReceiptStation.For(language), receipt.Station),
             new(ReceiptRowKind.Info, CafeteriaText.ReceiptCashier.For(language), receipt.CashierName),

@@ -120,6 +120,10 @@ public static class SyncText
         "A shift can be closed only while the server can be reached, so the cash count includes every sale.",
         "لا يمكن إغلاق الوردية إلا عند الاتصال بالخادم، حتى يشمل عدّ النقد كل المبيعات.");
 
+    public static LocalText ShiftClosePendingShort { get; } = new(
+        "Some sales of this PC are not sent yet. The shift can be closed when they are sent.",
+        "بعض مبيعات هذا الجهاز لم تُرسل بعد. يمكن إغلاق الوردية بعد إرسالها.");
+
     public static LocalText ShiftClosePending { get; } = new(
         "{0} sales of this PC are not sent yet. The shift can be closed when they are sent.",
         "{0} عمليات بيع من هذا الجهاز لم تُرسل بعد. يمكن إغلاق الوردية بعد إرسالها.");
@@ -143,13 +147,19 @@ public static class SyncText
         _ => KindOther,
     };
 
-    /// <summary>The member number to show: "#00412", or "No. pending" for a member made offline (numbered by the server on sync).</summary>
-    public static string MemberNumber(int? memberNo, string? text, AppLanguage language) =>
-        memberNo is > 0 ? text ?? "" : MemberNoPending.For(language);
+    /// <summary>
+    /// The member number to show: "#00412", or "No. pending" for a member made offline on this PC (a provisional negative
+    /// number, "#-00003": the server gives the real one on sync).
+    /// </summary>
+    public static string MemberNumberText(string? text, AppLanguage language) =>
+        text is null || text.StartsWith("#-", StringComparison.Ordinal) ? MemberNoPending.For(language) : text;
 
-    /// <summary>The receipt number to show: the official one, or the station's own number while the sale waits.</summary>
+    /// <summary>
+    /// The receipt number to show: the official one ("1042"), or while a sale made offline waits for it, the station's own
+    /// number printed on the receipt ("7KQ2-00042 (offline)").
+    /// </summary>
     public static string ReceiptNumber(long number, string? localNumber, AppLanguage language) =>
         number > 0 || localNumber is null
-            ? "#" + number.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            ? number.ToString(System.Globalization.CultureInfo.InvariantCulture)
             : OfflineReceipt.Format(language, localNumber);
 }

@@ -103,6 +103,7 @@ public partial class DashboardPage : PageView
     private DashboardDto? dashboard;
     private SettingsDto? settings;
     private BackupStatusDto? backup;
+    private IReadOnlyList<AlertDto> alerts = [];
     private (decimal Memberships, decimal Private, decimal Cafeteria, DateOnly From, DateOnly To)? month;
     private bool loading;
 
@@ -193,8 +194,121 @@ public partial class DashboardPage : PageView
             backup = null; // an older server without backups: no banner
         }
 
+        try
+        {
+            alerts = await Context.Api.GetAlertsAsync(ct: ct).ConfigureAwait(true);
+        }
+        catch (GymApiException)
+        {
+            alerts = []; // an older server without the stations' sync: no alerts
+        }
+
         Show();
     }
+
+    /// <summary>The alerts from the stations' sync (owner's conflict rules, refused changes): the banner and its list.</summary>
+    private void ShowAlertsBanner(AppLanguage language)
+    {
+        if (alerts.Count == 0)
+        {
+            AlertsBanner.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        AlertsTitle.Text = alerts.Count == 1
+            ? AlertMessages.BannerOne.For(language)
+            : BidiText.FixNumbers(AlertMessages.BannerTitle.Format(language, NumberText.Format(alerts.Count)), language);
+        BidiText.SetText(AlertsText, string.Join(" · ", alerts.Take(3).Select(a => AlertMessages.Describe(a, language).Title)));
+        AlertsBanner.Visibility = Visibility.Visible;
+    }
+
+    private async Task ShowAlertsAsync()
+    {
+        var list = new System.Windows.Controls.StackPanel();
+        void Fill()
+        {
+            list.Children.Clear();
+            var language = Context.Language;
+            if (alerts.Count == 0)
+            {
+                list.Children.Add(new System.Windows.Controls.TextBlock { Text = AlertMessages.NoAlerts.For(language), Style = (Style)FindResource("Text.Body") });
+            }
+
+            foreach (var alert in alerts)
+            {
+                list.Children.Add(AlertRow(alert, language, async () =>
+                {
+                    await Context.Api.ResolveAlertAsync(alert.Id).ConfigureAwait(true);
+                    alerts = alerts.Where(a => a.Id != alert.Id).ToList();
+                    Fill();
+                    ShowAlertsBanner(Context.Language);
+                }));
+            }
+        }
+
+        Fill();
+        await Context.Ui.ShowDialogAsync(new DialogRequest
+        {
+            Title = AlertMessages.AlertsTitle,
+            Message = AlertMessages.AlertsText,
+            Content = list,
+            PrimaryText = CommonText.Close,
+            SecondaryText = null,
+            Width = 680,
+        }).ConfigureAwait(true);
+    }
+
+    private FrameworkElement AlertRow(AlertDto alert, AppLanguage language, Func<Task> seen)
+    {
+        var (title, text) = AlertMessages.Describe(alert, language);
+        var card = new System.Windows.Controls.Border { Margin = new Thickness(0, 0, 0, 10) };
+        card.SetResourceReference(StyleProperty, "Card.Inset");
+        var panel = new System.Windows.Controls.DockPanel();
+        var button = new System.Windows.Controls.Button { Content = AlertMessages.Seen.For(language), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        button.SetResourceReference(StyleProperty, "Button.Secondary");
+        button.Click += async (_, _) =>
+        {
+            try
+            {
+                await seen().ConfigureAwait(true);
+            }
+#pragma warning disable CA1031 // Shown as a toast; the list stays.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                Context.Ui.ShowError(ex);
+            }
+        };
+        System.Windows.Controls.DockPanel.SetDock(button, System.Windows.Controls.Dock.Right);
+        panel.Children.Add(button);
+        var lines = new System.Windows.Controls.StackPanel();
+        var head = new System.Windows.Controls.TextBlock { TextWrapping = TextWrapping.Wrap };
+        head.SetResourceReference(StyleProperty, "Text.Strong");
+        BidiText.SetText(head, title);
+        lines.Children.Add(head);
+        var body = new System.Windows.Controls.TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+        body.SetResourceReference(StyleProperty, "Text.Body");
+        body.Text = BidiText.FixNumbers(text, language);
+        lines.Children.Add(body);
+        var origin = new System.Windows.Controls.TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+        origin.SetResourceReference(StyleProperty, "Text.Caption");
+        origin.Text = BidiText.FixNumbers(AlertMessages.Origin(alert, language), language);
+        lines.Children.Add(origin);
+        panel.Children.Add(lines);
+        card.Child = panel;
+        return card;
+    }
+
+    /// <summary>Smoke screenshots: the list of the alerts from the stations.</summary>
+    internal async Task ShowAlertsForSmokeAsync()
+    {
+        await OnShownAsync(CancellationToken.None).ConfigureAwait(true);
+        _ = ShowAlertsAsync();
+    }
+
+    private async void OnAlertsClick(object sender, RoutedEventArgs e) => await ShowAlertsAsync().ConfigureAwait(true);
+
+    private void OnSyncChanged(SyncChangedEvent change) => RefreshSoon();
 
     private async Task RefreshAsync()
     {
@@ -293,6 +407,7 @@ public partial class DashboardPage : PageView
         LowEmpty.Visibility = low.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         ShowBackupBanner(language);
+        ShowAlertsBanner(language);
     }
 
     private void ShowBackupBanner(AppLanguage language)
@@ -377,6 +492,7 @@ public partial class DashboardPage : PageView
             live.StockChanged += OnStock;
             live.ProductChanged += OnProduct;
             live.SettingsChanged += OnSettings;
+            live.SyncChanged += OnSyncChanged;
         }
         else
         {
@@ -386,6 +502,7 @@ public partial class DashboardPage : PageView
             live.StockChanged -= OnStock;
             live.ProductChanged -= OnProduct;
             live.SettingsChanged -= OnSettings;
+            live.SyncChanged -= OnSyncChanged;
         }
     }
 

@@ -2,6 +2,8 @@ using System.Windows;
 using Gym.Client.Sample;
 using Gym.Domain;
 using Gym.Reception.Pages;
+using Gym.Infrastructure.Persistence;
+using Gym.Station;
 using Gym.UI;
 using Gym.UI.Shell;
 
@@ -55,7 +57,10 @@ internal static class ReceptionApp
             new("private-trainers-pay-syp-mode", "private-trainers", view => ((PrivateTrainersPage)view).ShowPaySampleAsync()),
             new("check-in-syp-mode", "check-in", _ => Task.CompletedTask),
         ],
-        SelfTestChecks = ReceptionSelfTest.Checks,
+        SelfTestChecks = [.. ReceptionSelfTest.Checks, new("Local database (encrypted)", () => StationApp.SelfTest(ModelScope.Reception))],
+
+        // Local-first (owner, 2026-12-01): this PC works on its own encrypted copy, also when the server cannot be reached.
+        OpenLocalFirst = settings => StationApp.Open(settings.ServerUri, ModelScope.Reception, [StaffRole.Reception, StaffRole.Admin]),
     };
 
     /// <summary>

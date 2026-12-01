@@ -114,6 +114,10 @@ public sealed class StationWindow : Window
         {
             return CommonText.WrongLogin;
         }
+        catch (GymApiException ex) when (ex.Code == "offline_login_unavailable")
+        {
+            return SyncText.OfflineLoginUnavailable;
+        }
 
         if (!AppRoles.CanUse(App.App, response.Staff.Role))
         {
@@ -189,6 +193,12 @@ public sealed class StationWindow : Window
         if (serverChanged)
         {
             api.SessionExpired -= OnSessionExpired;
+            if (api is IAsyncDisposable old)
+            {
+                // A local-first station: its database is closed and opened again with the new server address.
+                await old.DisposeAsync().ConfigureAwait(true);
+            }
+
             api = services.CreateApi(Settings);
             api.SessionExpired += OnSessionExpired;
             ShowLogin(context is null ? null : CommonText.SignInAgainNewServer);
@@ -199,6 +209,10 @@ public sealed class StationWindow : Window
             {
                 context.Station = Settings;
                 Shell?.UpdateStation();
+                if (api is ILocalFirstApi local)
+                {
+                    local.StationName = context.StationName;
+                }
             }
 
             Login?.ApplyLanguage();
@@ -255,6 +269,12 @@ public sealed class StationWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         StopLive();
+        if (api is IAsyncDisposable local)
+        {
+            // Stops the station's background sync (what waits stays in its outbox for the next start).
+            _ = local.DisposeAsync().AsTask();
+        }
+
         base.OnClosed(e);
     }
 
@@ -276,7 +296,13 @@ public sealed class StationWindow : Window
         context = new PageContext(App, api, live, new UserSession(response), Settings, Overlay, services.IsSample)
         {
             StationSaver = SaveStationSettings,
+            Sync = api is ILocalFirstApi localFirst ? localFirst.Sync : services.SampleSync,
         };
+        if (api is ILocalFirstApi local)
+        {
+            local.StationName = context.StationName;
+        }
+
         var shell = new AppShell(App, context);
         shell.LogoutRequested += (_, _) => ShowLogin(null);
         shell.ServerSettingsRequested += async (_, _) => await OpenServerSettingsAsync(firstRun: false).ConfigureAwait(true);
@@ -288,6 +314,20 @@ public sealed class StationWindow : Window
         shell.SetLiveStatus(live.Status);
         live.Connect();
         UpdateTitle();
+        if (api is ILocalFirstApi station)
+        {
+            // A new PC copies the server's data once (with the photos); afterwards this is a quick sync in the background.
+            var ready = await Overlay.RunBusyAsync(() => station.EnsureInitialSyncAsync(), SyncText.PreparingPc).ConfigureAwait(true);
+            if (!ready)
+            {
+                Overlay.Toast(SyncText.FirstSyncFailed, ToastKind.Warning);
+            }
+            else if (string.IsNullOrEmpty(response.Token))
+            {
+                Overlay.Toast(SyncText.SignedInOffline, ToastKind.Warning);
+            }
+        }
+
         await ExchangeRates.Current.RefreshAsync(api).ConfigureAwait(true);
         StartRateTimer();
         await shell.ShowPageAsync(App.Pages[0]).ConfigureAwait(true);

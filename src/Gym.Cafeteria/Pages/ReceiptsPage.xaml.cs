@@ -11,14 +11,15 @@ namespace Gym.Cafeteria.Pages;
 /// <summary>A sale in the receipts list.</summary>
 public sealed record SaleListItem(SaleSummaryDto Sale, AppLanguage Language)
 {
-    public string Title => BidiText.FixNumbers(CafeteriaText.ReceiptNumbered.Format(Language, Sale.Number), Language);
+    public string Title => BidiText.FixNumbers(CafeteriaText.ReceiptNumbered.Format(Language, SyncText.ReceiptNumber(Sale.Number, Sale.LocalNumber, Language)), Language);
 
     /// <summary>"18:42 · 3 items", and the pounds taken for a dollar sale paid in pounds.</summary>
     public string Detail => BidiText.FixNumbers(
         DateText.Time(Sale.At) + " · " + (Sale.ItemCount == 1
             ? CafeteriaText.OneItem.For(Language)
             : CafeteriaText.ItemCount.Format(Language, NumberText.Format(Sale.ItemCount)))
-        + (IsSyp ? " · " + Money.FormatSyp(Sale.PaidAmount, Language) : ""),
+        + (IsSyp ? " · " + Money.FormatSyp(Sale.PaidAmount, Language) : "")
+        + (Sale.Number > 0 && Sale.LocalNumber is { } local ? " · " + local : ""),
         Language);
 
     /// <summary>A sale in dollars paid in pounds (a sale in pounds is just pounds).</summary>

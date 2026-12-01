@@ -63,6 +63,14 @@ public static class ErrorText
 
     public static LocalText PageFailed { get; } = new("This screen could not load: {0}", "تعذّر تحميل هذه الشاشة: {0}");
 
+    public static LocalText NeedsServer { get; } = new(
+        "This needs the server, and it cannot be reached now. The rest works on this PC.",
+        "هذا الإجراء يحتاج الخادم، ولا يمكن الوصول إليه الآن. باقي العمل يتم على هذا الجهاز.");
+
+    public static LocalText MemberNotFound { get; } = new("This member does not exist (any more).", "هذا المشترك غير موجود.");
+
+    public static LocalText ProductInactive { get; } = new("This item is not for sale.", "هذا الصنف غير متاح للبيع.");
+
     private static readonly Dictionary<string, LocalText> ByCode = new(StringComparer.Ordinal)
     {
         ["invalid_login"] = CommonText.WrongLogin,
@@ -81,6 +89,12 @@ public static class ErrorText
         ["currency_changed"] = CurrencyChanged,
         ["currency_unchanged"] = CurrencyUnchanged,
         ["prices_changed"] = PricesChanged,
+        ["offline"] = NeedsServer,
+        ["offline_login_unavailable"] = SyncText.OfflineLoginUnavailable,
+        ["shift_close_offline"] = SyncText.ShiftCloseOffline,
+        ["shift_close_pending"] = SyncText.ShiftClosePendingShort,
+        ["member_not_found"] = MemberNotFound,
+        ["product_inactive"] = ProductInactive,
     };
 
     /// <summary>The message for <paramref name="error"/> in <paramref name="language"/>.</summary>

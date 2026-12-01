@@ -432,12 +432,16 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Code: Integer;
+  Params: String;
 begin
   if CurStep <> ssPostInstall then
     exit;
   InstallVCRuntime;
-  Code := RunPowerShellScript(ExpandConstant('{app}\Setup\station-config.ps1'),
-    '-ServerUrl "' + NormalizeServerUrl(ServerPage.Values[0]) + '"');
+  { The Reception and Cafeteria apps keep their encrypted database in %ProgramData%\TitanFit\local (locked folder). }
+  Params := '-ServerUrl "' + NormalizeServerUrl(ServerPage.Values[0]) + '"';
+  if WizardIsComponentSelected('reception') or WizardIsComponentSelected('cafeteria') then
+    Params := Params + ' -LocalFolder';
+  Code := RunPowerShellScript(ExpandConstant('{app}\Setup\station-config.ps1'), Params);
   ConfigureRan := True;
   ConfigOk := (Code = 0);
   if not ConfigOk then

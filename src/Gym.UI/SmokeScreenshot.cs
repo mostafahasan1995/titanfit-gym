@@ -163,7 +163,8 @@ public static class SmokeScreenshot
         }
 
         var client = screen.Client;
-        var window = new StationWindow(definition, StationServices.ForSample(sample), language, theme);
+        var services = StationServices.ForSample(sample, definition);
+        var window = new StationWindow(definition, services, language, theme);
         var root = window.ScaledRoot;
         window.Content = null;
         var host = new AdornerDecorator { Width = client.Width, Height = client.Height, Child = root };
@@ -213,6 +214,27 @@ public static class SmokeScreenshot
         {
             var error = await shell.ShowPageAsync(page).ConfigureAwait(true);
             await CaptureAsync(page.Id, error).ConfigureAwait(true);
+        }
+
+        // Local-first stations (Reception, Cafeteria): working offline with changes waiting (the banner, the status), the
+        // shift close blocked while offline, and the changes the server refused (the banner and the list). Then online again.
+        if (services.SampleSync is { } sync)
+        {
+            sync.SimulateOffline(3);
+            var offlineError = await shell.ShowPageAsync(definition.Pages[0]).ConfigureAwait(true);
+            await CaptureAsync("offline", offlineError).ConfigureAwait(true);
+            foreach (var page in definition.Pages.Where(p => p.Id == "shift-close"))
+            {
+                var shiftError = await shell.ShowPageAsync(page).ConfigureAwait(true);
+                await CaptureAsync(page.Id + "-offline", shiftError).ConfigureAwait(true);
+            }
+
+            sync.SimulateAttention(definition.App == GymApp.Cafeteria);
+            var attentionError = await shell.ShowPageAsync(definition.Pages[0]).ConfigureAwait(true);
+            await CaptureAsync("needs-attention-banner", attentionError).ConfigureAwait(true);
+            _ = shell.ShowAttentionAsync();
+            await CaptureAsync("needs-attention", attentionError).ConfigureAwait(true);
+            sync.SimulateOnline();
         }
 
         // Extra states of the pages (AppDefinition.SmokeStates).

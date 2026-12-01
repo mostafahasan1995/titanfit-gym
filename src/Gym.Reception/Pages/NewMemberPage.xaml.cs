@@ -475,7 +475,7 @@ public partial class NewMemberPage : PageView
         saved = member;
         StopCamera();
         ShowSaved();
-        Context.Ui.Toast(BidiText.FixNumbers(ReceptionText.MemberSaved.Format(language, member.MemberNoText), language));
+        Context.Ui.Toast(BidiText.FixNumbers(ReceptionText.MemberSaved.Format(language, SyncText.MemberNumberText(member.MemberNoText, language)), language));
     }
 
     private void ShowSaved()
@@ -486,12 +486,12 @@ public partial class NewMemberPage : PageView
         }
 
         var language = Context.Language;
-        QrView.Show(member.QrCode, member.MemberNoText, member.FullName);
+        QrView.Show(member.QrCode, SyncText.MemberNumberText(member.MemberNoText, language), member.FullName);
         QrWaiting.Visibility = Visibility.Collapsed;
         QrView.Visibility = Visibility.Visible;
         SavePanel.Visibility = Visibility.Collapsed;
         SavedPanel.Visibility = Visibility.Visible;
-        SavedText.Text = BidiText.FixNumbers(ReceptionText.MemberSaved.Format(language, member.MemberNoText), language);
+        SavedText.Text = BidiText.FixNumbers(ReceptionText.MemberSaved.Format(language, SyncText.MemberNumberText(member.MemberNoText, language)), language);
         IdColumn.IsEnabled = false;
         TypeChoices.IsEnabled = false;
         PlanChoices.IsEnabled = false;

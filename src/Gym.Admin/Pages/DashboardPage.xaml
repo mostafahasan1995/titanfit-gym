@@ -10,7 +10,8 @@
                 xmlns:ui="clr-namespace:Gym.UI;assembly=Gym.UI"
                 xmlns:shell="clr-namespace:Gym.UI.Shell;assembly=Gym.UI"
                 xmlns:controls="clr-namespace:Gym.UI.Controls;assembly=Gym.UI"
-                xmlns:pages="clr-namespace:Gym.Admin.Pages">
+                xmlns:pages="clr-namespace:Gym.Admin.Pages"
+                xmlns:logic="clr-namespace:Gym.Admin.Logic">
     <shell:PageView.Resources>
         <Style x:Key="Tile" TargetType="Border" BasedOn="{StaticResource Card}">
             <Setter Property="Padding" Value="16,14" />
@@ -42,8 +43,25 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <StackPanel Grid.Row="0">
+        <!-- Alerts from the stations (local-first sync: two renewals, edits on two PCs, stock below zero, refused changes) -->
+        <Border x:Name="AlertsBanner" Visibility="Collapsed" CornerRadius="14" BorderThickness="1" Padding="16,10" Margin="0,0,0,16"
+                Background="{DynamicResource Brush.BadSoft}" BorderBrush="{DynamicResource Brush.BadLine}">
+            <DockPanel>
+                <controls:Icon DockPanel.Dock="Left" Data="{x:Static ui:UiIcons.Alert}" Size="22" VerticalAlignment="Center"
+                               Foreground="{DynamicResource Brush.Bad}" />
+                <Button x:Name="AlertsButton" DockPanel.Dock="Right" Style="{DynamicResource Button.Secondary}" Margin="12,0,0,0" VerticalAlignment="Center"
+                        Content="{ui:Loc {x:Static logic:AlertMessages.ShowAlerts}}" Click="OnAlertsClick" />
+                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="AlertsTitle" Style="{DynamicResource Text.Strong}" />
+                    <TextBlock x:Name="AlertsText" Style="{DynamicResource Text.Caption}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource Brush.TextTertiary}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
         <!-- Backup warning -->
-        <Border x:Name="BackupBanner" Grid.Row="0" Visibility="Collapsed" CornerRadius="14" BorderThickness="1" Padding="16,12" Margin="0,0,0,16"
+        <Border x:Name="BackupBanner" Visibility="Collapsed" CornerRadius="14" BorderThickness="1" Padding="16,12" Margin="0,0,0,16"
                 Background="{DynamicResource Brush.WarningSoft}" BorderBrush="{DynamicResource Brush.WarningLine}">
             <DockPanel>
                 <controls:Icon x:Name="BackupBannerIcon" DockPanel.Dock="Left" Data="{x:Static ui:UiIcons.Alert}" Size="22" VerticalAlignment="Center"
@@ -55,6 +73,7 @@
                 </StackPanel>
             </DockPanel>
         </Border>
+        </StackPanel>
 
         <!-- Today's numbers -->
         <!-- Five tiles in a row (fewer per row only on a very narrow window). -->

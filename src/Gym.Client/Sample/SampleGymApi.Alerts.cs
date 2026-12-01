@@ -39,8 +39,13 @@ public sealed partial class SampleGymApi
     {
         EnsureAlerts();
         var member = Member(memberId);
-        return Task.FromResult<IReadOnlyList<MemberChangeDto>>(
-            memberChanges.TryGetValue(member.Id, out var list) ? list.OrderByDescending(c => c.EditedAt).ToList() : []);
+        if (!memberChanges.TryGetValue(member.Id, out var list))
+        {
+            list = SampleChanges(member);
+            memberChanges[member.Id] = list;
+        }
+
+        return Task.FromResult<IReadOnlyList<MemberChangeDto>>(list.OrderByDescending(c => c.EditedAt).ToList());
     }
 
     /// <summary>The sample alerts and change log, built once on first use (after the members and items exist).</summary>
@@ -70,14 +75,21 @@ public sealed partial class SampleGymApi
             4, AlertKinds.OperationRejected, morning, "Reception 2", null, null, null, null, null, null,
             "رنا يوسف", SyncOpKinds.MemberCreate, "duplicate_national_no", "Another member already has this national number.", null));
 
-        var before = new UpdateMemberRequest(edited.FirstName, edited.LastName, edited.FatherName, edited.MotherName, edited.BirthDate, edited.BirthPlace, edited.NationalNo, "0944123000", edited.Notes, edited.Type);
-        var second = before with { Phone = "0944123456" };
+        memberChanges[edited.Id] = SampleChanges(edited);
+    }
+
+    /// <summary>A member edited on two reception PCs offline (the later edit applied, the other replaced) and once by the admin.</summary>
+    private List<MemberChangeDto> SampleChanges(MemberRow member)
+    {
+        var morning = At(Today, 9, 40);
+        var before = new UpdateMemberRequest(member.FirstName, member.LastName, member.FatherName, member.MotherName, member.BirthDate, member.BirthPlace, member.NationalNo, "0944123000", member.Notes, member.Type);
+        var second = before with { Phone = member.Phone ?? "0944123456" };
         var third = before with { Phone = "0944999888" };
-        memberChanges[edited.Id] =
+        return
         [
-            new MemberChangeDto(3, edited.Id, morning.AddMinutes(12), morning.AddMinutes(20), "Reception 1", "سارة منصور", "Applied", second, before),
-            new MemberChangeDto(2, edited.Id, morning.AddMinutes(5), morning.AddMinutes(14), "Reception 2", "رنا يوسف", "Overwritten", third, before),
-            new MemberChangeDto(1, edited.Id, At(Today.AddDays(-30), 10, 0), At(Today.AddDays(-30), 10, 0), "Admin", "خالد الأحمد", "Applied", before, before with { Phone = "0944000000" }),
+            new MemberChangeDto(3, member.Id, morning.AddMinutes(12), morning.AddMinutes(20), "Reception 1", "سارة منصور", "Applied", second, before),
+            new MemberChangeDto(2, member.Id, morning.AddMinutes(5), morning.AddMinutes(14), "Reception 2", "رنا يوسف", "Overwritten", third, before),
+            new MemberChangeDto(1, member.Id, At(Today.AddDays(-30), 10, 0), At(Today.AddDays(-30), 10, 0), "Admin", "خالد الأحمد", "Applied", before, before with { Phone = "0944000000" }),
         ];
     }
 }

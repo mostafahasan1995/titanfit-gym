@@ -79,6 +79,7 @@ internal static class Parts
     /// <summary>"#00231 · 0944 123 456" with the numbers kept in order in Arabic.</summary>
     public static string IdLine(string memberNoText, string? phone, AppLanguage language)
     {
+        memberNoText = SyncText.MemberNumberText(memberNoText, language);
         var text = string.IsNullOrWhiteSpace(phone) ? memberNoText : $"{memberNoText} · {ReceptionPhone.Format(phone)}";
         return BidiText.FixNumbers(text, language);
     }

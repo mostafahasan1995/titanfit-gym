@@ -119,7 +119,7 @@ internal static class ReceptionDialogs
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(member);
         var qr = new MemberQrView { Ui = context.Ui, QrSize = 236 };
-        qr.Show(member.QrCode, member.MemberNoText, member.FullName);
+        qr.Show(member.QrCode, SyncText.MemberNumberText(member.MemberNoText, UiLanguage.Current), member.FullName);
         var reissued = false;
         var reissue = new Button
         {
@@ -140,7 +140,7 @@ internal static class ReceptionDialogs
             try
             {
                 var code = await context.Api.ReissueQrCodeAsync(member.Id).ConfigureAwait(true);
-                qr.Show(code.QrCode, member.MemberNoText, member.FullName);
+                qr.Show(code.QrCode, SyncText.MemberNumberText(member.MemberNoText, UiLanguage.Current), member.FullName);
                 reissued = true;
                 context.Ui.Toast(ReceptionText.QrReissued);
             }

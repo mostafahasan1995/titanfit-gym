@@ -371,7 +371,7 @@ public partial class PrivateTrainersPage : PageView
 
         public void ApplyLanguage(AppLanguage language)
         {
-            IdLine = BidiText.FixNumbers(ReceptionText.TrainerLine.Format(language, Trainer.MemberNoText, ReceptionText.ClientCount.Format(language, Trainer.ClientCount)), language);
+            IdLine = BidiText.FixNumbers(ReceptionText.TrainerLine.Format(language, SyncText.MemberNumberText(Trainer.MemberNoText, language), ReceptionText.ClientCount.Format(language, Trainer.ClientCount)), language);
             ServiceText = BidiText.FixNumbers(Trainer.PrivateService switch
             {
                 null => ReceptionText.ServiceShortNone.For(language),

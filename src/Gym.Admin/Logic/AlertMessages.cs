@@ -1,0 +1,193 @@
+using System.Globalization;
+using System.Net;
+using Gym.Client;
+using Gym.Contracts;
+using Gym.UI;
+
+namespace Gym.Admin.Logic;
+
+/// <summary>
+/// The admin's alerts from the stations (Dashboard) and the member change log (Members), as staff messages in English and
+/// Arabic (docs/PLAN.md, "Local-first storage and sync": the owner's conflict rules).
+/// </summary>
+public static class AlertMessages
+{
+    public static LocalText BannerTitle { get; } = new("{0} alerts from the stations", "{0} تنبيهات من المحطات");
+
+    public static LocalText BannerOne { get; } = new("1 alert from the stations", "تنبيه واحد من المحطات");
+
+    public static LocalText ShowAlerts { get; } = new("Show alerts", "عرض التنبيهات");
+
+    public static LocalText AlertsTitle { get; } = new("Alerts from the stations", "تنبيهات من المحطات");
+
+    public static LocalText AlertsText { get; } = new(
+        "Things the server decided while syncing the Reception and Cafeteria PCs. Check each one, then mark it as seen.",
+        "أمور قرّرها الخادم أثناء مزامنة أجهزة الاستقبال والكافتيريا. راجع كل واحد منها ثم علّمه كمقروء.");
+
+    public static LocalText NoAlerts { get; } = new("No alerts.", "لا توجد تنبيهات.");
+
+    public static LocalText Seen { get; } = new("Seen", "تمت المراجعة");
+
+    public static LocalText RenewedTwiceTitle { get; } = new("Renewed on two PCs: {0}", "تجديد على جهازين: {0}");
+
+    public static LocalText RenewedTwiceText { get; } = new(
+        "Both payments count. The later one starts on {0} (the PC showed {1}).",
+        "تُحتسب الدفعتان. الفترة اللاحقة تبدأ في {0} (أظهر الجهاز {1}).");
+
+    public static LocalText EditConflictTitle { get; } = new("Edited on two PCs: {0}", "تعديل على جهازين: {0}");
+
+    public static LocalText EditConflictText { get; } = new(
+        "The last edit is kept; the other one is in the member's change log (Members > Change log).",
+        "تم الإبقاء على آخر تعديل؛ التعديل الآخر في سجل تغييرات المشترك (المشتركون > سجل التغييرات).");
+
+    public static LocalText NegativeStockTitle { get; } = new("Stock below zero: {0}", "مخزون تحت الصفر: {0}");
+
+    public static LocalText NegativeStockText { get; } = new(
+        "Sales made offline on two tills sold more than there was (stock {0}). Count it and correct the stock.",
+        "مبيعات دون اتصال على صندوقين باعت أكثر من الموجود (المخزون {0}). عُدّ الكمية وصحّح المخزون.");
+
+    public static LocalText RejectedTitle { get; } = new("Refused from {0}: {1}", "مرفوض من {0}: {1}");
+
+    public static LocalText QrReplacedTitle { get; } = new("New QR code: {0}", "رمز QR جديد: {0}");
+
+    public static LocalText QrReplacedText { get; } = new(
+        "The QR code made offline was already in use: the member got a new one. Give him the new QR (Reception > Members).",
+        "رمز QR الذي أُنشئ دون اتصال كان مستخدمًا: حصل المشترك على رمز جديد. أعطه الرمز الجديد (الاستقبال > المشتركون).");
+
+    public static LocalText OtherTitle { get; } = new("Alert: {0}", "تنبيه: {0}");
+
+    public static LocalText Where { get; } = new("{0} · {1} · {2}", "{0} · {1} · {2}");
+
+    // The member change log
+
+    public static LocalText ChangeLog { get; } = new("Change log", "سجل التغييرات");
+
+    public static LocalText ChangeLogTitle { get; } = new("Change log: {0}", "سجل التغييرات: {0}");
+
+    public static LocalText ChangeLogText { get; } = new(
+        "Every edit of this member's data. When two PCs edit the same member, the last edit wins and the other stays here.",
+        "كل تعديل على بيانات هذا المشترك. عند تعديل المشترك نفسه على جهازين يُعتمد آخر تعديل ويبقى الآخر هنا.");
+
+    public static LocalText NoChanges { get; } = new("No edits yet.", "لا توجد تعديلات بعد.");
+
+    public static LocalText OutcomeApplied { get; } = new("Applied", "مُعتمد");
+
+    public static LocalText OutcomeOverwritten { get; } = new("Replaced by a later edit", "استُبدل بتعديل لاحق");
+
+    public static LocalText OutcomeOverridden { get; } = new("Not applied: a later edit came first", "لم يُعتمد: سبقه تعديل لاحق");
+
+    public static LocalText NoFieldChanged { get; } = new("No field changed", "لم يتغير أي حقل");
+
+    public static LocalText FieldFirstName { get; } = new("First name", "الاسم");
+
+    public static LocalText FieldFatherName { get; } = new("Father's name", "اسم الأب");
+
+    public static LocalText FieldLastName { get; } = new("Surname", "النسبة");
+
+    public static LocalText FieldMotherName { get; } = new("Mother's name", "اسم الأم");
+
+    public static LocalText FieldBirthDate { get; } = new("Birth date", "تاريخ الولادة");
+
+    public static LocalText FieldBirthPlace { get; } = new("Birth place", "مكان الولادة");
+
+    public static LocalText FieldNationalNo { get; } = new("National number", "الرقم الوطني");
+
+    public static LocalText FieldPhone { get; } = new("Phone", "الهاتف");
+
+    public static LocalText FieldNotes { get; } = new("Notes", "ملاحظات");
+
+    public static LocalText FieldType { get; } = new("Type", "النوع");
+
+    /// <summary>The title and the explanation of an alert in <paramref name="language"/>.</summary>
+    public static (string Title, string Text) Describe(AlertDto alert, AppLanguage language)
+    {
+        ArgumentNullException.ThrowIfNull(alert);
+        var member = alert.MemberName is { } name
+            ? (alert.MemberNo is > 0 ? $"{name} (#{alert.MemberNo.Value.ToString("D5", CultureInfo.InvariantCulture)})" : name)
+            : "";
+        var product = (language == AppLanguage.Arabic ? alert.ProductNameAr : alert.ProductNameEn) ?? "";
+        var details = Details(alert.Detail);
+        switch (alert.Kind)
+        {
+            case AlertKinds.RenewedTwice:
+                return (RenewedTwiceTitle.Format(language, member),
+                    RenewedTwiceText.Format(language, Day(details.GetValueOrDefault("start"), language), Day(details.GetValueOrDefault("shown"), language)));
+            case AlertKinds.MemberEditConflict:
+                return (EditConflictTitle.Format(language, member), EditConflictText.For(language));
+            case AlertKinds.NegativeStock:
+                return (NegativeStockTitle.Format(language, product), NegativeStockText.Format(language, details.GetValueOrDefault("stock") ?? "?"));
+            case AlertKinds.QrCodeReplaced:
+                return (QrReplacedTitle.Format(language, member), QrReplacedText.For(language));
+            case AlertKinds.OperationRejected:
+                var what = SyncText.KindLabel(alert.OpKind).For(language);
+                var error = ErrorText.Describe(new GymApiException(HttpStatusCode.BadRequest, alert.Code, alert.Detail ?? alert.Code ?? ""), language);
+                return (RejectedTitle.Format(language, alert.Station ?? "?", what), string.IsNullOrEmpty(member) ? error : $"{member} · {error}");
+            default:
+                return (OtherTitle.Format(language, alert.Kind), alert.Detail ?? "");
+        }
+    }
+
+    /// <summary>"Reception 2 · Rana · 1 Dec 2026 10:15".</summary>
+    public static string Origin(AlertDto alert, AppLanguage language)
+    {
+        ArgumentNullException.ThrowIfNull(alert);
+        return Where.Format(language, alert.Station ?? "", alert.StaffName ?? "", DateText.DateAndTime(alert.At, language));
+    }
+
+    public static string Outcome(string outcome, AppLanguage language) => outcome switch
+    {
+        "Overwritten" => OutcomeOverwritten.For(language),
+        "Overridden" => OutcomeOverridden.For(language),
+        _ => OutcomeApplied.For(language),
+    };
+
+    /// <summary>The fields an edit changed, "Phone: 0944… → 0955…" (or the values it set when there is no "before").</summary>
+    public static IReadOnlyList<string> ChangedFields(MemberChangeDto change, AppLanguage language)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        var now = change.Values;
+        var before = change.Previous;
+        var fields = new (LocalText Label, string? After, string? Before)[]
+        {
+            (FieldFirstName, now.FirstName, before?.FirstName),
+            (FieldFatherName, now.FatherName, before?.FatherName),
+            (FieldLastName, now.LastName, before?.LastName),
+            (FieldMotherName, now.MotherName, before?.MotherName),
+            (FieldBirthDate, now.BirthDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), before?.BirthDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+            (FieldBirthPlace, now.BirthPlace, before?.BirthPlace),
+            (FieldNationalNo, now.NationalNo, before?.NationalNo),
+            (FieldPhone, now.Phone, before?.Phone),
+            (FieldNotes, now.Notes, before?.Notes),
+            (FieldType, now.Type.ToString(), before?.Type.ToString()),
+        };
+        var lines = new List<string>();
+        foreach (var (label, after, old) in fields)
+        {
+            if (before is null)
+            {
+                if (change.Outcome == "Overridden" && !string.IsNullOrEmpty(after))
+                {
+                    lines.Add($"{label.For(language)}: {after}");
+                }
+            }
+            else if (!string.Equals(after ?? "", old ?? "", StringComparison.Ordinal))
+            {
+                lines.Add($"{label.For(language)}: {(string.IsNullOrEmpty(old) ? "—" : old)} → {(string.IsNullOrEmpty(after) ? "—" : after)}");
+            }
+        }
+
+        return lines.Count > 0 ? lines : new List<string> { NoFieldChanged.For(language) };
+    }
+
+    private static Dictionary<string, string> Details(string? detail) =>
+        (detail ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(part => part.Split('=', 2))
+            .Where(pair => pair.Length == 2)
+            .GroupBy(pair => pair[0], StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First()[1], StringComparer.Ordinal);
+
+    private static string Day(string? isoDay, AppLanguage language) =>
+        DateOnly.TryParseExact(isoDay, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+            ? DateText.ShortDate(day, language)
+            : "?";
+}

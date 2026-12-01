@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Media;
+using Gym.Client;
 using Gym.Client.Sample;
+using Gym.UI.Station;
 using Gym.Domain;
 
 namespace Gym.UI.Shell;
@@ -105,6 +107,13 @@ public sealed class AppDefinition
     /// Each is drawn at the bottom right of the screen after the smoke states, as <c>&lt;App&gt;-&lt;Id&gt;-&lt;lang&gt;.png</c>.
     /// </summary>
     public IReadOnlyList<SmokeWindow> SmokeWindows { get; init; } = [];
+
+    /// <summary>
+    /// The Reception and Cafeteria apps work on their own encrypted database (docs/PLAN.md, "Local-first storage and
+    /// sync"): this opens it for the station settings (the server address) and returns the local-first API. Null for the
+    /// Admin app (online only). Called on the UI thread at start (it may block briefly to open the file).
+    /// </summary>
+    public Func<StationSettings, ILocalFirstApi>? OpenLocalFirst { get; init; }
 
     /// <summary>"Reception": the prefix of the screenshot files.</summary>
     public string Id => App.ToString();

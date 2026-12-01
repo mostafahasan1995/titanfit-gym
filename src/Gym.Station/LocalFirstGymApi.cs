@@ -91,6 +91,13 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
     public async Task<bool> EnsureInitialSyncAsync(IProgress<string>? progress = null, CancellationToken ct = default)
     {
         var done = await store.GetMetaAsync(MetaKeys.InitialSyncDone, ct) == "1";
+        if (done && string.IsNullOrEmpty(remote.AccessToken))
+        {
+            // Signed in offline on a PC that has its copy: work with it, sync in the background when the server is back.
+            engine.RequestSync();
+            return true;
+        }
+
         progress?.Report("data");
         if (!await engine.SyncNowAsync(ct))
         {
@@ -133,6 +140,7 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
         try
         {
             var login = await remote.LoginAsync(username, password, ct);
+            engine.MarkOnline();
             me = login.Staff;
             currentUsername = username;
             engine.SetCredentials(username, password);

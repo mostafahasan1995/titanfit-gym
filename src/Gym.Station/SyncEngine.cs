@@ -116,6 +116,9 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
 
     public void MarkOffline() => SetOnline(false);
 
+    /// <summary>The server just answered (an online login).</summary>
+    public void MarkOnline() => SetOnline(true);
+
     public async Task<bool> SyncNowAsync(CancellationToken ct = default)
     {
         await gate.WaitAsync(ct);

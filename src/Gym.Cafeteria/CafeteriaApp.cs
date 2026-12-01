@@ -1,6 +1,8 @@
 using Gym.Cafeteria.Pages;
 using Gym.Cafeteria.Receipts;
 using Gym.Domain;
+using Gym.Infrastructure.Persistence;
+using Gym.Station;
 using Gym.UI;
 using Gym.UI.Shell;
 
@@ -51,7 +53,10 @@ internal static class CafeteriaApp
             new("shift-close-syp-mode", "shift-close", _ => Task.CompletedTask),
             new("receipts-syp-mode", "receipts", _ => Task.CompletedTask),
         ],
-        SelfTestChecks = CafeteriaSelfTest.Checks,
+        SelfTestChecks = [.. CafeteriaSelfTest.Checks, new("Local database (encrypted)", () => StationApp.SelfTest(ModelScope.Cafeteria))],
+
+        // Local-first (owner, 2026-12-01): this PC works on its own encrypted copy, also when the server cannot be reached.
+        OpenLocalFirst = settings => StationApp.Open(settings.ServerUri, ModelScope.Cafeteria, [StaffRole.Cashier, StaffRole.Admin]),
     };
 
     /// <summary>The receipt printer: nothing is printed in the smoke screenshots (no hardware in CI).</summary>

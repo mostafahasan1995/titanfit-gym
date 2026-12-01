@@ -40,7 +40,9 @@ public sealed class RowCodecAndSchemaTests
     {
         using var document = JsonDocument.Parse(json);
         var value = RowCodec.Read(document.RootElement, type);
-        Assert.Equal(json, Json(value));
+        using var again = JsonDocument.Parse(Json(value));
+        Assert.Equal(value, RowCodec.Read(again.RootElement, type));
+        Assert.Equal(document.RootElement.ToString(), again.RootElement.ToString());
         if (value is DateTime time)
         {
             Assert.Equal(DateTimeKind.Utc, time.Kind);

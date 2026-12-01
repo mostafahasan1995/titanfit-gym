@@ -318,7 +318,7 @@ public partial class CashierPage : PageView
         var paidText = receipt.Currency == Currency.Syp && receipt.PriceCurrency == Currency.Usd
             ? Money.FormatWithSyp(receipt.Total, ReceiptLayout.AmountDue(receipt), language)
             : Money.Format(receipt.PriceCurrency, receipt.Total, language);
-        PaidDetailText.Text = BidiText.FixNumbers(CafeteriaText.PaidDetail.Format(language, receipt.Number, paidText), language);
+        PaidDetailText.Text = BidiText.FixNumbers(CafeteriaText.PaidDetail.Format(language, SyncText.ReceiptNumber(receipt.Number, receipt.LocalNumber, language), paidText), language);
         PaidChangePanel.Visibility = receipt.Change is > 0 ? Visibility.Visible : Visibility.Collapsed;
         PaidChangeText.Currency = receipt.Currency;
         PaidChangeText.Amount = receipt.Change ?? 0;

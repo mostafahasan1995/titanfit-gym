@@ -48,7 +48,7 @@ public static class AppHost
             theme = null;
         }
 
-        var window = new StationWindow(definition, StationServices.ForServer(), language, theme);
+        var window = new StationWindow(definition, StationServices.ForServer(app: definition), language, theme);
 
         // An unexpected error in a screen shows as a red toast instead of closing the app.
         app.DispatcherUnhandledException += (_, e) =>

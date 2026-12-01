@@ -34,7 +34,7 @@ public sealed class LocalFirstScenarioTests(ApiFactory fx, ITestOutputHelper out
         var members = new List<MemberDto>();
         for (var i = 0; i < 14; i++)
         {
-            members.Add(await admin.NewMemberAsync(planMonths: i % 5 == 4 ? null : 1 + (i % 3), firstName: "Member" + i));
+            members.Add(await admin.NewMemberAsync(planMonths: i % 5 == 4 ? null : new[] { 1, 3, 6 }[i % 3], firstName: "Member" + i));
         }
 
         var trainers = new[]

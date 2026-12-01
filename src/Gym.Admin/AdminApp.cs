@@ -45,6 +45,10 @@ internal static class AdminApp
             new("reports-attendance", "reports", view => ((ReportsPage)view).ShowForSmokeAsync(sales: false)),
             new("reports-sales", "reports", view => ((ReportsPage)view).ShowForSmokeAsync(sales: true)),
             new("dashboard-backup-warning", "dashboard", view => ((DashboardPage)view).ShowBackupFailureForSmokeAsync()),
+
+            // Local-first sync: the alerts from the stations (owner's conflict rules) and a member's change log.
+            new("dashboard-alerts", "dashboard", view => ((DashboardPage)view).ShowAlertsForSmokeAsync()),
+            new("members-change-log", "members", view => Open(() => ((MembersPage)view).ChangeLogForSmoke())),
             new("backups-failed", "backups", _ => Task.CompletedTask),
             new("settings-rules", "settings", view => Open(() => ((SettingsPage)view).ShowSectionForSmoke(SettingsSection.Rules))),
             new("settings-system", "settings", view => Open(() => ((SettingsPage)view).ShowSectionForSmoke(SettingsSection.System))),

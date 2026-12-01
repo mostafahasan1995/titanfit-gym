@@ -5,6 +5,10 @@
 
       -ServerUrl      http(s)://host[:port], no path
       -OnlyIfMissing  do nothing when station.json already exists (server setup, Admin app on the server PC)
+      -LocalFolder    also create %ProgramData%\TitanFit\local, the Reception / Cafeteria app's encrypted database folder,
+                      locked like the server's data folders: no inherited permissions; SYSTEM and Administrators full
+                      control, the users signed in at this PC (Interactive, who run the apps) modify; nobody else
+                      (not Everyone, not network logons). An existing folder keeps its files and gets these permissions.
 
     Exit code 0 = written (or kept), 2 = invalid URL.
 #>
@@ -12,7 +16,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$ServerUrl,
     [string]$Path = (Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'TitanFit\station.json'),
-    [switch]$OnlyIfMissing
+    [switch]$OnlyIfMissing,
+    [switch]$LocalFolder
 )
 
 $ErrorActionPreference = 'Stop'
@@ -49,4 +54,18 @@ if (Test-Path -LiteralPath $Path) {
 $json = New-Object PSObject -Property $settings | ConvertTo-Json -Depth 10
 [System.IO.File]::WriteAllText($Path, $json, (New-Object System.Text.UTF8Encoding($false)))
 Write-Host "Wrote $Path (serverUrl = $url)"
+
+if ($LocalFolder) {
+    $local = Join-Path (Split-Path -Parent $Path) 'local'
+    New-Item -ItemType Directory -Force -Path $local | Out-Null
+    # SYSTEM (S-1-5-18) and Administrators (S-1-5-32-544) full control, Interactive (S-1-5-4) modify; nothing inherited.
+    & icacls.exe $local /reset /T /C /Q | Out-Null
+    & icacls.exe $local /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-4:(OI)(CI)M' /Q | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Could not set the permissions of $local (icacls exit code $LASTEXITCODE)"
+        exit 3
+    }
+    & icacls.exe $local /setowner '*S-1-5-32-544' /T /C /Q | Out-Null
+    Write-Host "Locked $local (SYSTEM, Administrators, Interactive)"
+}
 exit 0

@@ -223,6 +223,10 @@ public sealed class StationStore : IDisposable
 
         await ScalarAsync(connection, null, "PRAGMA journal_mode = WAL;", ct);
         await ExecuteAsync(connection, null, BookkeepingSchema, ct);
+        if (Scope == ModelScope.Reception)
+        {
+            await ExecuteAsync(connection, null, PhotoSchema, ct);
+        }
 
         string script;
         using (var db = CreateContext())
@@ -430,8 +434,12 @@ public sealed class StationStore : IDisposable
             verifier TEXT NOT NULL,
             stamp TEXT,
             signed_in_at TEXT NOT NULL);
-        CREATE TABLE IF NOT EXISTS local_photos (member_id TEXT NOT NULL PRIMARY KEY, photo_file TEXT NOT NULL, bytes BLOB NOT NULL);
         INSERT OR IGNORE INTO local_meta (key, value) VALUES ('bookkeeping_version', '1');
+        """;
+
+    /// <summary>The member photo cache: on a Reception PC only (a Cafeteria PC holds no member data at all).</summary>
+    private const string PhotoSchema = """
+        CREATE TABLE IF NOT EXISTS local_photos (member_id TEXT NOT NULL PRIMARY KEY, photo_file TEXT NOT NULL, bytes BLOB NOT NULL);
         """;
 }
 

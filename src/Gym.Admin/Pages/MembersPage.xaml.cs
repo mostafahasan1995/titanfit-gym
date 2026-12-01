@@ -381,6 +381,74 @@ public partial class MembersPage : PageView
     /// <summary>Smoke screenshots: the edit dialog of the chosen member (not awaited: the dialog stays open).</summary>
     internal void EditForSmoke() => _ = EditAsync();
 
+    /// <summary>Smoke screenshots: the change log of the chosen member.</summary>
+    internal void ChangeLogForSmoke() => _ = ShowChangeLogAsync();
+
+    /// <summary>
+    /// The member's change log: every edit of his data (where, who, when, what changed). When two PCs edited him, the last
+    /// edit is applied and the other one shows here as replaced or not applied (owner, 2026-12-01).
+    /// </summary>
+    private async Task ShowChangeLogAsync()
+    {
+        if (detail is not { } d)
+        {
+            return;
+        }
+
+        var changes = await Context.Api.GetMemberChangesAsync(d.Member.Id).ConfigureAwait(true);
+        var language = Context.Language;
+        var list = new StackPanel();
+        if (changes.Count == 0)
+        {
+            list.Children.Add(new TextBlock { Text = AlertMessages.NoChanges.For(language), Style = (Style)FindResource("Text.Body") });
+        }
+
+        foreach (var change in changes)
+        {
+            var card = new Border { Margin = new Thickness(0, 0, 0, 10) };
+            card.SetResourceReference(StyleProperty, "Card.Inset");
+            var lines = new StackPanel();
+            var outcome = new TextBlock { Text = AlertMessages.Outcome(change.Outcome, language), TextWrapping = TextWrapping.Wrap };
+            outcome.SetResourceReference(StyleProperty, "Text.Strong");
+            outcome.SetResourceReference(TextBlock.ForegroundProperty, change.Outcome switch
+            {
+                "Applied" => "Brush.Good",
+                "Overwritten" => "Brush.Warning",
+                _ => "Brush.Bad",
+            });
+            lines.Children.Add(outcome);
+            var origin = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+            origin.SetResourceReference(StyleProperty, "Text.Caption");
+            origin.Text = BidiText.FixNumbers(
+                AlertMessages.Where.Format(language, change.Station ?? "", change.StaffName ?? "", DateText.DateAndTime(change.EditedAt, language)), language);
+            lines.Children.Add(origin);
+            foreach (var field in AlertMessages.ChangedFields(change, language))
+            {
+                var text = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
+                text.SetResourceReference(StyleProperty, "Text.Body");
+                BidiText.SetText(text, BidiText.FixNumbers(field, language));
+                lines.Children.Add(text);
+            }
+
+            card.Child = lines;
+            list.Children.Add(card);
+        }
+
+        await Context.Ui.ShowDialogAsync(new DialogRequest
+        {
+            Title = new LocalText(
+                AlertMessages.ChangeLogTitle.Format(AppLanguage.English, d.Member.FullName),
+                AlertMessages.ChangeLogTitle.Format(AppLanguage.Arabic, d.Member.FullName)),
+            Message = AlertMessages.ChangeLogText,
+            Content = list,
+            PrimaryText = CommonText.Close,
+            SecondaryText = null,
+            Width = 620,
+        }).ConfigureAwait(true);
+    }
+
+    private async void OnChangeLogClick(object sender, RoutedEventArgs e) => await RunAsync(ShowChangeLogAsync).ConfigureAwait(true);
+
     private async Task EditAsync()
     {
         if (detail is not { } d)

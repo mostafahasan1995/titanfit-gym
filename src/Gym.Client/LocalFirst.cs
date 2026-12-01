@@ -13,6 +13,9 @@ public interface ILocalFirstApi : IGymApi
     /// <summary>Online / offline, the operations waiting, the refused ones ("needs attention").</summary>
     ISyncStatus Sync { get; }
 
+    /// <summary>This station's name (station.json), sent with its operations.</summary>
+    string StationName { get; set; }
+
     /// <summary>
     /// Wraps the server's live connection: the pages get each event after this PC pulled the change into its database, and
     /// every event (and a reconnect) starts a pull.

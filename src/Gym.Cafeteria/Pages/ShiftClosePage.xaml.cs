@@ -39,6 +39,10 @@ public partial class ShiftClosePage : PageView
                 await QuietlyAsync(() => model.LoadAsync()).ConfigureAwait(true);
             }
         });
+        if (context.Sync is { } sync)
+        {
+            System.ComponentModel.PropertyChangedEventManager.AddHandler(sync, OnSyncChanged, string.Empty);
+        }
     }
 
     public ShiftViewModel Model => model;
@@ -56,6 +60,29 @@ public partial class ShiftClosePage : PageView
         UpdateView();
     }
 
+    /// <summary>
+    /// Local-first (owner, 2026-12-01): the shift is closed only online with nothing of this PC waiting, so the cash count
+    /// includes every sale. Otherwise the button is off and the reason is shown.
+    /// </summary>
+    private void UpdateCloseState()
+    {
+        var language = Context.Language;
+        if (Context.Sync is not { } sync || sync.CanCloseShift)
+        {
+            CloseButton.IsEnabled = true;
+            CloseBlockedText.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        CloseButton.IsEnabled = false;
+        CloseBlockedText.Text = !sync.IsOnline
+            ? SyncText.ShiftCloseOffline.For(language)
+            : BidiText.FixNumbers(SyncText.ShiftClosePending.Format(language, sync.PendingCount), language);
+        CloseBlockedText.Visibility = Visibility.Visible;
+    }
+
+    private void OnSyncChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => _ = Dispatcher.InvokeAsync(UpdateCloseState);
+
     private void UpdateView()
     {
         var language = Context.Language;
@@ -68,6 +95,7 @@ public partial class ShiftClosePage : PageView
         HistoryList.SelectedItem = shown is null ? null : model.History.FirstOrDefault(h => h.Id == shown.Shift.Id);
         syncing = false;
         UpdateDifference();
+        UpdateCloseState();
         if (shown is null)
         {
             return;

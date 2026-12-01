@@ -20,14 +20,25 @@ public sealed class StationServices
     /// <summary>The smoke screenshots: sample data, nothing saved, no hardware.</summary>
     public bool IsSample { get; init; }
 
-    /// <summary>The normal run: <c>%ProgramData%\TitanFit\station.json</c> and the real server.</summary>
-    public static StationServices ForServer(string? settingsPath = null) => new()
+    /// <summary>The smoke screenshots of a local-first app: the sync state shown (online, offline, needs attention).</summary>
+    public SampleSyncStatus? SampleSync { get; init; }
+
+    /// <summary>
+    /// The normal run: <c>%ProgramData%\TitanFit\station.json</c> and the real server. A local-first app (Reception,
+    /// Cafeteria) opens its own database (<see cref="AppDefinition.OpenLocalFirst"/>); its pages get the live events after
+    /// the change is in that database.
+    /// </summary>
+    public static StationServices ForServer(string? settingsPath = null, AppDefinition? app = null) => new()
     {
         Store = new StationSettingsStore(settingsPath ?? StationSettingsStore.DefaultPath),
-        CreateApi = settings => new GymApiClient(new HttpClient { BaseAddress = settings.ServerUri, Timeout = TimeSpan.FromSeconds(20) }),
-        CreateLive = api => new GymLiveConnection(
-            api.BaseAddress ?? new Uri(StationSettings.DefaultServerUrl + "/"),
-            () => Task.FromResult(api.AccessToken)),
+        CreateApi = settings => app?.OpenLocalFirst is { } open
+            ? open(settings)
+            : new GymApiClient(new HttpClient { BaseAddress = settings.ServerUri, Timeout = TimeSpan.FromSeconds(20) }),
+        CreateLive = api =>
+        {
+            var server = new GymLiveConnection(api.BaseAddress ?? new Uri(StationSettings.DefaultServerUrl + "/"), () => Task.FromResult(api.AccessToken));
+            return api is ILocalFirstApi local ? local.WrapLive(server) : server;
+        },
         TestServerAsync = async (server, ct) =>
         {
             using var http = new HttpClient { BaseAddress = server, Timeout = TimeSpan.FromSeconds(6) };
@@ -36,11 +47,12 @@ public sealed class StationServices
     };
 
     /// <summary>The smoke screenshots: one <see cref="SampleGymApi"/> for everything, settings in a temp file never written.</summary>
-    public static StationServices ForSample(SampleGymApi api)
+    public static StationServices ForSample(SampleGymApi api, AppDefinition? app = null)
     {
         ArgumentNullException.ThrowIfNull(api);
         return new StationServices
         {
+            SampleSync = app?.OpenLocalFirst is not null ? new SampleSyncStatus() : null,
             Store = new StationSettingsStore(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "titanfit-sample-station.json")),
             CreateApi = _ => api,
             CreateLive = _ => api.Live,

@@ -129,28 +129,57 @@
                 </DockPanel>
             </Border>
 
-            <!-- Exchange rate warning: today's rate is missing (the last one is used) or there is none yet. A warning only. -->
-            <Border x:Name="RateBanner" Grid.Row="1" CornerRadius="14" Visibility="Collapsed"
-                    Background="{DynamicResource Brush.WarningSoft}" BorderBrush="{DynamicResource Brush.WarningLine}" BorderThickness="1">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="Margin" Value="28,16,28,0" />
-                        <Setter Property="Padding" Value="14,10" />
-                        <Style.Triggers>
-                            <Trigger Property="ui:Responsive.IsShort" Value="True">
-                                <Setter Property="Margin" Value="22,10,22,0" />
-                                <Setter Property="Padding" Value="12,6" />
-                            </Trigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-                <DockPanel>
-                    <controls:Icon DockPanel.Dock="Left" Data="{x:Static ui:UiIcons.Alert}" Size="20" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Brush.Warning}" />
-                    <TextBlock x:Name="RateBannerText" Style="{DynamicResource Text.Strong}" FontSize="14" Margin="10,0,0,0"
-                               TextWrapping="Wrap" VerticalAlignment="Center" />
-                </DockPanel>
-            </Border>
+            <StackPanel Grid.Row="1">
+                <!-- Exchange rate warning: today's rate is missing (the last one is used) or there is none yet. A warning only. -->
+                <Border x:Name="RateBanner" CornerRadius="14" Visibility="Collapsed"
+                        Background="{DynamicResource Brush.WarningSoft}" BorderBrush="{DynamicResource Brush.WarningLine}" BorderThickness="1">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Margin" Value="28,16,28,0" />
+                            <Setter Property="Padding" Value="14,10" />
+                            <Style.Triggers>
+                                <Trigger Property="ui:Responsive.IsShort" Value="True">
+                                    <Setter Property="Margin" Value="22,10,22,0" />
+                                    <Setter Property="Padding" Value="12,6" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel>
+                        <controls:Icon DockPanel.Dock="Left" Data="{x:Static ui:UiIcons.Alert}" Size="20" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Brush.Warning}" />
+                        <TextBlock x:Name="RateBannerText" Style="{DynamicResource Text.Strong}" FontSize="14" Margin="10,0,0,0"
+                                   TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
+                <!--
+                    Local-first stations (Reception, Cafeteria): the offline banner (the work is saved on this PC and sent when the
+                    server is back) and the changes the server refused, with the button to the list. One line, compact.
+                -->
+                <Border x:Name="SyncBanner" CornerRadius="14" Visibility="Collapsed" BorderThickness="1"
+                        Background="{DynamicResource Brush.WarningSoft}" BorderBrush="{DynamicResource Brush.WarningLine}">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Margin" Value="28,16,28,0" />
+                            <Setter Property="Padding" Value="14,6" />
+                            <Style.Triggers>
+                                <Trigger Property="ui:Responsive.IsShort" Value="True">
+                                    <Setter Property="Margin" Value="22,8,22,0" />
+                                    <Setter Property="Padding" Value="12,2" />
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <DockPanel>
+                        <controls:Icon x:Name="SyncBannerIcon" DockPanel.Dock="Left" Data="{x:Static ui:UiIcons.Alert}" Size="20" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Brush.Warning}" />
+                        <Button x:Name="AttentionButton" DockPanel.Dock="Right" Style="{DynamicResource Button.Secondary}" Margin="10,0,0,0"
+                                VerticalAlignment="Center" Visibility="Collapsed" Click="OnAttentionClick" />
+                        <TextBlock x:Name="SyncBannerText" Style="{DynamicResource Text.Strong}" FontSize="14" Margin="10,0,0,0"
+                                   TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
+            </StackPanel>
 
             <!--
                 The current page. It gets exactly the visible area (Width/Height follow the viewport), so its own

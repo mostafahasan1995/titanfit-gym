@@ -9,7 +9,8 @@
                 xmlns:ui="clr-namespace:Gym.UI;assembly=Gym.UI"
                 xmlns:shell="clr-namespace:Gym.UI.Shell;assembly=Gym.UI"
                 xmlns:controls="clr-namespace:Gym.UI.Controls;assembly=Gym.UI"
-                xmlns:pages="clr-namespace:Gym.Admin.Pages">
+                xmlns:pages="clr-namespace:Gym.Admin.Pages"
+                xmlns:logic="clr-namespace:Gym.Admin.Logic">
     <shell:PageView.Resources>
         <Style x:Key="SectionTitle" TargetType="TextBlock" BasedOn="{StaticResource Text.Overline}">
             <Setter Property="Margin" Value="0,18,0,8" />
@@ -135,6 +136,9 @@
                             <DockPanel>
                                 <Button x:Name="EditButton" DockPanel.Dock="Right" Style="{DynamicResource Button.Secondary}" VerticalAlignment="Center" Margin="10,0,0,0"
                                         Content="{ui:Loc {x:Static ui:CommonText.Edit}}" Click="OnEditClick" />
+                                <!-- Every edit of the member's data, also the one a later edit on another PC replaced. -->
+                                <Button x:Name="ChangeLogButton" DockPanel.Dock="Right" Style="{DynamicResource Button.Secondary}" VerticalAlignment="Center" Margin="10,0,0,0"
+                                        Content="{ui:Loc {x:Static logic:AlertMessages.ChangeLog}}" Click="OnChangeLogClick" />
                                 <StackPanel>
                                     <controls:StatusPill x:Name="DetailStatus" HorizontalAlignment="Left" />
                                     <TextBlock x:Name="DetailStatusText" Style="{DynamicResource Text.Body}" Margin="0,8,0,0" TextWrapping="Wrap" TextTrimming="None" />

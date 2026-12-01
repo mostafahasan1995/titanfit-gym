@@ -78,6 +78,12 @@ public sealed class PageContext
     public bool IsSample { get; }
 
     public AppLanguage Language => UiLanguage.Current;
+
+    /// <summary>
+    /// A local-first station (Reception, Cafeteria): online / offline, the changes waiting on this PC, the refused ones.
+    /// Null in the Admin app (online only). The Cafeteria's shift close uses <see cref="ISyncStatus.CanCloseShift"/>.
+    /// </summary>
+    public ISyncStatus? Sync { get; internal set; }
 }
 
 /// <summary>Optional for a page view: the shell calls these.</summary>
