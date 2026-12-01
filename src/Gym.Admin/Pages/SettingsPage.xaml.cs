@@ -356,7 +356,7 @@ public partial class SettingsPage : PageView
         if (Context.Api is SampleGymApi sample)
         {
             await sample.SimulateInputCurrencyAsync(to).ConfigureAwait(true);
-            await Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background); // the queued live events first
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background); // the queued live events first
             ExchangeRates.Current.Set(await sample.GetExchangeRateAsync().ConfigureAwait(true));
         }
 

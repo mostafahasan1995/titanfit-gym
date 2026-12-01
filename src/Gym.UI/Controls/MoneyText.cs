@@ -20,8 +20,13 @@ public sealed class MoneyText : TextBlock
     public static readonly DependencyProperty ShowCurrencyProperty = DependencyProperty.Register(
         nameof(ShowCurrency), typeof(bool), typeof(MoneyText), new FrameworkPropertyMetadata(true, OnChanged));
 
+    /// <summary>The value of <see cref="Currency"/> while it is not set: the gym's input currency is shown.</summary>
+    public const Currency InputCurrency = (Currency)(-1);
+
+    // The default is not a real currency, so setting or binding Usd or Syp always counts as a change (also when the
+    // value is the same as before), and the text follows it.
     public static readonly DependencyProperty CurrencyProperty = DependencyProperty.Register(
-        nameof(Currency), typeof(Currency), typeof(MoneyText), new FrameworkPropertyMetadata(Currency.Usd, OnChanged));
+        nameof(Currency), typeof(Currency), typeof(MoneyText), new FrameworkPropertyMetadata(InputCurrency, OnChanged));
 
     public MoneyText()
     {
@@ -56,10 +61,7 @@ public sealed class MoneyText : TextBlock
     private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e) => Update();
 
     /// <summary>The currency shown: <see cref="Currency"/> when it was set (locally, by a binding or a style), else the input currency.</summary>
-    public Currency ShownCurrency =>
-        DependencyPropertyHelper.GetValueSource(this, CurrencyProperty).BaseValueSource == BaseValueSource.Default
-            ? ExchangeRates.Current.InputCurrency
-            : Currency;
+    public Currency ShownCurrency => Enum.IsDefined(Currency) ? Currency : ExchangeRates.Current.InputCurrency;
 
     private void Update()
     {
