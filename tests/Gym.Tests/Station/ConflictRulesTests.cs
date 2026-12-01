@@ -73,7 +73,7 @@ public sealed class ConflictRulesTests
 
         var refused = renewed with { Kind = AlertKinds.OperationRejected, OpKind = SyncOpKinds.MemberCreate, Code = "duplicate_national_no", Detail = "Another member already has this national number." };
         (title, text) = AlertMessages.Describe(refused, language);
-        Assert.Contains("Reception 2", title, StringComparison.Ordinal);
+        Assert.Contains(language == AppLanguage.Arabic ? BidiText.Ltr("Reception 2") : "Reception 2", title, StringComparison.Ordinal);
         Assert.Contains(SyncText.KindMemberCreate.For(language), title, StringComparison.Ordinal);
         Assert.Contains(ErrorText.DuplicateNationalNo.For(language), text, StringComparison.Ordinal);
 

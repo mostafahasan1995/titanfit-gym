@@ -121,7 +121,14 @@ public static class AlertMessages
             case AlertKinds.OperationRejected:
                 var what = SyncText.KindLabel(alert.OpKind).For(language);
                 var error = SyncText.Refusal(alert.Code, alert.Detail, language);
-                return (RejectedTitle.Format(language, alert.Station ?? "?", what), string.IsNullOrEmpty(member) ? error : $"{member} · {error}");
+                // A station name such as "Reception 2" stays left to right inside the Arabic sentence.
+                var station = alert.Station ?? "?";
+                if (language == AppLanguage.Arabic && !BidiText.HasRtl(station))
+                {
+                    station = BidiText.Ltr(station);
+                }
+
+                return (RejectedTitle.Format(language, station, what), string.IsNullOrEmpty(member) ? error : $"{member} · {error}");
             default:
                 return (OtherTitle.Format(language, alert.Kind), alert.Detail ?? "");
         }
