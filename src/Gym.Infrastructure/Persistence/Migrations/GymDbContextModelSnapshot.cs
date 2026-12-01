@@ -26,6 +26,8 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
             modelBuilder.HasSequence("sale_numbers");
 
+            modelBuilder.HasSequence("sync_versions");
+
             modelBuilder.Entity("Gym.Domain.CheckIn", b =>
                 {
                     b.Property<long>("Id")
@@ -63,6 +65,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("result");
 
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
                     b.Property<string>("ScannedValue")
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
@@ -83,6 +91,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("At")
                         .HasDatabaseName("ix_check_ins_at");
+
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_check_ins_row_version");
 
                     b.HasIndex("StaffId")
                         .HasDatabaseName("ix_check_ins_staff_id");
@@ -124,6 +135,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("products_converted");
 
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
                     b.Property<decimal>("SypPerUsd")
                         .HasPrecision(14, 2)
                         .HasColumnType("numeric(14,2)")
@@ -143,6 +160,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ChangedById")
                         .HasDatabaseName("ix_currency_changes_changed_by_id");
+
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_currency_changes_row_version");
 
                     b.ToTable("currency_changes", null, t =>
                         {
@@ -175,6 +195,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("kept");
 
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
                     b.Property<decimal>("SypPerUsd")
                         .HasPrecision(14, 2)
                         .HasColumnType("numeric(14,2)")
@@ -191,6 +217,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("EnteredById")
                         .HasDatabaseName("ix_exchange_rates_entered_by_id");
+
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_exchange_rates_row_version");
 
                     b.ToTable("exchange_rates", null, t =>
                         {
@@ -221,6 +250,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(14,2)")
                         .HasColumnName("private_training_monthly_fee");
 
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
                     b.Property<int>("SypRoundingStep")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
@@ -233,6 +268,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_settings");
+
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_settings_row_version");
 
                     b.ToTable("settings", null, t =>
                         {
@@ -334,6 +372,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(28)")
                         .HasColumnName("qr_code");
 
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
                     b.Property<string>("SearchName")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -371,6 +415,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_members_qr_code");
 
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_members_row_version");
+
                     b.HasIndex("Type")
                         .HasDatabaseName("ix_members_type");
 
@@ -407,8 +454,17 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("Usd")
                         .HasColumnName("price_currency");
 
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
                     b.HasKey("Id")
                         .HasName("pk_plans");
+
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_plans_row_version");
 
                     b.ToTable("plans", null, t =>
                         {
@@ -473,6 +529,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("Usd")
                         .HasColumnName("price_currency");
 
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -486,6 +548,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CategoryId")
                         .HasDatabaseName("ix_products_category_id");
+
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_products_row_version");
 
                     b.ToTable("products", null, t =>
                         {
@@ -520,12 +585,21 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name_en");
 
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer")
                         .HasColumnName("sort_order");
 
                     b.HasKey("Id")
                         .HasName("pk_product_categories");
+
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_product_categories_row_version");
 
                     b.ToTable("product_categories", (string)null);
                 });
@@ -565,6 +639,11 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(14,2)")
                         .HasColumnName("exchange_rate");
 
+                    b.Property<string>("LocalNumber")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("local_number");
+
                     b.Property<long>("Number")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bigint")
@@ -583,6 +662,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(8)")
                         .HasDefaultValue("Usd")
                         .HasColumnName("price_currency");
+
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
 
                     b.Property<int?>("ShiftId")
                         .HasColumnType("integer")
@@ -608,9 +693,15 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.HasIndex("CashierId")
                         .HasDatabaseName("ix_sales_cashier_id");
 
+                    b.HasIndex("LocalNumber")
+                        .HasDatabaseName("ix_sales_local_number");
+
                     b.HasIndex("Number")
                         .IsUnique()
                         .HasDatabaseName("ux_sales_number");
+
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_sales_row_version");
 
                     b.HasIndex("ShiftId")
                         .HasDatabaseName("ix_sales_shift_id");
@@ -643,6 +734,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("quantity");
 
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
                     b.Property<long>("SaleId")
                         .HasColumnType("bigint")
                         .HasColumnName("sale_id");
@@ -657,6 +754,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ProductId")
                         .HasDatabaseName("ix_sale_lines_product_id");
+
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_sale_lines_row_version");
 
                     b.HasIndex("SaleId")
                         .HasDatabaseName("ix_sale_lines_sale_id");
@@ -711,6 +811,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(14,2)")
                         .HasColumnName("opening_cash");
 
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
                     b.Property<string>("Station")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -727,6 +833,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OpenedAt")
                         .HasDatabaseName("ix_shifts_opened_at");
+
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_shifts_row_version");
 
                     b.ToTable("shifts", (string)null);
                 });
@@ -773,6 +882,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("role");
 
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
                     b.Property<Guid>("SecurityStamp")
                         .HasColumnType("uuid")
                         .HasColumnName("security_stamp");
@@ -790,6 +905,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_staff");
+
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_staff_row_version");
 
                     b.HasIndex("Type")
                         .HasDatabaseName("ix_staff_type");
@@ -887,6 +1005,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("quantity");
 
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
                     b.Property<long?>("SaleId")
                         .HasColumnType("bigint")
                         .HasColumnName("sale_id");
@@ -909,6 +1033,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("ProductId")
                         .HasDatabaseName("ix_stock_movements_product_id");
+
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_stock_movements_row_version");
 
                     b.HasIndex("SaleId")
                         .HasDatabaseName("ix_stock_movements_sale_id");
@@ -992,6 +1119,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(14,2)")
                         .HasColumnName("price_paid");
 
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date")
                         .HasColumnName("start_date");
@@ -1008,6 +1141,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.HasIndex("PlanId")
                         .HasDatabaseName("ix_subscriptions_plan_id");
 
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_subscriptions_row_version");
+
                     b.HasIndex("MemberId", "Kind", "EndDate")
                         .HasDatabaseName("ix_subscriptions_member_id_kind_end_date");
 
@@ -1019,6 +1155,280 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_subscriptions_price", "price_paid >= 0");
                         });
+                });
+
+            modelBuilder.Entity("Gym.Infrastructure.Sync.MemberChange", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("EditedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("edited_at");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<Guid?>("OpId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("op_id");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("outcome");
+
+                    b.Property<string>("Previous")
+                        .HasColumnType("text")
+                        .HasColumnName("previous");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("recorded_at");
+
+                    b.Property<int?>("StaffId")
+                        .HasColumnType("integer")
+                        .HasColumnName("staff_id");
+
+                    b.Property<string>("Station")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("station");
+
+                    b.Property<string>("Values")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("values");
+
+                    b.Property<long>("VersionAfter")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version_after");
+
+                    b.HasKey("Id")
+                        .HasName("pk_member_changes");
+
+                    b.HasIndex("MemberId", "EditedAt")
+                        .HasDatabaseName("ix_member_changes_member_id_edited_at");
+
+                    b.ToTable("member_changes", (string)null);
+                });
+
+            modelBuilder.Entity("Gym.Infrastructure.Sync.SyncAlert", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("at");
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("code");
+
+                    b.Property<string>("Detail")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("detail");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<Guid?>("OpId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("op_id");
+
+                    b.Property<string>("OpKind")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("op_kind");
+
+                    b.Property<int?>("ProductId")
+                        .HasColumnType("integer")
+                        .HasColumnName("product_id");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<int?>("ResolvedById")
+                        .HasColumnType("integer")
+                        .HasColumnName("resolved_by_id");
+
+                    b.Property<int?>("StaffId")
+                        .HasColumnType("integer")
+                        .HasColumnName("staff_id");
+
+                    b.Property<string>("Station")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("station");
+
+                    b.HasKey("Id")
+                        .HasName("pk_sync_alerts");
+
+                    b.HasIndex("At")
+                        .HasDatabaseName("ix_sync_alerts_at");
+
+                    b.HasIndex("ResolvedAt")
+                        .HasDatabaseName("ix_sync_alerts_resolved_at");
+
+                    b.ToTable("sync_alerts", (string)null);
+                });
+
+            modelBuilder.Entity("Gym.Infrastructure.Sync.SyncMeta", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("Epoch")
+                        .HasColumnType("uuid")
+                        .HasColumnName("epoch");
+
+                    b.HasKey("Id")
+                        .HasName("pk_sync_meta");
+
+                    b.ToTable("sync_meta", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_sync_meta_single_row", "id = 1");
+                        });
+                });
+
+            modelBuilder.Entity("Gym.Infrastructure.Sync.SyncOperationRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTime>("ClientAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("client_at");
+
+                    b.Property<string>("ErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("error_code");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("error_message");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("kind");
+
+                    b.Property<bool>("Offline")
+                        .HasColumnType("boolean")
+                        .HasColumnName("offline");
+
+                    b.Property<string>("Payload")
+                        .HasColumnType("text")
+                        .HasColumnName("payload");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.Property<string>("Result")
+                        .HasColumnType("text")
+                        .HasColumnName("result");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("scope");
+
+                    b.Property<int>("StaffId")
+                        .HasColumnType("integer")
+                        .HasColumnName("staff_id");
+
+                    b.Property<string>("StationId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("station_id");
+
+                    b.Property<string>("StationName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("station_name");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<int>("SubmittedById")
+                        .HasColumnType("integer")
+                        .HasColumnName("submitted_by_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_sync_operations");
+
+                    b.HasIndex("ReceivedAt")
+                        .HasDatabaseName("ix_sync_operations_received_at");
+
+                    b.HasIndex("StationId", "ReceivedAt")
+                        .HasDatabaseName("ix_sync_operations_station_id_received_at");
+
+                    b.ToTable("sync_operations", (string)null);
+                });
+
+            modelBuilder.Entity("Gym.Infrastructure.Sync.SyncTombstone", b =>
+                {
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.Property<DateTime>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("RowKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("row_key");
+
+                    b.Property<string>("TableName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("table_name");
+
+                    b.HasKey("Version")
+                        .HasName("pk_sync_tombstones");
+
+                    b.ToTable("sync_tombstones", (string)null);
                 });
 
             modelBuilder.Entity("Gym.Domain.CheckIn", b =>
