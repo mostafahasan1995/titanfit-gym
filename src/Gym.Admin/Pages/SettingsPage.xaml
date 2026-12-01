@@ -101,7 +101,7 @@
                                 <Border Style="{DynamicResource Divider}" Margin="0,12,0,10" />
                                 <controls:FormField x:Name="RateField" Label="{ui:Loc {x:Static pages:CurrencyText.NewRate}}">
                                     <TextBox x:Name="RateBox" FlowDirection="LeftToRight" MaxLength="12" Width="200" HorizontalAlignment="Left"
-                                             KeyDown="OnRateKeyDown" ui:ThemeAssist.Placeholder="11500" />
+                                             KeyDown="OnRateKeyDown" />
                                 </controls:FormField>
                                 <TextBlock x:Name="ExampleText" Style="{DynamicResource Text.Caption}" Margin="0,8,0,0" TextWrapping="Wrap" TextTrimming="None"
                                            Foreground="{DynamicResource Brush.TextTertiary}" />
@@ -134,7 +134,7 @@
                         <Grid>
                             <DataGrid x:Name="HistoryGrid">
                                 <DataGrid.Columns>
-                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:CurrencyText.ColumnDate}}" Width="1.7*" MinWidth="110">
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:CurrencyText.ColumnDate}}" Width="2.1*" MinWidth="130">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <StackPanel VerticalAlignment="Center">
@@ -145,7 +145,7 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:CurrencyText.ColumnRate}}" Width="1.5*" MinWidth="96">
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:CurrencyText.ColumnRate}}" Width="1.4*" MinWidth="96">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <StackPanel VerticalAlignment="Center">
@@ -157,7 +157,7 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:CurrencyText.ColumnBy}}" Width="1.4*" MinWidth="86">
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:CurrencyText.ColumnBy}}" Width="1.1*" MinWidth="80">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <TextBlock Text="{Binding By}" Style="{DynamicResource Text.Body}" FontSize="14" VerticalAlignment="Center"

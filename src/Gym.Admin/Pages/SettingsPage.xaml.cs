@@ -332,11 +332,16 @@ public partial class SettingsPage : PageView
             sample.SimulateExchangeRate(state);
         }
 
+        ShowSection(SettingsSection.Currency);
         await OnShownAsync(CancellationToken.None).ConfigureAwait(true);
     }
 
     /// <summary>Smoke screenshots: "Keep same rate" pressed (the history shows the kept entry).</summary>
-    internal Task KeepForSmokeAsync() => KeepAsync();
+    internal Task KeepForSmokeAsync()
+    {
+        ShowSection(SettingsSection.Currency);
+        return KeepAsync();
+    }
 
     /// <summary>Smoke screenshots: the conversion preview before a switch (the dialog stays open), with a typed rate.</summary>
     internal async Task OpenSwitchForSmokeAsync(Currency to, string? typedRate = null)
