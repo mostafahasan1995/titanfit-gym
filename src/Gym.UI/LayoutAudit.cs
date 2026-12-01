@@ -97,6 +97,18 @@ public static class LayoutAudit
         return new LayoutReport(count, primary, problems);
     }
 
+    /// <summary>The width <paramref name="value"/> needs in <paramref name="text"/>'s font (logical px, with its padding).</summary>
+    public static double TextWidth(TextBlock text, string value)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(value);
+        var formatted = new FormattedText(
+            value, CultureInfo.CurrentUICulture, text.FlowDirection,
+            new Typeface(text.FontFamily, text.FontStyle, text.FontWeight, text.FontStretch),
+            text.FontSize, Brushes.Black, VisualTreeHelper.GetDpi(text).PixelsPerDip);
+        return formatted.WidthIncludingTrailingWhitespace + text.Padding.Left + text.Padding.Right;
+    }
+
     /// <summary>A must-fit text that needs more width than it got (WPF cuts it with "…").</summary>
     private static string? TextProblem(TextBlock text)
     {
@@ -105,11 +117,7 @@ public static class LayoutAudit
             return null;
         }
 
-        var formatted = new FormattedText(
-            text.Text, CultureInfo.CurrentUICulture, text.FlowDirection,
-            new Typeface(text.FontFamily, text.FontStyle, text.FontWeight, text.FontStretch),
-            text.FontSize, Brushes.Black, VisualTreeHelper.GetDpi(text).PixelsPerDip);
-        var needed = formatted.WidthIncludingTrailingWhitespace + text.Padding.Left + text.Padding.Right;
+        var needed = TextWidth(text, text.Text);
         return needed > text.ActualWidth + Slack
             ? string.Create(CultureInfo.InvariantCulture, $"text is cut ({needed:0} px needed, {text.ActualWidth:0} px shown)")
             : null;

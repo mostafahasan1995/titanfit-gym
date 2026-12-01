@@ -32,6 +32,13 @@ public partial class AppShell : UserControl
         InitializeComponent();
         App = app;
         Context = context;
+        TitleText.SizeChanged += (_, e) =>
+        {
+            if (e.WidthChanged)
+            {
+                FitTitle();
+            }
+        };
         navItems = app.Pages.Select((p, i) => new NavItem(i, p.Icon)).ToList();
         NavList.ItemsSource = navItems;
         ThemeToggle.ThemeRequested += (_, theme) => ThemeRequested?.Invoke(this, theme);
@@ -405,7 +412,7 @@ public partial class AppShell : UserControl
     internal void HideHeaderTitle(LocalText title)
     {
         CurrentPage = null;
-        TitleText.Text = title.For(UiLanguage.Current);
+        SetTitle(title.For(UiLanguage.Current), null);
     }
 
     /// <summary>Shows a view that is not in the sidebar (the smoke screenshots' control gallery).</summary>
@@ -468,12 +475,64 @@ public partial class AppShell : UserControl
         return -1;
     }
 
+    /// <summary>The smallest size the page title is drawn at to fit a narrow window, before its short name is used.</summary>
+    private const double TitleMinFontSize = 19;
+
+    private string titleFull = "";
+    private string? titleShort;
+
+    private void SetTitle(string full, string? brief)
+    {
+        titleFull = full;
+        titleShort = brief;
+        FitTitle();
+    }
+
+    /// <summary>
+    /// The page title is always shown whole (never cut with "…"): on a narrow window (1366 x 768 at 125 %) it is drawn
+    /// smaller, and when even that is too long the page's short name (its menu label) is used; the full title is the
+    /// tool tip then.
+    /// </summary>
+    private void FitTitle()
+    {
+        TitleText.ClearValue(TextBlock.FontSizeProperty);
+        TitleText.Text = titleFull;
+        TitleText.ToolTip = null;
+        var width = TitleText.ActualWidth - 2;
+        if (width <= 0 || titleFull.Length == 0)
+        {
+            return;
+        }
+
+        var size = TitleText.FontSize;
+        var text = titleFull;
+        var needed = LayoutAudit.TextWidth(TitleText, text);
+        if (needed <= width)
+        {
+            return;
+        }
+
+        if (titleShort is { Length: > 0 } brief && size * width / needed < TitleMinFontSize)
+        {
+            text = brief;
+            needed = LayoutAudit.TextWidth(TitleText, text);
+            TitleText.Text = text;
+        }
+
+        if (needed > width)
+        {
+            TitleText.FontSize = Math.Floor(size * width / needed * 2) / 2;
+        }
+
+        TitleText.ToolTip = titleFull;
+    }
+
     private void UpdateHeader()
     {
         var language = UiLanguage.Current;
         if (CurrentPage is { } page)
         {
-            TitleText.Text = (page.Title ?? page.Label).For(language);
+            SetTitle((page.Title ?? page.Label).For(language), page.Title is null ? null : page.Label.For(language));
         }
 
         SubtitleText.Text = DateText.LongDate(DateTime.Today, language);
