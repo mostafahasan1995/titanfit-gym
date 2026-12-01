@@ -81,7 +81,8 @@ public sealed record SubscriptionDto(
     DateTime CreatedAt,
     Currency Currency = Currency.Usd,
     decimal PaidAmount = 0,
-    decimal? ExchangeRate = null);
+    decimal? ExchangeRate = null,
+    Currency PriceCurrency = Currency.Usd);
 
 public sealed record PrivateTrainerDto(
     Guid Id,

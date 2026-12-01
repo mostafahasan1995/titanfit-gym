@@ -22,8 +22,11 @@ public class Sale
 
     public DateTime At { get; set; }
 
-    /// <summary>US dollars: the sum of the line totals. The sale's dollar value.</summary>
+    /// <summary>The sum of the line totals in <see cref="PriceCurrency"/>: the sale's value.</summary>
     public decimal Total { get; set; }
+
+    /// <summary>The currency of the prices and <see cref="Total"/>: the products' price currency at the time of the sale.</summary>
+    public Currency PriceCurrency { get; set; } = Currency.Usd;
 
     /// <summary>The currency the customer paid in.</summary>
     public Currency Currency { get; set; } = Currency.Usd;
@@ -31,7 +34,7 @@ public class Sale
     /// <summary>The amount due in <see cref="Currency"/>: the total in dollars, or in pounds (rounded) at <see cref="ExchangeRate"/>.</summary>
     public decimal PaidAmount { get; set; }
 
-    /// <summary>The rate used (pounds for 1 dollar); null when no rate existed yet (a dollar payment).</summary>
+    /// <summary>The rate used (pounds for 1 dollar); null when no rate existed yet, or for prices in pounds.</summary>
     public decimal? ExchangeRate { get; set; }
 
     /// <summary>Cash handed over by the customer in <see cref="Currency"/>, if the cashier typed it.</summary>
@@ -42,13 +45,25 @@ public class Sale
     /// <summary>The change in <see cref="Currency"/>.</summary>
     public decimal? Change => CashReceived - PaidAmount;
 
-    /// <summary>Adds a line at the product's current price.</summary>
+    /// <summary>
+    /// Adds a line at the product's current price. All lines are in one currency (the first line's); a product in
+    /// another currency (the input currency changed during the sale) is refused with <c>prices_changed</c>.
+    /// </summary>
     public SaleLine AddLine(Product product, int quantity)
     {
         ArgumentNullException.ThrowIfNull(product);
         if (quantity is < 1 or > MaxLineQuantity)
         {
             throw new DomainException("invalid_quantity", $"The quantity must be 1 to {MaxLineQuantity}.");
+        }
+
+        if (Lines.Count == 0)
+        {
+            PriceCurrency = product.PriceCurrency;
+        }
+        else if (product.PriceCurrency != PriceCurrency)
+        {
+            throw new ConflictException("prices_changed", "The prices were just converted to another currency: load the items again.");
         }
 
         var line = new SaleLine
@@ -76,14 +91,19 @@ public class Sale
             throw new DomainException("cash_received_too_low", $"The cash received ({cash}) is less than the amount due ({payment.Amount}).");
         }
 
+        if (payment.PriceCurrency != PriceCurrency)
+        {
+            throw new ConflictException("prices_changed", "The prices were just converted to another currency: load the items again.");
+        }
+
         Currency = payment.Currency;
         PaidAmount = payment.Amount;
         ExchangeRate = payment.SypPerUsd;
         CashReceived = cashReceived;
     }
 
-    /// <summary>Paid in dollars at the total (no rate).</summary>
-    public void SetCashReceived(decimal? cashReceived) => SetPayment(new PaymentAmount(Currency.Usd, Total, null), cashReceived);
+    /// <summary>Paid in the price currency at the total (no rate).</summary>
+    public void SetCashReceived(decimal? cashReceived) => SetPayment(new PaymentAmount(PriceCurrency, Total, null, PriceCurrency), cashReceived);
 }
 
 public class SaleLine
@@ -100,7 +120,7 @@ public class SaleLine
 
     public int Quantity { get; set; }
 
-    /// <summary>Price at the time of the sale (US dollars).</summary>
+    /// <summary>Price at the time of the sale (in the sale's <see cref="Sale.PriceCurrency"/>).</summary>
     public decimal UnitPrice { get; set; }
 
     public decimal LineTotal { get; set; }

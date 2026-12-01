@@ -43,8 +43,11 @@ public class Product
     /// <summary>Unique when present.</summary>
     public string? Barcode { get; set; }
 
-    /// <summary>US dollars.</summary>
+    /// <summary>In <see cref="PriceCurrency"/> (the gym's input currency).</summary>
     public decimal Price { get; set; }
+
+    /// <summary>The currency of <see cref="Price"/>: the input currency when it was set (converted when it changes).</summary>
+    public Currency PriceCurrency { get; set; } = Currency.Usd;
 
     /// <summary>Low stock = current stock below this number.</summary>
     public int MinStock { get; set; }

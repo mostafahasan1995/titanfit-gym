@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security.Claims;
 using Gym.Api.Auth;
 using Gym.Api.Live;
@@ -27,6 +28,17 @@ internal static class AdminEndpoints
             return updated;
         }).RequireAuthorization(Policies.Admin);
 
+        // The input currency (US dollars or Syrian pounds): a change converts every price at one rate.
+        settings.MapPut("/currency", async (ChangeCurrencyRequest request, ClaimsPrincipal user, CurrencyService service, ExchangeRateService rates, LiveUpdates live, CancellationToken ct) =>
+        {
+            var result = await service.ChangeAsync(request, user.StaffId(), ct);
+            await live.SettingsChangedAsync(result.Settings);
+            await live.ExchangeRateChangedAsync(await rates.GetStatusAsync(ct)); // the stations follow the input currency from it
+            return result;
+        }).RequireAuthorization(Policies.Admin);
+        settings.MapGet("/currency-changes", (CurrencyService service, CancellationToken ct) => service.ListAsync(ct))
+            .RequireAuthorization(Policies.Admin);
+
         // The daily exchange rate (Syrian pounds for 1 US dollar), entered by the manager. The newest one is in use.
         var rates = api.MapGroup("/exchange-rates").WithTags("Exchange rate");
         rates.MapGet("/current", (ExchangeRateService service, CancellationToken ct) => service.GetStatusAsync(ct))
@@ -39,5 +51,38 @@ internal static class AdminEndpoints
             await live.ExchangeRateChangedAsync(await service.GetStatusAsync(ct));
             return Results.Created($"/api/exchange-rates/{rate.Id}", rate);
         }).RequireAuthorization(Policies.Admin);
+
+        // "Keep same rate": today's entry with the value of the rate in use.
+        rates.MapPost("/keep", async (ClaimsPrincipal user, ExchangeRateService service, LiveUpdates live, CancellationToken ct) =>
+        {
+            var rate = await service.KeepAsync(user.StaffId(), ct);
+            await live.ExchangeRateChangedAsync(await service.GetStatusAsync(ct));
+            return Results.Created($"/api/exchange-rates/{rate.Id}", rate);
+        }).RequireAuthorization(Policies.Admin);
+
+        // The daily 11:00 reminder (Gym.Admin.exe --rate-reminder) runs on the server PC without a login: the rate status
+        // without a token, but only from this PC itself (403 local_only from another one).
+        rates.MapGet("/reminder", (HttpContext http, ExchangeRateService service, CancellationToken ct) =>
+            IsFromThisPc(http.Connection)
+                ? service.GetStatusAsync(ct)
+                : throw new ForbiddenException("local_only", "Only the server PC itself may read this without a login."))
+            .AllowAnonymous();
+    }
+
+    /// <summary>True for a request from the server PC itself (loopback, or its own address; the in-memory test server has none).</summary>
+    internal static bool IsFromThisPc(ConnectionInfo connection)
+    {
+        if (connection.RemoteIpAddress is not { } remote)
+        {
+            return true;
+        }
+
+        if (remote.IsIPv4MappedToIPv6)
+        {
+            remote = remote.MapToIPv4();
+        }
+
+        var local = connection.LocalIpAddress is { IsIPv4MappedToIPv6: true } mapped ? mapped.MapToIPv4() : connection.LocalIpAddress;
+        return IPAddress.IsLoopback(remote) || remote.Equals(local);
     }
 }

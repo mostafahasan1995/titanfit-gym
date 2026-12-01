@@ -37,6 +37,8 @@ public sealed class GymDbContext(DbContextOptions<GymDbContext> options) : DbCon
 
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
 
+    public DbSet<CurrencyChange> CurrencyChanges => Set<CurrencyChange>();
+
     /// <summary>Money columns: US dollars with cents, pounds and rates with 2 decimals (numeric(14,2)).</summary>
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

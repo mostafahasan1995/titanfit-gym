@@ -23,8 +23,14 @@ public class Subscription
     /// <summary>Inclusive: the member can still enter on this day.</summary>
     public DateOnly EndDate { get; set; }
 
-    /// <summary>US dollars, copied at the time of payment (later price changes do not touch it). The payment's dollar value.</summary>
+    /// <summary>
+    /// The price in <see cref="PriceCurrency"/>, copied at the time of payment (later price changes do not touch it). The
+    /// payment's value: dollars, or pounds when the gym worked in pounds.
+    /// </summary>
     public decimal PricePaid { get; set; }
+
+    /// <summary>The currency of <see cref="PricePaid"/>: the gym's input currency at the time of payment.</summary>
+    public Currency PriceCurrency { get; set; } = Currency.Usd;
 
     /// <summary>The currency the customer paid in.</summary>
     public Currency Currency { get; set; } = Currency.Usd;
@@ -32,7 +38,7 @@ public class Subscription
     /// <summary>The amount paid in <see cref="Currency"/>: the dollars, or the pounds (rounded) at <see cref="ExchangeRate"/>.</summary>
     public decimal PaidAmount { get; set; }
 
-    /// <summary>The rate used (pounds for 1 dollar); null when no rate existed yet (a dollar payment).</summary>
+    /// <summary>The rate used (pounds for 1 dollar); null when no rate existed yet, or for a price in pounds.</summary>
     public decimal? ExchangeRate { get; set; }
 
     public int CreatedById { get; set; }
@@ -73,6 +79,7 @@ public class Subscription
             StartDate = start,
             EndDate = SubscriptionRules.CalculateEndDate(start, months),
             PricePaid = price,
+            PriceCurrency = payment?.PriceCurrency ?? Currency.Usd,
             Currency = payment?.Currency ?? Currency.Usd,
             PaidAmount = payment?.Amount ?? price,
             ExchangeRate = payment?.SypPerUsd,

@@ -50,14 +50,7 @@ public sealed class SalesService(GymDbContext db, GymClock clock, StockService s
         await ShiftService.LockCashierAsync(db, cashierId, ct);
         var now = clock.UtcNow;
         var shift = await db.Shifts.FirstOrDefaultAsync(s => s.CashierId == cashierId && s.ClosedAt == null, ct);
-        if (shift is null)
-        {
-            // Selling without an open shift opens one, so every sale belongs to a shift.
-            shift = new Shift { CashierId = cashierId, Station = station, OpenedAt = now };
-            db.Shifts.Add(shift);
-        }
-
-        var sale = new Sale { Station = station, CashierId = cashierId, Shift = shift, At = now };
+        var sale = new Sale { Station = station, CashierId = cashierId, At = now };
         foreach (var (productId, quantity) in wanted)
         {
             sale.AddLine(products[productId], quantity);
@@ -72,7 +65,15 @@ public sealed class SalesService(GymDbContext db, GymClock clock, StockService s
             });
         }
 
-        var payment = await rates.GetDueAsync(sale.Total, request.Payment, ct);
+        if (shift is null)
+        {
+            // Selling without an open shift opens one, so every sale belongs to a shift. Its cash is in the prices' currency.
+            shift = new Shift { CashierId = cashierId, Station = station, OpenedAt = now, CashCurrency = sale.PriceCurrency };
+            db.Shifts.Add(shift);
+        }
+
+        sale.Shift = shift;
+        var payment = await rates.GetDueAsync(sale.Total, sale.PriceCurrency, request.Payment, ct);
         sale.SetPayment(payment, request.CashReceived);
         db.Sales.Add(sale);
         await db.SaveChangesOrConflictAsync(ct);
@@ -98,6 +99,7 @@ public sealed class SalesService(GymDbContext db, GymClock clock, StockService s
                 s.Currency,
                 s.PaidAmount,
                 s.ExchangeRate,
+                s.PriceCurrency,
             })
             .SingleOrDefaultAsync(ct) ?? throw new NotFoundException("sale_not_found", $"Sale {id} does not exist.");
 
@@ -109,7 +111,7 @@ public sealed class SalesService(GymDbContext db, GymClock clock, StockService s
 
         return new ReceiptDto(
             sale.Id, sale.Number, sale.At, sale.Station, sale.CashierId, sale.CashierName, sale.ShiftId,
-            lines, sale.Total, sale.CashReceived, sale.CashReceived - sale.PaidAmount, sale.Currency, sale.PaidAmount, sale.ExchangeRate);
+            lines, sale.Total, sale.CashReceived, sale.CashReceived - sale.PaidAmount, sale.Currency, sale.PaidAmount, sale.ExchangeRate, sale.PriceCurrency);
     }
 
     public async Task<IReadOnlyList<SaleSummaryDto>> ListAsync(DateOnly from, DateOnly to, int? cashierId, CancellationToken ct = default)
@@ -124,7 +126,7 @@ public sealed class SalesService(GymDbContext db, GymClock clock, StockService s
         return await query
             .OrderByDescending(s => s.At).ThenByDescending(s => s.Id)
             .Take(MaxListSize)
-            .Select(s => new SaleSummaryDto(s.Id, s.Number, s.At, s.Station, s.CashierId, s.Cashier!.FullName, s.Total, s.Lines.Sum(l => l.Quantity), s.Currency, s.PaidAmount))
+            .Select(s => new SaleSummaryDto(s.Id, s.Number, s.At, s.Station, s.CashierId, s.Cashier!.FullName, s.Total, s.Lines.Sum(l => l.Quantity), s.Currency, s.PaidAmount, s.PriceCurrency))
             .ToListAsync(ct);
     }
 }

@@ -49,6 +49,7 @@ internal sealed class PlanConfiguration : IEntityTypeConfiguration<Plan>
             t.HasCheckConstraint("ck_plans_price", "price >= 0");
         });
         b.HasKey(p => p.Id);
+        b.Property(p => p.PriceCurrency).HasConversion<string>().HasMaxLength(8).HasDefaultValue(Currency.Usd).HasSentinel((Currency)(-1));
     }
 }
 
@@ -65,6 +66,7 @@ internal sealed class SubscriptionConfiguration : IEntityTypeConfiguration<Subsc
         b.HasKey(s => s.Id);
         b.Property(s => s.Kind).HasConversion<string>().HasMaxLength(32);
         b.Property(s => s.Currency).HasConversion<string>().HasMaxLength(8).HasDefaultValue(Currency.Usd).HasSentinel((Currency)(-1));
+        b.Property(s => s.PriceCurrency).HasConversion<string>().HasMaxLength(8).HasDefaultValue(Currency.Usd).HasSentinel((Currency)(-1));
 
         b.HasOne(s => s.Member).WithMany(m => m.Subscriptions).HasForeignKey(s => s.MemberId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(s => s.Plan).WithMany().HasForeignKey(s => s.PlanId).OnDelete(DeleteBehavior.Restrict);
@@ -106,6 +108,7 @@ internal sealed class SettingsConfiguration : IEntityTypeConfiguration<GymSettin
             t.HasCheckConstraint("ck_settings_syp_rounding_step", "syp_rounding_step >= 1");
         });
         b.Property(s => s.SypRoundingStep).HasDefaultValue(CurrencyRules.DefaultSypRoundingStep).HasSentinel(0);
+        b.Property(s => s.InputCurrency).HasConversion<string>().HasMaxLength(8).HasDefaultValue(Currency.Usd).HasSentinel((Currency)(-1));
         b.HasKey(s => s.Id);
         b.Property(s => s.Id).ValueGeneratedNever();
         b.HasData(new GymSettings
@@ -114,6 +117,7 @@ internal sealed class SettingsConfiguration : IEntityTypeConfiguration<GymSettin
             ExpiringSoonDays = SubscriptionRules.DefaultExpiringSoonDays,
             PrivateTrainingMonthlyFee = GymSettings.DefaultPrivateTrainingMonthlyFee,
             SypRoundingStep = CurrencyRules.DefaultSypRoundingStep,
+            InputCurrency = Currency.Usd,
             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
         });
     }
@@ -128,5 +132,18 @@ internal sealed class ExchangeRateConfiguration : IEntityTypeConfiguration<Excha
         b.HasOne(r => r.EnteredBy).WithMany().HasForeignKey(r => r.EnteredById).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(r => r.EnteredAt);
         b.HasIndex(r => r.Date);
+    }
+}
+
+internal sealed class CurrencyChangeConfiguration : IEntityTypeConfiguration<CurrencyChange>
+{
+    public void Configure(EntityTypeBuilder<CurrencyChange> b)
+    {
+        b.ToTable("currency_changes", t => t.HasCheckConstraint("ck_currency_changes_rate", "syp_per_usd > 0"));
+        b.HasKey(c => c.Id);
+        b.Property(c => c.FromCurrency).HasConversion<string>().HasMaxLength(8);
+        b.Property(c => c.ToCurrency).HasConversion<string>().HasMaxLength(8);
+        b.HasOne(c => c.ChangedBy).WithMany().HasForeignKey(c => c.ChangedById).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(c => c.ChangedAt);
     }
 }

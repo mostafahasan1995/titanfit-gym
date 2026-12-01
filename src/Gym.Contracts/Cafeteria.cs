@@ -16,7 +16,8 @@ public sealed record ProductDto(
     int MinStock,
     bool IsActive,
     int Stock,
-    bool IsLowStock);
+    bool IsLowStock,
+    Currency PriceCurrency = Currency.Usd);
 
 public sealed record SaveProductRequest(
     string NameEn,
@@ -73,7 +74,8 @@ public sealed record ReceiptDto(
     decimal? Change,
     Currency Currency = Currency.Usd,
     decimal PaidAmount = 0,
-    decimal? ExchangeRate = null);
+    decimal? ExchangeRate = null,
+    Currency PriceCurrency = Currency.Usd);
 
 public sealed record SaleSummaryDto(
     long Id,
@@ -85,7 +87,8 @@ public sealed record SaleSummaryDto(
     decimal Total,
     int ItemCount,
     Currency Currency = Currency.Usd,
-    decimal PaidAmount = 0);
+    decimal PaidAmount = 0,
+    Currency PriceCurrency = Currency.Usd);
 
 public sealed record OpenShiftRequest(string Station, decimal OpeningCash = 0);
 
@@ -100,10 +103,15 @@ public sealed record ShiftDto(
     DateTime? ClosedAt,
     decimal OpeningCash,
     decimal? ClosingCash,
-    string? Note);
+    string? Note,
+    Currency CashCurrency = Currency.Usd);
 
 public sealed record ProductSalesDto(int ProductId, string NameEn, string NameAr, int Quantity, decimal Total);
 
+/// <summary>
+/// A shift's figures, all in the shift's <see cref="ShiftDto.CashCurrency"/> (sales recorded in another currency, from
+/// before a change of the input currency, are converted).
+/// </summary>
 public sealed record ShiftSummaryDto(
     ShiftDto Shift,
     int SaleCount,

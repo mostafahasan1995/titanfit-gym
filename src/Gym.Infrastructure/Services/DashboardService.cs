@@ -1,14 +1,19 @@
 namespace Gym.Infrastructure.Services;
 
-/// <summary>The admin dashboard: today's check-ins, member counts, revenue, low stock and who expires soon.</summary>
-public sealed class DashboardService(GymDbContext db, GymClock clock, SettingsService settings, StockService stock)
+/// <summary>
+/// The admin dashboard: today's check-ins, member counts, revenue (in the input currency, see
+/// <see cref="MoneyConverter"/>), low stock and who expires soon.
+/// </summary>
+public sealed class DashboardService(GymDbContext db, GymClock clock, SettingsService settings, StockService stock, CurrencyService currencies)
 {
     public const int ExpiringListSize = 50;
 
     public async Task<DashboardDto> GetAsync(CancellationToken ct = default)
     {
         var today = clock.Today;
-        var threshold = await settings.GetExpiringSoonDaysAsync(ct);
+        var current = await settings.GetAsync(ct);
+        var threshold = current.ExpiringSoonDays;
+        var money = await currencies.ConverterAsync(current.InputCurrency, ct);
         var (start, end) = clock.UtcRange(today, today);
 
         var checkIns = await db.CheckIns.AsNoTracking()
@@ -24,16 +29,19 @@ public sealed class DashboardService(GymDbContext db, GymClock clock, SettingsSe
         var expiring = await members.WhereMembershipStatus(SubscriptionStatus.ExpiringSoon, today, threshold).CountAsync(ct);
         var expired = await members.WhereMembershipStatus(SubscriptionStatus.Expired, today, threshold).CountAsync(ct);
 
-        var payments = await db.Subscriptions.AsNoTracking()
+        var payments = (await db.Subscriptions.AsNoTracking()
             .Where(s => s.CreatedAt >= start && s.CreatedAt < end)
-            .Select(s => new { s.Kind, s.PricePaid })
-            .ToListAsync(ct);
-        var revenueSubscriptions = payments.Where(p => p.Kind == SubscriptionKind.Membership).Sum(p => p.PricePaid);
-        var revenuePrivateTraining = payments.Where(p => p.Kind == SubscriptionKind.PrivateTraining).Sum(p => p.PricePaid);
+            .Select(s => new { s.Kind, s.PricePaid, s.PriceCurrency, s.Currency, s.PaidAmount, s.ExchangeRate, s.CreatedAt })
+            .ToListAsync(ct))
+            .Select(s => (s.Kind, Value: money.Payment(s.PriceCurrency, s.PricePaid, s.Currency, s.PaidAmount, s.ExchangeRate, s.CreatedAt)))
+            .ToList();
+        var revenueSubscriptions = payments.Where(p => p.Kind == SubscriptionKind.Membership).Sum(p => p.Value);
+        var revenuePrivateTraining = payments.Where(p => p.Kind == SubscriptionKind.PrivateTraining).Sum(p => p.Value);
         var revenueCafeteria = (await db.Sales.AsNoTracking()
             .Where(s => s.At >= start && s.At < end)
-            .Select(s => s.Total)
-            .ToListAsync(ct)).Sum();
+            .Select(s => new { s.Total, s.PriceCurrency, s.Currency, s.PaidAmount, s.ExchangeRate, s.At })
+            .ToListAsync(ct))
+            .Sum(s => money.Payment(s.PriceCurrency, s.Total, s.Currency, s.PaidAmount, s.ExchangeRate, s.At));
 
         var lowStock = await stock.GetLevelsAsync(null, lowOnly: true, ct);
         var expiringList = await members
@@ -56,6 +64,7 @@ public sealed class DashboardService(GymDbContext db, GymClock clock, SettingsSe
             revenueCafeteria,
             revenueSubscriptions + revenuePrivateTraining + revenueCafeteria,
             lowStock,
-            expiringList);
+            expiringList,
+            money.Target);
     }
 }

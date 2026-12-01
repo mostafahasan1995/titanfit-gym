@@ -27,6 +27,7 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         b.Property(p => p.NameAr).HasMaxLength(Product.NameMaxLength);
         b.Property(p => p.Barcode).HasMaxLength(Product.BarcodeMaxLength);
         b.HasIndex(p => p.Barcode).IsUnique().HasDatabaseName("ux_products_barcode");
+        b.Property(p => p.PriceCurrency).HasConversion<string>().HasMaxLength(8).HasDefaultValue(Currency.Usd).HasSentinel((Currency)(-1));
         b.HasOne(p => p.Category).WithMany().HasForeignKey(p => p.CategoryId).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -56,6 +57,7 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
         b.HasIndex(s => s.Number).IsUnique().HasDatabaseName("ux_sales_number");
         b.Property(s => s.Station).HasMaxLength(CheckIn.StationMaxLength);
         b.Property(s => s.Currency).HasConversion<string>().HasMaxLength(8).HasDefaultValue(Currency.Usd).HasSentinel((Currency)(-1));
+        b.Property(s => s.PriceCurrency).HasConversion<string>().HasMaxLength(8).HasDefaultValue(Currency.Usd).HasSentinel((Currency)(-1));
         b.HasOne(s => s.Cashier).WithMany().HasForeignKey(s => s.CashierId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(s => s.Shift).WithMany().HasForeignKey(s => s.ShiftId).OnDelete(DeleteBehavior.Restrict);
         b.HasMany(s => s.Lines).WithOne(l => l.Sale).HasForeignKey(l => l.SaleId).OnDelete(DeleteBehavior.Cascade);
@@ -81,6 +83,7 @@ internal sealed class ShiftConfiguration : IEntityTypeConfiguration<Shift>
         b.HasKey(s => s.Id);
         b.Property(s => s.Station).HasMaxLength(CheckIn.StationMaxLength);
         b.Property(s => s.Note).HasMaxLength(Shift.NoteMaxLength);
+        b.Property(s => s.CashCurrency).HasConversion<string>().HasMaxLength(8).HasDefaultValue(Currency.Usd).HasSentinel((Currency)(-1));
         b.HasOne(s => s.Cashier).WithMany().HasForeignKey(s => s.CashierId).OnDelete(DeleteBehavior.Restrict);
 
         // One open shift per cashier.

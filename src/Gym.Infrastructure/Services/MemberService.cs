@@ -30,7 +30,7 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
         if (request.PlanId is { } planId)
         {
             var plan = await FindActivePlanAsync(planId, ct);
-            var payment = await rates.GetDueAsync(plan.Price, request.Payment, ct);
+            var payment = await rates.GetDueAsync(plan.Price, plan.PriceCurrency, request.Payment, ct);
             db.Subscriptions.Add(Subscription.Start(
                 member.Id, SubscriptionKind.Membership, plan.Months, plan.Price, null, clock.Today, staffId, now, plan.Id, payment));
         }
@@ -118,7 +118,7 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
     public async Task<SubscriptionDto> RenewAsync(Guid memberId, int planId, PaymentRequest? payment, int staffId, CancellationToken ct = default)
     {
         var plan = await FindActivePlanAsync(planId, ct);
-        var due = await rates.GetDueAsync(plan.Price, payment, ct);
+        var due = await rates.GetDueAsync(plan.Price, plan.PriceCurrency, payment, ct);
         return await AddSubscriptionAsync(memberId, SubscriptionKind.Membership, plan.Months, plan.Price, plan.Id, staffId, check: null, due, ct);
     }
 
@@ -130,9 +130,9 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
     public async Task<SubscriptionDto> AddPrivateServiceAsync(Guid trainerId, int months, PaymentRequest? payment, int staffId, CancellationToken ct = default)
     {
         Guard.Range(months, "Months", 1, MaxPrivateServiceMonths);
-        var fee = (await settings.GetAsync(ct)).PrivateTrainingMonthlyFee;
-        var price = PrivateTrainingRules.CalculatePrice(months, fee);
-        var due = await rates.GetDueAsync(price, payment, ct);
+        var current = await settings.GetAsync(ct);
+        var price = PrivateTrainingRules.CalculatePrice(months, current.PrivateTrainingMonthlyFee);
+        var due = await rates.GetDueAsync(price, current.InputCurrency, payment, ct);
         return await AddSubscriptionAsync(
             trainerId, SubscriptionKind.PrivateTraining, months, price, null, staffId, PrivateTrainingRules.EnsureCanHaveService, due, ct);
     }
@@ -271,7 +271,7 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
     private static IQueryable<SubscriptionDto> ProjectSubscriptions(IQueryable<Subscription> query) =>
         query.Select(s => new SubscriptionDto(
             s.Id, s.MemberId, s.Kind, s.PlanId, s.Months, s.StartDate, s.EndDate, s.PricePaid, s.CreatedById, s.CreatedBy!.FullName, s.CreatedAt,
-            s.Currency, s.PaidAmount, s.ExchangeRate));
+            s.Currency, s.PaidAmount, s.ExchangeRate, s.PriceCurrency));
 
     private static void ApplyDetails(
         Member member, string? firstName, string? lastName, string? fatherName, string? motherName,

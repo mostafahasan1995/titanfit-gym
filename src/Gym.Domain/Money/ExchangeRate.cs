@@ -23,6 +23,9 @@ public class ExchangeRate
 
     public DateTime EnteredAt { get; set; }
 
+    /// <summary>True when the manager kept the previous rate for this day ("Keep same rate") instead of typing a new one.</summary>
+    public bool Kept { get; set; }
+
     public static ExchangeRate Create(decimal sypPerUsd, DateOnly today, int enteredById, DateTime nowUtc) => new()
     {
         Date = today,
@@ -30,6 +33,22 @@ public class ExchangeRate
         EnteredById = enteredById,
         EnteredAt = nowUtc,
     };
+
+    /// <summary>
+    /// "Keep same rate": today's entry with the value of <paramref name="last"/> (the rate in use), marked as kept.
+    /// Without a rate there is nothing to keep (<c>no_exchange_rate</c>).
+    /// </summary>
+    public static ExchangeRate Keep(ExchangeRate? last, DateOnly today, int enteredById, DateTime nowUtc) =>
+        last is null
+            ? throw new DomainException("no_exchange_rate", "No exchange rate has been entered yet: enter one first.")
+            : new()
+            {
+                Date = today,
+                SypPerUsd = last.SypPerUsd,
+                EnteredById = enteredById,
+                EnteredAt = nowUtc,
+                Kept = true,
+            };
 }
 
 /// <summary>Whether a rate exists, and whether it was entered today.</summary>

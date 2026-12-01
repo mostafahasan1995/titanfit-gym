@@ -1,7 +1,7 @@
 namespace Gym.Infrastructure.Services;
 
 /// <summary>Cafeteria categories and products. Product lists include the current stock.</summary>
-public sealed class ProductService(GymDbContext db, GymClock clock)
+public sealed class ProductService(GymDbContext db, GymClock clock, SettingsService settings)
 {
     public async Task<IReadOnlyList<CategoryDto>> ListCategoriesAsync(bool includeInactive, CancellationToken ct = default) =>
         await db.ProductCategories.AsNoTracking()
@@ -106,7 +106,8 @@ public sealed class ProductService(GymDbContext db, GymClock clock)
                 r.Product.MinStock,
                 r.Product.IsActive,
                 r.Stock,
-                StockRules.IsLow(r.Stock, r.Product.MinStock)))
+                StockRules.IsLow(r.Stock, r.Product.MinStock),
+                r.Product.PriceCurrency))
             .ToList();
     }
 
@@ -122,7 +123,9 @@ public sealed class ProductService(GymDbContext db, GymClock clock)
 
         product.NameEn = nameEn ?? nameAr!;
         product.NameAr = nameAr ?? nameEn!;
-        product.Price = Guard.NotNegative(request.Price, "Price");
+        var currency = await settings.GetInputCurrencyAsync(ct);
+        product.Price = CurrencyRules.CheckAmount(request.Price, currency, "Price");
+        product.PriceCurrency = currency;
         product.MinStock = Guard.Range(request.MinStock, "Minimum stock", 0, 1_000_000);
         product.IsActive = request.IsActive;
 

@@ -7,8 +7,11 @@ public class Plan
 
     public int Months { get; set; }
 
-    /// <summary>US dollars.</summary>
+    /// <summary>In <see cref="PriceCurrency"/> (the gym's input currency).</summary>
     public decimal Price { get; set; }
+
+    /// <summary>The currency of <see cref="Price"/>: the input currency when it was set (converted when it changes).</summary>
+    public Currency PriceCurrency { get; set; } = Currency.Usd;
 
     /// <summary>Inactive plans are hidden from reception but kept for old subscriptions.</summary>
     public bool IsActive { get; set; } = true;

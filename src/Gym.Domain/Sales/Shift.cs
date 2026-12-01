@@ -17,15 +17,36 @@ public class Shift
 
     public DateTime? ClosedAt { get; set; }
 
-    /// <summary>Cash in the drawer at the start (US dollars, the pounds counted at their dollar value).</summary>
+    /// <summary>
+    /// Cash in the drawer at the start, in <see cref="CashCurrency"/> (in US dollars the pounds are counted at their
+    /// dollar value).
+    /// </summary>
     public decimal OpeningCash { get; set; }
 
-    /// <summary>Cash counted at the close (US dollars), if entered.</summary>
+    /// <summary>Cash counted at the close (in <see cref="CashCurrency"/>), if entered.</summary>
     public decimal? ClosingCash { get; set; }
+
+    /// <summary>
+    /// The currency of the cash and of the shift summary: the input currency when the shift was opened. When the input
+    /// currency changes, an open shift's opening cash is converted (<see cref="ConvertCash"/>); closed shifts keep theirs.
+    /// </summary>
+    public Currency CashCurrency { get; set; } = Currency.Usd;
 
     public string? Note { get; set; }
 
     public bool IsOpen => ClosedAt is null;
+
+    /// <summary>The input currency changed while this shift was open: its opening cash is converted at the change's rate.</summary>
+    public void ConvertCash(Currency to, decimal sypPerUsd, int roundingStep)
+    {
+        if (!IsOpen || to == CashCurrency)
+        {
+            return;
+        }
+
+        OpeningCash = CurrencyRules.ConvertPrice(OpeningCash, CashCurrency, to, sypPerUsd, roundingStep);
+        CashCurrency = to;
+    }
 
     public void Close(decimal? closingCash, string? note, DateTime nowUtc)
     {
