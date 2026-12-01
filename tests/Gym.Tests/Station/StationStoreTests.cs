@@ -166,10 +166,12 @@ public sealed class StationStoreTests : IDisposable
             await Replica.UpsertAsync(db, SyncTables.Find("members")!, [Row(new { id = memberId, member_no = 7, first_name = "Lina", last_name = "Haddad", qr_code = "TF1-ABCDEFGH", created_at = created, updated_at = created })], CancellationToken.None);
             await Replica.UpsertAsync(db, SyncTables.Find("plans")!, [Row(new { id = 3, months = 1, price = 20m, price_currency = "Usd", is_active = true })], CancellationToken.None);
 
-            // An older app version's tables: a required text (first_name), time (created_at) and amount (price) column is missing.
+            // An older app version's tables: a required text (first_name), time (created_at) and amount (price) column is
+            // missing (plans is made again without price: a check constraint uses that column, so it cannot be dropped).
             await StationStore.ExecuteAsync(
                 db.Database.GetDbConnection(), null,
-                "ALTER TABLE members DROP COLUMN first_name; ALTER TABLE members DROP COLUMN created_at; ALTER TABLE plans DROP COLUMN price;" +
+                "ALTER TABLE members DROP COLUMN first_name; ALTER TABLE members DROP COLUMN created_at;" +
+                "CREATE TABLE old_plans AS SELECT id, months, price_currency, is_active, row_version FROM plans; DROP TABLE plans; ALTER TABLE old_plans RENAME TO plans;" +
                 "UPDATE local_meta SET value = 'OLD' WHERE key = 'schema_hash';",
                 CancellationToken.None);
         }
