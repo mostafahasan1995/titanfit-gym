@@ -181,6 +181,9 @@ public partial class CashierPage : PageView
         if (Context.Api is Gym.Client.Sample.SampleGymApi sample)
         {
             await sample.SimulateInputCurrencyAsync(Currency.Syp).ConfigureAwait(true);
+
+            // The live events of the switch reach the window first (queued), so they do not clear the cash typed below.
+            await Dispatcher.Yield(DispatcherPriority.Background);
             ExchangeRates.Current.Set(await sample.GetExchangeRateAsync().ConfigureAwait(true));
         }
 

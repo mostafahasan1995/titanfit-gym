@@ -300,7 +300,8 @@
                 <StackPanel x:Name="OrderFooter" DockPanel.Dock="Bottom" Margin="0,12,0,0">
                     <!-- Cash received and the currency it is paid in, on one row (keeps the cart list tall). -->
                     <DockPanel ui:Responsive.CollapseWhenShort="True">
-                        <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Text.Label}" Text="{ui:Loc {x:Static ui:CommonText.PayIn}}" />
+                        <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Text.Label}" Text="{ui:Loc {x:Static ui:CommonText.PayIn}}"
+                                   Visibility="{Binding Visibility, ElementName=CurrencyInput}" />
                         <TextBlock Style="{DynamicResource Text.Label}" Text="{ui:Loc {x:Static local:CafeteriaText.CashReceived}}" />
                     </DockPanel>
                     <DockPanel Margin="0,6,0,0">

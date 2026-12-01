@@ -50,7 +50,7 @@ internal static class ReceptionApp
             new("rate-missing", "members", view => SimulateRateAsync(view, ExchangeRateState.None)),
 
             // Last: the prices switch to Syrian pounds (Admin > Settings); every price and payment is in pounds only.
-            new("new-member-syp-mode", "new-member", view => InSypModeAsync(view, () => ((NewMemberPage)view).FillSampleSypAsync())),
+            new("new-member-syp-mode", "new-member", view => InSypModeAsync(view, () => ((NewMemberPage)view).NewSampleSypAsync())),
             new("members-renew-syp-mode", "members", view => ((MembersPage)view).ShowRenewSampleAsync()),
             new("private-trainers-pay-syp-mode", "private-trainers", view => ((PrivateTrainersPage)view).ShowPaySampleAsync()),
             new("check-in-syp-mode", "check-in", _ => Task.CompletedTask),
@@ -81,6 +81,9 @@ internal static class ReceptionApp
         if (view is PageView { Context.Api: SampleGymApi sample } page)
         {
             await sample.SimulateInputCurrencyAsync(Currency.Syp).ConfigureAwait(true);
+
+            // The live events of the switch reach the window first (queued), then the page loads its prices again.
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
             ExchangeRates.Current.Set(await sample.GetExchangeRateAsync().ConfigureAwait(true));
             await page.OnShownAsync(CancellationToken.None).ConfigureAwait(true);
         }

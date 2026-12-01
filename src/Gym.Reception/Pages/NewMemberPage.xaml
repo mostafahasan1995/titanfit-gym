@@ -181,8 +181,9 @@
                 <!-- Docked: pay in, total and Save (or "saved" and Register another). -->
                 <StackPanel DockPanel.Dock="Bottom">
                     <Border Style="{DynamicResource Divider}" Margin="0,12,0,10" />
-                    <!-- Pay in: dollars or pounds; then the amount due in that currency (gold) and the other currency beside it. -->
-                    <DockPanel>
+                    <!-- Pay in: dollars or pounds (hidden with the picker while prices are in pounds); then the amount due in that
+                         currency (gold) and the other currency beside it. -->
+                    <DockPanel Visibility="{Binding Visibility, ElementName=CurrencyChoice}">
                         <controls:CurrencyPicker x:Name="CurrencyChoice" DockPanel.Dock="Right" CurrencyChanged="OnCurrencyChanged" />
                         <TextBlock Style="{DynamicResource Text.Label}" VerticalAlignment="Center" Text="{ui:Loc {x:Static ui:CommonText.PayIn}}" />
                     </DockPanel>

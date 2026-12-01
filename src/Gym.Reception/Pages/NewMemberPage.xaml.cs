@@ -114,6 +114,17 @@ public partial class NewMemberPage : PageView
         return Task.CompletedTask;
     }
 
+    /// <summary>Smoke screenshots: a new form (after a saved member), filled in as a private trainer paying in Syrian pounds.</summary>
+    internal Task NewSampleSypAsync()
+    {
+        if (saved is not null)
+        {
+            OnAnotherClick(this, new RoutedEventArgs());
+        }
+
+        return FillSampleSypAsync();
+    }
+
     /// <summary>Smoke screenshots: the filled-in form as a private trainer paying in Syrian pounds (membership + service).</summary>
     internal async Task FillSampleSypAsync()
     {
