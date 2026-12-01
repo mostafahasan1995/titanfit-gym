@@ -66,7 +66,7 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
     public string StationName { get; set; } = "";
 
     /// <summary>The roles that may use this app (an offline login of another role is revoked at the next sync).</summary>
-    public IReadOnlyList<StaffRole> AllowedRoles { get; init; } = [StaffRole.Admin, StaffRole.Reception, StaffRole.Cashier];
+    public IReadOnlyList<StaffRole> AllowedRoles { get; set; } = [StaffRole.Admin, StaffRole.Reception, StaffRole.Cashier];
 
     public bool IsOnline => online;
 
