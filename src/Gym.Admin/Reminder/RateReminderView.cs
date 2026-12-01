@@ -283,9 +283,9 @@ internal sealed class RateReminderView : UserControl
     private Button NewButton(LocalText? text, string style, RoutedEventHandler click)
     {
         var button = new Button();
-        if (text is not null)
+        if (text is { } label)
         {
-            button.Content = text.For(language);
+            button.Content = label.For(language);
         }
 
         button.SetResourceReference(StyleProperty, style);

@@ -93,10 +93,10 @@ internal static class RateReminderHost
 /// <summary>The running reminder: checks every 30 seconds, asks the server every 5 minutes (and before showing).</summary>
 internal sealed class RateReminder(StationSettingsStore store)
 {
-    private static readonly TimeSpan Tick = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan TickEvery = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan RefreshEvery = TimeSpan.FromMinutes(5);
 
-    private readonly DispatcherTimer timer = new() { Interval = Tick };
+    private readonly DispatcherTimer timer = new() { Interval = TickEvery };
     private GymApiClient? api;
     private Uri? server;
     private ExchangeRateStatusDto? status;
