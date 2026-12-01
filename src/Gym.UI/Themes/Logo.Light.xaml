@@ -5,7 +5,11 @@
     and the dark sidebar keep the variant of Logo.xaml.
 -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!-- Opacity of the faint mark behind the login card: ink reads stronger on a light background. -->
+    <sys:Double x:Key="Logo.WatermarkOpacity">0.035</sys:Double>
 
     <LinearGradientBrush x:Key="LogoLight.Gold" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Offset="0" Color="#F2CF6B" />

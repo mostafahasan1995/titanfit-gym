@@ -10,7 +10,7 @@
 
     <Grid ClipToBounds="True">
         <!-- A large, faint logo mark behind the card. -->
-        <Image Source="{DynamicResource Image.LogoMark}" Opacity="0.05" Height="680" IsHitTestVisible="False"
+        <Image Source="{DynamicResource Image.LogoMark}" Opacity="{DynamicResource Logo.WatermarkOpacity}" Height="680" IsHitTestVisible="False"
                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-140,-160" />
 
         <DockPanel Margin="28,22" VerticalAlignment="Top" LastChildFill="False">
