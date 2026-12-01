@@ -28,6 +28,7 @@
     <ProjectReference Include="..\..\src\Gym.Api\Gym.Api.csproj" />
     <ProjectReference Include="..\..\src\Gym.Client\Gym.Client.csproj" />
     <ProjectReference Include="..\..\src\Gym.Infrastructure\Gym.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Gym.Station\Gym.Station.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,149 @@
+using System.Security.Cryptography;
+using Gym.Contracts;
+using Gym.Domain;
+using Gym.Infrastructure.Persistence;
+using Gym.Station;
+using Microsoft.Data.Sqlite;
+
+namespace Gym.Tests.Station;
+
+/// <summary>The station database: encrypted, its bookkeeping (outbox, needs attention, offline logins, receipt numbers).</summary>
+public sealed class StationStoreTests : IDisposable
+{
+    private readonly string folder = Path.Combine(Path.GetTempPath(), "titanfit-store-" + Guid.NewGuid().ToString("N"));
+    private readonly byte[] key = RandomNumberGenerator.GetBytes(32);
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        if (Directory.Exists(folder))
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private string DbPath(ModelScope scope = ModelScope.Reception) => Path.Combine(folder, StationStore.FileName(scope));
+
+    [Fact]
+    public async Task The_database_is_encrypted_and_needs_its_key()
+    {
+        using (var store = await StationStore.OpenAsync(DbPath(), ModelScope.Reception, new FixedStationKey(key)))
+        {
+            Assert.Equal("created", store.SchemaAction);
+            Assert.Contains("community", await store.CipherVersionAsync(), StringComparison.OrdinalIgnoreCase);
+            await store.SetMetaAsync("secret", "member data");
+        }
+
+        SqliteConnection.ClearAllPools();
+        Assert.False(StationStore.LooksUnencrypted(DbPath()));
+        Assert.DoesNotContain("member data", System.Text.Encoding.UTF8.GetString(await File.ReadAllBytesAsync(DbPath())), StringComparison.Ordinal);
+        await Assert.ThrowsAnyAsync<Exception>(() => StationStore.OpenAsync(DbPath(), ModelScope.Reception, new FixedStationKey(RandomNumberGenerator.GetBytes(32))));
+
+        SqliteConnection.ClearAllPools();
+        using var again = await StationStore.OpenAsync(DbPath(), ModelScope.Reception, new FixedStationKey(key));
+        Assert.Equal("kept", again.SchemaAction);
+        Assert.Equal("member data", await again.GetMetaAsync("secret"));
+    }
+
+    [Fact]
+    public async Task Receipt_numbers_never_repeat_on_a_station_also_after_a_restart()
+    {
+        var numbers = new List<string>();
+        string code;
+        using (var store = await StationStore.OpenAsync(DbPath(ModelScope.Cafeteria), ModelScope.Cafeteria, new FixedStationKey(key)))
+        {
+            code = store.StationCode;
+            await using var connection = store.OpenConnection();
+            numbers.Add(await store.NextReceiptNumberAsync(connection, null, CancellationToken.None));
+            numbers.Add(await store.NextReceiptNumberAsync(connection, null, CancellationToken.None));
+        }
+
+        SqliteConnection.ClearAllPools();
+        using (var store = await StationStore.OpenAsync(DbPath(ModelScope.Cafeteria), ModelScope.Cafeteria, new FixedStationKey(key)))
+        {
+            Assert.Equal(code, store.StationCode);
+            await using var connection = store.OpenConnection();
+            numbers.Add(await store.NextReceiptNumberAsync(connection, null, CancellationToken.None));
+        }
+
+        Assert.Matches("^[0-9A-Z]{4}$", code);
+        Assert.Equal(new[] { $"{code}-00001", $"{code}-00002", $"{code}-00003" }, numbers);
+    }
+
+    [Fact]
+    public async Task The_outbox_keeps_the_order_and_a_refused_operation_moves_to_needs_attention()
+    {
+        using var store = await StationStore.OpenAsync(DbPath(), ModelScope.Reception, new FixedStationKey(key));
+        await using var connection = store.OpenConnection();
+        var at = new DateTime(2026, 12, 1, 9, 0, 0, DateTimeKind.Utc);
+        var first = new OutboxEntry(0, Guid.NewGuid(), SyncOpKinds.CheckIn, at, 2, "Sara", true, "{}", "TF1-A", 0, null);
+        var second = first with { OpId = Guid.NewGuid(), Kind = SyncOpKinds.MemberCreate, At = at.AddMinutes(1), Summary = "New member" };
+        var third = first with { OpId = Guid.NewGuid(), At = at.AddMinutes(2) };
+        foreach (var entry in new[] { first, second, third })
+        {
+            await Bookkeeping.AddAsync(connection, null, entry, CancellationToken.None);
+        }
+
+        Assert.Equal(new[] { first.OpId, second.OpId, third.OpId }, (await Bookkeeping.PendingAsync(connection, null, CancellationToken.None)).Select(e => e.OpId));
+        await Bookkeeping.MarkAckedAsync(connection, null, first.OpId, null, CancellationToken.None);
+        await Bookkeeping.MoveToAttentionAsync(connection, null, second, "duplicate_national_no", "Another member already has this national number.", at.AddHours(1), CancellationToken.None);
+
+        Assert.Equal(1, await Bookkeeping.CountAsync(connection, null, CancellationToken.None));
+        Assert.Equal(new[] { third.OpId }, (await Bookkeeping.PendingAsync(connection, null, CancellationToken.None)).Select(e => e.OpId));
+        Assert.Equal(new[] { first.OpId, third.OpId }, (await Bookkeeping.PendingAsync(connection, null, CancellationToken.None, withAcked: true)).Select(e => e.OpId));
+        var attention = Assert.Single(await Bookkeeping.AttentionAsync(connection, CancellationToken.None));
+        Assert.Equal((second.OpId, SyncOpKinds.MemberCreate, "duplicate_national_no", "Sara", "New member"), (attention.OpId, attention.Kind, attention.Code, attention.StaffName, attention.Summary));
+
+        await Bookkeeping.RemoveAckedAsync(connection, null, CancellationToken.None);
+        await Bookkeeping.DismissAsync(connection, second.OpId, CancellationToken.None);
+        Assert.Empty(await Bookkeeping.AttentionAsync(connection, CancellationToken.None));
+        Assert.Equal(new[] { third.OpId }, (await Bookkeeping.PendingAsync(connection, null, CancellationToken.None, withAcked: true)).Select(e => e.OpId));
+    }
+
+    [Fact]
+    public async Task An_offline_login_needs_an_earlier_online_login_with_the_same_password()
+    {
+        using var store = await StationStore.OpenAsync(DbPath(), ModelScope.Reception, new FixedStationKey(key));
+        await using var connection = store.OpenConnection();
+        var sara = new StaffDto(2, "Sara", null, StaffType.Reception, true, "sara", StaffRole.Reception, true, DateTime.UtcNow, null);
+        Assert.False(await Bookkeeping.HasLoginAsync(connection, "sara", CancellationToken.None));
+
+        await Bookkeeping.RememberLoginAsync(connection, " Sara ", sara, "secret-1", DateTime.UtcNow, CancellationToken.None);
+        Assert.True(await Bookkeeping.HasLoginAsync(connection, "SARA", CancellationToken.None));
+        var login = await Bookkeeping.VerifyLoginAsync(connection, "sara", "secret-1", CancellationToken.None);
+        Assert.Equal((2, "Sara", StaffRole.Reception), (login!.StaffId, login.FullName, login.Role));
+        Assert.Null(await Bookkeeping.VerifyLoginAsync(connection, "sara", "secret-2", CancellationToken.None));
+
+        // The password itself is never stored: only a salted PBKDF2 verifier (in the encrypted database).
+        var verifier = await StationStore.ScalarAsync(connection, null, "SELECT verifier FROM local_logins", CancellationToken.None);
+        Assert.DoesNotContain("secret-1", verifier!, StringComparison.Ordinal);
+
+        await Bookkeeping.RevokeLoginAsync(connection, null, "sara", CancellationToken.None);
+        Assert.Null(await Bookkeeping.VerifyLoginAsync(connection, "sara", "secret-1", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_changed_model_rebuilds_the_tables_keeping_rows_and_waiting_operations()
+    {
+        using (var store = await StationStore.OpenAsync(DbPath(), ModelScope.Reception, new FixedStationKey(key)))
+        {
+            await using var connection = store.OpenConnection();
+            await StationStore.ExecuteAsync(
+                connection, null,
+                "INSERT INTO plans (id, months, price, price_currency, is_active, row_version) VALUES (7, 1, '20', 'Usd', 1, 15);" +
+                "ALTER TABLE plans DROP COLUMN is_active; UPDATE local_meta SET value = 'OLD' WHERE key = 'schema_hash';" +
+                "INSERT INTO local_meta (key, value) VALUES ('cursor', '15');",
+                CancellationToken.None);
+            await Bookkeeping.AddAsync(
+                connection, null, new OutboxEntry(0, Guid.NewGuid(), SyncOpKinds.CheckIn, DateTime.UtcNow, 1, null, true, "{}", null, 0, null), CancellationToken.None);
+        }
+
+        SqliteConnection.ClearAllPools();
+        using var upgraded = await StationStore.OpenAsync(DbPath(), ModelScope.Reception, new FixedStationKey(key));
+        Assert.Equal("upgraded", upgraded.SchemaAction);
+        await using var check = upgraded.OpenConnection();
+        Assert.Equal(1, await Bookkeeping.CountAsync(check, null, CancellationToken.None));
+        Assert.Equal("1", await StationStore.ScalarAsync(check, null, "SELECT months FROM plans WHERE id = 7", CancellationToken.None));
+        Assert.Equal("0", await StationStore.GetMetaAsync(check, null, "cursor", CancellationToken.None));
+    }
+}

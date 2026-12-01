@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- The local-first station (Reception and Cafeteria PCs): the encrypted local database (the same EF model on SQLite +
+         SQLCipher), the outbox, the sync engine and the local IGymApi the pages call. No WPF: tested on Linux too. -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- EF Core on SQLite without the plain SQLite library: the SQLCipher bundle below provides the encrypted one. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="10.0.15" />
+    <!-- SQLCipher (encrypted SQLite, BSD), native for win-x64 and linux-x64; it imports only KERNEL32 / libc. -->
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlcipher" Version="2.1.11" />
+    <!-- The database key is protected with Windows DPAPI (LocalMachine). -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Gym.Infrastructure\Gym.Infrastructure.csproj" />
+    <ProjectReference Include="..\Gym.Client\Gym.Client.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Gym.Tests" />
+    <InternalsVisibleTo Include="Gym.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

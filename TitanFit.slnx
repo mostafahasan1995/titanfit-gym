@@ -5,6 +5,7 @@
     <Project Path="src/Gym.Infrastructure/Gym.Infrastructure.csproj" />
     <Project Path="src/Gym.Api/Gym.Api.csproj" />
     <Project Path="src/Gym.Client/Gym.Client.csproj" />
+    <Project Path="src/Gym.Station/Gym.Station.csproj" />
     <Project Path="src/Gym.UI/Gym.UI.csproj" />
     <Project Path="src/Gym.Admin/Gym.Admin.csproj" />
     <Project Path="src/Gym.Reception/Gym.Reception.csproj" />
