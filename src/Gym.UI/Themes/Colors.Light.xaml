@@ -17,6 +17,7 @@
     <Color x:Key="Color.SidebarBottom">#0A1F26</Color>
     <Color x:Key="Color.Panel">#FFFFFF</Color>
     <Color x:Key="Color.Panel2">#EAF2F4</Color>
+    <Color x:Key="Color.Field">#FFFFFF</Color>          <!-- inputs and pop-ups (lists, calendar, tool tips, toasts): white with a border, as in the mockups -->
     <Color x:Key="Color.Line">#DCE7EA</Color>
     <Color x:Key="Color.Border">#C9D9DD</Color>
 
@@ -67,11 +68,13 @@
     <Color x:Key="Color.WarningLine">#668A5300</Color>
     <Color x:Key="Color.BadLine">#66B03030</Color>
     <Color x:Key="Color.Scrim">#800B2228</Color>          <!-- dims the app behind dialogs -->
+    <Color x:Key="Color.Shadow">#0B2228</Color>          <!-- drop shadow under the receipt paper: ink, softer than black -->
 
     <SolidColorBrush x:Key="Brush.Background" Color="{StaticResource Color.Background}" />
     <SolidColorBrush x:Key="Brush.Sidebar" Color="{StaticResource Color.Sidebar}" />
     <SolidColorBrush x:Key="Brush.Panel" Color="{StaticResource Color.Panel}" />
     <SolidColorBrush x:Key="Brush.Panel2" Color="{StaticResource Color.Panel2}" />
+    <SolidColorBrush x:Key="Brush.Field" Color="{StaticResource Color.Field}" />
     <SolidColorBrush x:Key="Brush.Line" Color="{StaticResource Color.Line}" />
     <SolidColorBrush x:Key="Brush.Border" Color="{StaticResource Color.Border}" />
     <SolidColorBrush x:Key="Brush.Text" Color="{StaticResource Color.Text}" />

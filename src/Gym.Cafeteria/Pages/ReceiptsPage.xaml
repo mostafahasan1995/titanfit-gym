@@ -74,7 +74,7 @@
                             <Border x:Name="Paper" HorizontalAlignment="Center" VerticalAlignment="Top" Background="{DynamicResource Brush.Paper}"
                                     SnapsToDevicePixels="True">
                                 <Border.Effect>
-                                    <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.45" Color="#000000" />
+                                    <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.45" Color="{DynamicResource Color.Shadow}" />
                                 </Border.Effect>
                             </Border>
                         </Viewbox>

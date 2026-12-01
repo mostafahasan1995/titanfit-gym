@@ -140,7 +140,7 @@
         <Setter Property="FontFamily" Value="{DynamicResource Font.Body}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-        <Setter Property="Background" Value="{DynamicResource Brush.Panel2}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Field}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CaretBrush" Value="{DynamicResource Brush.Text}" />
@@ -330,7 +330,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="controls:ToastView">
                     <Border x:Name="Bd" MinHeight="52" MaxWidth="640" Padding="14,10,20,10" CornerRadius="14" BorderThickness="1"
-                            Background="{DynamicResource Brush.Panel2}" BorderBrush="{DynamicResource Brush.AccentLine}">
+                            Background="{DynamicResource Brush.Field}" BorderBrush="{DynamicResource Brush.AccentLine}">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />

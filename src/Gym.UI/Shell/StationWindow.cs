@@ -64,6 +64,7 @@ public sealed class StationWindow : Window
         NumberSubstitution.SetSubstitution(Root, NumberSubstitutionMethod.European);
         Root.Children.Add(viewHost);
         Root.Children.Add(Overlay);
+        UiTheme.Attach(Root);
 
         // Larger on big screens (same layout, drawn bigger), compact breakpoints on small ones.
         ScaledRoot = new UiScaleHost(Root) { Reference = app.ScaleReference };

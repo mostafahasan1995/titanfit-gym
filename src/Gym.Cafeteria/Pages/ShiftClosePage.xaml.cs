@@ -266,7 +266,13 @@ public partial class ShiftClosePage : PageView
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 4, 0, 12),
             Child = ReceiptView.Create(ReceiptLayout.ForShift(summary, Context.Language, DateTime.UtcNow), ReceiptView.PaperWidth),
-            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 16, ShadowDepth = 3, Opacity = 0.45 },
+            Effect = new System.Windows.Media.Effects.DropShadowEffect
+            {
+                BlurRadius = 16,
+                ShadowDepth = 3,
+                Opacity = 0.45,
+                Color = TryFindResource("Color.Shadow") as System.Windows.Media.Color? ?? System.Windows.Media.Colors.Black,
+            },
         };
         paper.SetResourceReference(Border.BackgroundProperty, "Brush.Paper");
         var scroller = new ScrollViewer

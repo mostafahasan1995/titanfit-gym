@@ -239,7 +239,7 @@
         <Setter Property="FontFamily" Value="{StaticResource Font.Body}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-        <Setter Property="Background" Value="{DynamicResource Brush.Panel2}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Field}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CaretBrush" Value="{DynamicResource Brush.Text}" />
@@ -293,7 +293,7 @@
         <Setter Property="FontFamily" Value="{StaticResource Font.Body}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-        <Setter Property="Background" Value="{DynamicResource Brush.Panel2}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Field}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CaretBrush" Value="{DynamicResource Brush.Text}" />
@@ -380,7 +380,7 @@
         <Setter Property="FontFamily" Value="{StaticResource Font.Body}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-        <Setter Property="Background" Value="{DynamicResource Brush.Panel2}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Field}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="14,0" />
@@ -420,7 +420,7 @@
                         <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="6" AllowsTransparency="True" Focusable="False"
                                PopupAnimation="Fade" IsOpen="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}}">
                             <Border x:Name="DropDown" MinWidth="{Binding ActualWidth, ElementName=Bd}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                                    Background="{DynamicResource Brush.Panel2}" BorderBrush="{DynamicResource Brush.Border}"
+                                    Background="{DynamicResource Brush.Field}" BorderBrush="{DynamicResource Brush.Border}"
                                     BorderThickness="1" CornerRadius="12" Padding="6">
                                 <ScrollViewer SnapsToDevicePixels="True">
                                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
@@ -480,7 +480,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Grid Width="24" Height="24" VerticalAlignment="Center">
-                            <Border x:Name="Box" CornerRadius="7" Background="{DynamicResource Brush.Panel2}"
+                            <Border x:Name="Box" CornerRadius="7" Background="{DynamicResource Brush.Field}"
                                     BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1.5" />
                             <controls:Icon x:Name="Mark" Data="{x:Static ui:UiIcons.Check}" Size="18" StrokeThickness="2.8"
                                            Foreground="{DynamicResource Brush.TextOnAccent}" Visibility="Collapsed"
@@ -693,7 +693,7 @@
     <Style TargetType="Calendar">
         <Setter Property="FontFamily" Value="{StaticResource Font.Body}" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-        <Setter Property="Background" Value="{DynamicResource Brush.Panel2}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Field}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CalendarItemStyle" Value="{StaticResource Calendar.Item}" />
@@ -733,7 +733,7 @@
         <Setter Property="FontFamily" Value="{StaticResource Font.Body}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-        <Setter Property="Background" Value="{DynamicResource Brush.Panel2}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Field}" />
         <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="14,0,4,0" />
@@ -1061,7 +1061,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToolTip">
-                    <Border Background="{DynamicResource Brush.Panel2}" BorderBrush="{DynamicResource Brush.Border}"
+                    <Border Background="{DynamicResource Brush.Field}" BorderBrush="{DynamicResource Brush.Border}"
                             BorderThickness="1" CornerRadius="8" Padding="10,6">
                         <ContentPresenter />
                     </Border>

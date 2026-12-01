@@ -78,7 +78,7 @@ public sealed class ThemeTests
         Assert.True(Luminance(c["Background"]) > 0.8 && Luminance(c["Panel"]) > 0.8 && Luminance(c["Panel2"]) > 0.7);
         Assert.True(Luminance(c["Sidebar"]) < 0.05);
 
-        string[] surfaces = ["Background", "Panel", "Panel2"];
+        string[] surfaces = ["Background", "Panel", "Panel2", "Field"];
         foreach (var surface in surfaces)
         {
             foreach (var text in new[] { "Text", "TextSecondary", "TextTertiary", "Accent", "Gold", "Good", "Warning", "Bad" })
@@ -122,7 +122,7 @@ public sealed class ThemeTests
         var c = TokenColors(LoadTheme("Colors.xaml"));
         var problems = new List<string>();
 
-        foreach (var surface in new[] { "Background", "Panel", "Panel2" })
+        foreach (var surface in new[] { "Background", "Panel", "Panel2", "Field" })
         {
             foreach (var text in new[] { "Text", "TextSecondary", "TextTertiary", "Accent", "Gold", "Good", "Warning", "Bad", "Wordmark" })
             {

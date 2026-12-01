@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Windows;
 
 namespace Gym.UI;
@@ -59,15 +60,17 @@ public static class AppThemes
 
 /// <summary>
 /// The theme the UI shows now. Every colour is a <c>DynamicResource</c> token (Themes/Colors.xaml), so switching puts
-/// the Light dictionary (Themes/Light.xaml) on top of the app resources, or takes it off for Deep Teal, and the whole
-/// window follows at once (no restart). Code that copied a colour (the dashboard chart) gets
-/// <see cref="Shell.IShellPage.OnThemeChanged"/>.
+/// the Light dictionary (Themes/Light.xaml) on top of the app resources and of every attached root (the window content,
+/// see <see cref="Attach"/>), or takes it off for Deep Teal, and the whole window follows at once (no restart). Code
+/// that copied a colour (the dashboard chart) gets <see cref="Shell.IShellPage.OnThemeChanged"/>.
 /// </summary>
 public sealed class UiTheme : INotifyPropertyChanged
 {
     /// <summary>Colours and logo of the Light theme.</summary>
     public const string LightSource = "pack://application:,,,/Gym.UI;component/Themes/Light.xaml";
 
+    private static readonly ConditionalWeakTable<FrameworkElement, ThemeOverlay> RootOverlays = new();
+    private static readonly List<WeakReference<FrameworkElement>> Roots = [];
     private static ThemeOverlay? appOverlay;
     private AppTheme theme;
 
@@ -101,6 +104,7 @@ public sealed class UiTheme : INotifyPropertyChanged
 
             theme = value;
             ApplyToApplication(value);
+            ApplyToRoots(value);
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Theme)));
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsLight)));
             Changed?.Invoke(this, EventArgs.Empty);
@@ -108,6 +112,39 @@ public sealed class UiTheme : INotifyPropertyChanged
     }
 
     public bool IsLight => theme == AppTheme.Light;
+
+    /// <summary>
+    /// Gives an element tree its own copy of the theme (the Light dictionary in its Resources while Light is on) and
+    /// keeps it in step with the switch. The window does this for its content: app resource changes reach only the
+    /// trees of Windows, and the content is also rendered on its own (the smoke screenshots host it without a Window).
+    /// </summary>
+    public static void Attach(FrameworkElement root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        if (RootOverlays.TryGetValue(root, out _))
+        {
+            return;
+        }
+
+        var overlay = new ThemeOverlay(root.Resources, CreateLight);
+        RootOverlays.Add(root, overlay);
+        Roots.RemoveAll(r => !r.TryGetTarget(out _));
+        Roots.Add(new WeakReference<FrameworkElement>(root));
+        overlay.Apply(Current);
+    }
+
+    private static ResourceDictionary CreateLight() => new() { Source = new Uri(LightSource, UriKind.Absolute) };
+
+    private static void ApplyToRoots(AppTheme theme)
+    {
+        foreach (var reference in Roots)
+        {
+            if (reference.TryGetTarget(out var root) && RootOverlays.TryGetValue(root, out var overlay))
+            {
+                overlay.Apply(theme);
+            }
+        }
+    }
 
     private static void ApplyToApplication(AppTheme theme)
     {
@@ -118,7 +155,7 @@ public sealed class UiTheme : INotifyPropertyChanged
 
         if (appOverlay is null || !ReferenceEquals(appOverlay.Resources, app.Resources))
         {
-            appOverlay = new ThemeOverlay(app.Resources, () => new ResourceDictionary { Source = new Uri(LightSource, UriKind.Absolute) });
+            appOverlay = new ThemeOverlay(app.Resources, CreateLight);
         }
 
         appOverlay.Apply(theme);
