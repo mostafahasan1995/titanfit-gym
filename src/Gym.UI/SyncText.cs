@@ -128,6 +128,19 @@ public static class SyncText
         "{0} sales of this PC are not sent yet. The shift can be closed when they are sent.",
         "{0} عمليات بيع من هذا الجهاز لم تُرسل بعد. يمكن إغلاق الوردية بعد إرسالها.");
 
+    /// <summary>
+    /// Why the server refused a change, in the staff language: the known codes have their own message (a missing record:
+    /// "Not found"); otherwise the server's English message, kept left to right inside Arabic text.
+    /// </summary>
+    public static string Refusal(string? code, string? message, AppLanguage language)
+    {
+        var status = code is not null && code.EndsWith("_not_found", StringComparison.Ordinal)
+            ? System.Net.HttpStatusCode.NotFound
+            : System.Net.HttpStatusCode.BadRequest;
+        var text = ErrorText.Describe(new Gym.Client.GymApiException(status, code, message ?? code ?? ""), language);
+        return language == AppLanguage.Arabic && !BidiText.HasRtl(text) ? BidiText.Ltr(text) : text;
+    }
+
     /// <summary>The label of an operation kind (<see cref="SyncOpKinds"/>).</summary>
     public static LocalText KindLabel(string? kind) => kind switch
     {

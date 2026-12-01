@@ -120,7 +120,7 @@ public static class AlertMessages
                 return (QrReplacedTitle.Format(language, member), QrReplacedText.For(language));
             case AlertKinds.OperationRejected:
                 var what = SyncText.KindLabel(alert.OpKind).For(language);
-                var error = ErrorText.Describe(new GymApiException(HttpStatusCode.BadRequest, alert.Code, alert.Detail ?? alert.Code ?? ""), language);
+                var error = SyncText.Refusal(alert.Code, alert.Detail, language);
                 return (RejectedTitle.Format(language, alert.Station ?? "?", what), string.IsNullOrEmpty(member) ? error : $"{member} · {error}");
             default:
                 return (OtherTitle.Format(language, alert.Kind), alert.Detail ?? "");

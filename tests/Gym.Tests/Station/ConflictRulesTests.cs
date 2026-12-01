@@ -99,6 +99,16 @@ public sealed class ConflictRulesTests
     }
 
     [Fact]
+    public void A_refusal_reads_in_the_staff_language()
+    {
+        Assert.Equal(ErrorText.NotFound.For(AppLanguage.Arabic), SyncText.Refusal("product_not_found", "Product 99 does not exist.", AppLanguage.Arabic));
+        Assert.Equal(ErrorText.DuplicateNationalNo.For(AppLanguage.Arabic), SyncText.Refusal("duplicate_national_no", "x", AppLanguage.Arabic));
+        var english = SyncText.Refusal("some_new_rule", "Not allowed now.", AppLanguage.Arabic);
+        Assert.Equal(BidiText.Ltr("Not allowed now."), english);
+        Assert.Equal("Not allowed now.", SyncText.Refusal("some_new_rule", "Not allowed now.", AppLanguage.English));
+    }
+
+    [Fact]
     public void Numbers_made_offline_say_they_wait_for_the_server()
     {
         Assert.Equal("#00412", SyncText.MemberNumberText("#00412", AppLanguage.English));

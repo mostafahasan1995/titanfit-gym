@@ -321,14 +321,16 @@ public partial class AppShell : UserControl
         var text = new StackPanel();
         var what = new TextBlock { TextWrapping = TextWrapping.Wrap };
         what.SetResourceReference(StyleProperty, "Text.Strong");
-        BidiText.SetText(what, string.IsNullOrWhiteSpace(item.Summary)
+        // Data without Arabic letters (a receipt number, a product name in English) stays left to right in the sentence.
+        var summary = item.Summary is { Length: > 0 } data && !BidiText.HasRtl(data) && language == AppLanguage.Arabic ? BidiText.Ltr(data) : item.Summary;
+        BidiText.SetText(what, string.IsNullOrWhiteSpace(summary)
             ? SyncText.KindLabel(item.Kind).For(language)
-            : SyncText.KindLabel(item.Kind).For(language) + ": " + item.Summary);
+            : SyncText.KindLabel(item.Kind).For(language) + ": " + summary);
         text.Children.Add(what);
         var why = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
         why.SetResourceReference(StyleProperty, "Text.Body");
         why.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Bad");
-        why.Text = ErrorText.Describe(new GymApiException(System.Net.HttpStatusCode.BadRequest, item.Code, item.Message ?? item.Code ?? ""), language);
+        why.Text = SyncText.Refusal(item.Code, item.Message, language);
         text.Children.Add(why);
         var who = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
         who.SetResourceReference(StyleProperty, "Text.Caption");
