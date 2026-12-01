@@ -21,7 +21,8 @@ public sealed record MemberDto(
     string? PrivateTrainerName,
     SubscriptionStatusDto? Membership,
     SubscriptionStatusDto? PrivateService,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    long Version = 0);
 
 public sealed record MemberSummary(
     Guid Id,
@@ -61,7 +62,8 @@ public sealed record UpdateMemberRequest(
     string? NationalNo = null,
     string? Phone = null,
     string? Notes = null,
-    MemberType Type = MemberType.Regular);
+    MemberType Type = MemberType.Regular,
+    long? BaseVersion = null);
 
 public sealed record RenewRequest(int PlanId, PaymentRequest? Payment = null);
 

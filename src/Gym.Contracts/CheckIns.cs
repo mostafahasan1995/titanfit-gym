@@ -19,4 +19,11 @@ public sealed record CheckInResultDto(
     DateOnly? EndDate,
     int DaysLeft,
     int DaysOverdue,
-    SubscriptionStatusDto? PrivateService);
+    SubscriptionStatusDto? PrivateService)
+{
+    /// <summary>
+    /// The station database that made the check-in (sync), so a station knows its own check-ins among the live events
+    /// (two PCs may have the same name). Null for a check-in made online.
+    /// </summary>
+    public string? StationId { get; init; }
+}

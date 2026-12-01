@@ -130,8 +130,19 @@ public sealed record TrainerServiceOp(Guid TrainerId, int Months, PaymentRequest
 /// <summary>A sale with the station's receipt number (<see cref="LocalNumber"/>, printed at once).</summary>
 public sealed record SaleCreateOp(CreateSaleRequest Sale, string? LocalNumber = null, IReadOnlyList<SaleLinePrice>? Prices = null);
 
-/// <summary>A stock correction. Offline the station sends the change it computed (<see cref="StockAdjustmentRequest.Delta"/>).</summary>
-public sealed record StockAdjustOp(StockAdjustmentRequest Adjustment);
+/// <summary>
+/// A stock correction. A counted quantity also carries <see cref="CountedDelta"/>: the change from the stock this PC had
+/// when the person counted. Applied at once (online) the counted quantity is set; applied later (made offline, or the
+/// server did not answer in time) the change is used, so sales on the other till meanwhile are not wiped out.
+/// </summary>
+public sealed record StockAdjustOp(StockAdjustmentRequest Adjustment, int? CountedDelta = null)
+{
+    /// <summary>The correction to apply: the counted change when the operation is applied late (<paramref name="offline"/>).</summary>
+    public StockAdjustmentRequest For(bool offline) =>
+        offline && CountedDelta is { } delta && Adjustment.CountedQuantity is not null
+            ? Adjustment with { Delta = delta, CountedQuantity = null }
+            : Adjustment;
+}
 
 /// <summary>The kinds of admin alerts (<see cref="AlertDto.Kind"/>).</summary>
 public static class AlertKinds
@@ -150,6 +161,12 @@ public static class AlertKinds
 
     /// <summary>A member QR code made on a station was already in use: the server gave a new one (show the new QR).</summary>
     public const string QrCodeReplaced = "qr_code_replaced";
+
+    /// <summary>
+    /// Sales made offline on a till arrived after the cashier's shift was closed (on another till): they count in a later
+    /// shift. Detail: <c>shift=;count=;total=;currency=</c>, one alert per closed shift, till and currency.
+    /// </summary>
+    public const string SalesAfterShiftClose = "sales_after_shift_close";
 }
 
 /// <summary>An alert for the admin (Admin app, Dashboard).</summary>

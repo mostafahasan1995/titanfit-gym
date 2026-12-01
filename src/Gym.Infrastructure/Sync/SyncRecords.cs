@@ -117,7 +117,11 @@ public sealed class MemberChange
 
     public Guid? OpId { get; set; }
 
+    /// <summary>The station's name (shown to the admin).</summary>
     public string? Station { get; set; }
+
+    /// <summary>The station database that sent the edit (two PCs may have the same name); null for an online edit.</summary>
+    public string? StationId { get; set; }
 
     public int? StaffId { get; set; }
 

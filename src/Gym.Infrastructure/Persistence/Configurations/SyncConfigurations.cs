@@ -61,6 +61,7 @@ internal sealed class MemberChangeConfiguration : IEntityTypeConfiguration<Membe
         b.ToTable("member_changes");
         b.HasKey(c => c.Id);
         b.Property(c => c.Station).HasMaxLength(SyncOperationRecord.StationMaxLength);
+        b.Property(c => c.StationId).HasMaxLength(SyncOperationRecord.StationMaxLength);
         b.Property(c => c.Outcome).HasMaxLength(MemberChange.OutcomeMaxLength);
         b.HasIndex(c => new { c.MemberId, c.EditedAt });
     }
