@@ -6,14 +6,16 @@
     1. Server setup, silent: both services run, the database listens on localhost:5433 only, /health is ok,
        server.json is readable only by SYSTEM and Administrators, firewall rule, first admin, login, pg_dump,
        "Back up now" through the API (file in the protected backups folder) and restore-backup.ps1; the installed
-       Admin app's --self-test (SkiaSharp, HarfBuzz, the dashboard chart).
+       Admin app's --self-test (SkiaSharp, HarfBuzz, the dashboard chart); the exchange rate reminder: its logon start
+       (HKLM Run), the rate status without a login from this PC, "Keep same rate", and Gym.Admin.exe --rate-reminder --check.
     2. Server setup again (upgrade): config, data and login are kept.
     3. Station setup, silent: a bad /SERVERURL is refused; a good one writes station.json; apps and shortcuts; the
        Visual C++ runtime step in its log (ran with exit code 0 / 1638 / 3010, or skipped because the installed
        runtime is at least the bundled one) and the runtime registered; the installed Reception (OpenCV, ZXing,
        QRCoder, sounds) and Cafeteria (receipt drawing, XPS print document) apps' --self-test.
-    4. Uninstall both: services, firewall rule and program files are gone; %ProgramData%\TitanFit is kept.
-    5. Server setup once more: the kept database is used again (same admin login works).
+    4. Uninstall both: services, firewall rule, the reminder's logon start and program files are gone;
+       %ProgramData%\TitanFit is kept.
+    5. Server setup once more (server only): the kept database is used again (same admin login works); no reminder start.
     Never prints a password.
 #>
 param(
@@ -44,6 +46,7 @@ $adminPassword = 'Smoke-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
 $adminName = [regex]::Unescape('مدير النادي Smoke')   # Arabic + Latin
 $serverAppId = '{F9725C28-3C15-4C8C-99BA-B5D5F7DE8F2C}_is1'
 $stationAppId = '{5891D355-E549-4044-8A8D-82BD75ADCEEA}_is1'
+$runKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
 $script:checks = 0
 
 function Write-Step([string]$Text) { Write-Host "`n=== $Text" }
@@ -158,6 +161,32 @@ function Assert-SelfTest([string]$Exe, [string[]]$Expected) {
     Assert-True ($missing.Count -eq 0) "$name self-test PASS lines: $(($Expected) -join ', ') $(if ($missing) { "(missing: $($missing -join ', '))" })"
 }
 
+# The logon start of the daily exchange rate reminder (HKLM Run, value TitanFitRateReminder), or null.
+function Get-ReminderStart {
+    (Get-ItemProperty -Path $runKey -Name 'TitanFitRateReminder' -ErrorAction SilentlyContinue).TitanFitRateReminder
+}
+
+# Runs the installed Gym.Admin.exe --rate-reminder --check (no window): exit code 0 and the expected lines.
+function Assert-ReminderCheck([string]$When, [string[]]$Expected) {
+    $exe = Join-Path $appDir 'Admin\Gym.Admin.exe'
+    $out = Join-Path $LogDir "rate-reminder-check-$($When -replace '\W', '-').txt"
+    $process = Start-Process -FilePath $exe -ArgumentList '--rate-reminder', '--check' -NoNewWindow -PassThru `
+        -RedirectStandardOutput $out -RedirectStandardError "$out.err"
+    $null = $process.Handle
+    if (-not $process.WaitForExit(120000)) {
+        $process.Kill()
+        throw "FAILED: Gym.Admin.exe --rate-reminder --check timed out ($When)"
+    }
+    $process.WaitForExit()
+    $lines = @(Get-Content $out -ErrorAction SilentlyContinue) + @(Get-Content "$out.err" -ErrorAction SilentlyContinue)
+    $lines | ForEach-Object { Write-Host "    | $_" }
+    Assert-True ($process.ExitCode -eq 0) "Gym.Admin.exe --rate-reminder --check exit code $($process.ExitCode) ($When)"
+    foreach ($text in $Expected) {
+        Assert-True (@($lines | Where-Object { $_.Contains($text) }).Count -ge 1) "rate reminder check ($When) says: $text"
+    }
+    Assert-True (-not (Get-Process -Name 'Gym.Admin' -ErrorAction SilentlyContinue)) "no Gym.Admin process left running ($When)"
+}
+
 function Assert-ServicesGone {
     $deadline = (Get-Date).AddMinutes(1)
     while ((Get-Service TitanFitServer, TitanFitDatabase -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep 1 }
@@ -230,6 +259,19 @@ try {
     $plans = Get-Json '/api/plans' $created.Body.token
     Assert-True (@($plans).Count -ge 4) "migrations and default data: $(@($plans).Count) plans"
 
+    # The daily exchange rate reminder: started at every logon with the Admin app; reads the rate status without a login
+    # (from this PC only), and its non-UI check against this server before and after "Keep same rate".
+    $reminderStart = Get-ReminderStart
+    Assert-True ($reminderStart -eq "`"$appDir\Admin\Gym.Admin.exe`" --rate-reminder") "rate reminder starts at logon for every user (HKLM Run): $reminderStart"
+    $reminder = Get-Json '/api/exchange-rates/reminder'
+    Assert-True ($reminder.inputCurrency -eq 'Usd' -and $reminder.state -eq 'None') "GET /api/exchange-rates/reminder without a login: prices in $($reminder.inputCurrency), rate state $($reminder.state)"
+    Assert-ReminderCheck 'no rate yet' @('PASS  server status: prices in Usd, rate none, state None', 'PASS  schedule at ')
+    $rate = Send-Json '/api/exchange-rates' @{ sypPerUsd = 11500 } $created.Body.token
+    Assert-True ($rate.Status -eq 201 -and $rate.Body.sypPerUsd -eq 11500) "POST /api/exchange-rates: today's rate 11500 (HTTP $($rate.Status))"
+    $kept = Send-Json '/api/exchange-rates/keep' @{} $created.Body.token
+    Assert-True ($kept.Status -eq 201 -and $kept.Body.kept -eq $true -and $kept.Body.sypPerUsd -eq 11500) "POST /api/exchange-rates/keep: the same rate kept for today (HTTP $($kept.Status))"
+    Assert-ReminderCheck 'rate kept today' @('state Today', 'None (today''s rate was entered or kept)')
+
     $dump = Join-Path $env:RUNNER_TEMP 'titanfit-smoke.dump'
     [void](Invoke-Pg 'pg_dump' @('-d', 'titanfit', '-Fc', '-f', $dump))
     $list = Invoke-Pg 'pg_restore' @('--list', $dump)
@@ -283,6 +325,7 @@ try {
     Assert-True ((Get-Json '/api/setup/status').needsSetup -eq $false) 'data kept: the admin still exists'
     Assert-Login 'after upgrade'
     Assert-True (@(Get-NetFirewallRule -Name 'TitanFit-Server-TCP-5080').Count -eq 1) 'still exactly one firewall rule'
+    Assert-True ((Get-ReminderStart) -eq $reminderStart) 'the rate reminder still starts at logon after the upgrade'
 
     # 3. Station setup ------------------------------------------------------------------------------------------
     Write-Step '3. Station setup (silent)'
@@ -344,6 +387,7 @@ try {
     Invoke-Uninstall $serverAppId 'server-uninstall.log'
     Assert-ServicesGone
     Assert-True (-not (Get-NetFirewallRule -Name 'TitanFit-Server-TCP-5080' -ErrorAction SilentlyContinue)) 'firewall rule removed'
+    Assert-True ($null -eq (Get-ReminderStart)) 'the rate reminder logon start removed (HKLM Run)'
     Assert-True (-not (Test-Path "$appDir\Server\Gym.Api.exe") -and -not (Test-Path "$pgBin\postgres.exe")) 'server and PostgreSQL program files removed'
     foreach ($kept in 'pgdata\PG_VERSION', 'server.json', 'database-admin.json', 'keys\jwt-signing.key', 'station.json', "backups\$($backup.Body.fileName)") {
         Assert-True (Test-Path (Join-Path $dataRoot $kept)) "kept: %ProgramData%\TitanFit\$kept"
@@ -356,6 +400,7 @@ try {
     Assert-ServerRunning 'reinstall'
     Assert-True ((Get-Json '/api/setup/status').needsSetup -eq $false) 'the kept database is used again'
     Assert-Login 'reinstall'
+    Assert-True ($null -eq (Get-ReminderStart)) 'server only (no Admin app): no rate reminder logon start'
 
     Write-Host "`nInstall smoke test passed: $script:checks checks."
 } catch {

@@ -28,7 +28,7 @@ public sealed class InputCurrencyTests
     [InlineData("1", "11500", "0")]
     public void Pounds_become_dollars_divided_by_the_rate_rounded_to_cents(string syp, string rate, string usd)
     {
-        Assert.Equal(Dec(usd), CurrencyRules.ConvertPrice(Dec(syp), Currency.Syp, Currency.Usd, Dec(rate), step: 500));
+        Assert.Equal(Dec(usd), CurrencyRules.ConvertPrice(Dec(syp), Currency.Syp, Currency.Usd, Dec(rate), roundingStep: 500));
     }
 
     [Fact]

@@ -144,11 +144,19 @@ Source: "scripts\station-config.ps1"; DestDir: "{app}\Setup"; Flags: ignoreversi
 Source: "scripts\restore-backup.ps1"; DestDir: "{app}\Setup"; Components: server; Flags: ignoreversion
 Source: "{#BrandDir}\titanfit.ico"; DestDir: "{app}\Setup"; Flags: ignoreversion sharedfile uninsnosharedfileprompt
 
+[Registry]
+; The daily exchange rate reminder (Gym.Admin.exe --rate-reminder, owner 2026-12-01): starts at every logon, for every
+; user of this PC, with the Admin app. Removed on uninstall (server-setup.ps1 also removes it when the Admin app is not
+; chosen, and stops a running reminder before an upgrade or the uninstall).
+Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "TitanFitRateReminder"; ValueData: """{app}\Admin\Gym.Admin.exe"" --rate-reminder"; Components: admin; Flags: uninsdeletevalue
+
 [Icons]
 Name: "{group}\TitanFit Admin"; Filename: "{app}\Admin\Gym.Admin.exe"; IconFilename: "{app}\Setup\titanfit.ico"; Components: admin
 Name: "{autodesktop}\TitanFit Admin"; Filename: "{app}\Admin\Gym.Admin.exe"; IconFilename: "{app}\Setup\titanfit.ico"; Components: admin
 
 [Run]
+; The rate reminder for the user who installs, at once (other users get it at their next logon). Not in silent installs.
+Filename: "{app}\Admin\Gym.Admin.exe"; Parameters: "--rate-reminder"; Components: admin; Flags: nowait skipifsilent runasoriginaluser
 Filename: "{app}\Admin\Gym.Admin.exe"; Description: "{cm:LaunchAdmin}"; Components: admin; Flags: postinstall nowait skipifsilent runasoriginaluser
 
 [Code]

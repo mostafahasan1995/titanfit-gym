@@ -1,3 +1,4 @@
+using Gym.Admin;
 using Gym.Admin.Logic;
 using Gym.Cafeteria.Receipts;
 using Gym.Client.Sample;

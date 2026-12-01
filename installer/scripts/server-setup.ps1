@@ -8,6 +8,8 @@
                          An existing database and server.json are kept as they are.
       -Action uninstall  Removes the services and the firewall rule. KEEPS %ProgramData%\TitanFit (database, photos,
                          settings): gym data is never deleted by an uninstall.
+    Every action also stops a running exchange rate reminder (Gym.Admin.exe --rate-reminder) so its file can be
+    replaced or removed; install without -AdminApp removes its logon start (HKLM Run value TitanFitRateReminder).
 
     Exit code 0 = done. The log is %ProgramData%\TitanFit\logs\server-setup.log. No password is ever written to the
     log or passed on a command line.
@@ -418,6 +420,26 @@ function Wait-ForHealth {
     throw "The server did not answer $url within 3 minutes."
 }
 
+$ReminderRunKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
+$ReminderRunValue = 'TitanFitRateReminder'
+
+# The daily exchange rate reminder runs in each logged-on user's session: stop it before its exe is replaced or removed.
+function Stop-RateReminders {
+    $running = @(Get-CimInstance Win32_Process -Filter "Name = 'Gym.Admin.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -match '--rate-reminder' })
+    foreach ($process in $running) {
+        Write-Log "Stopping the exchange rate reminder (process $($process.ProcessId))"
+        Invoke-CimMethod -InputObject $process -MethodName Terminate -ErrorAction SilentlyContinue | Out-Null
+    }
+}
+
+function Remove-RateReminderStart {
+    if (Get-ItemProperty -Path $ReminderRunKey -Name $ReminderRunValue -ErrorAction SilentlyContinue) {
+        Remove-ItemProperty -Path $ReminderRunKey -Name $ReminderRunValue -ErrorAction SilentlyContinue
+        Write-Log 'Removed the logon start of the exchange rate reminder (no Admin app on this PC).'
+    }
+}
+
 function Write-AdminStationConfig {
     $script = Join-Path $PSScriptRoot 'station-config.ps1'
     & $script -ServerUrl "http://localhost:$ApiPort" -OnlyIfMissing
@@ -447,7 +469,7 @@ function Invoke-Install {
     Register-EventSource
     Register-ApiService
     Set-FirewallRule
-    if ($AdminApp) { Write-AdminStationConfig }
+    if ($AdminApp) { Write-AdminStationConfig } else { Remove-RateReminderStart }
     Start-ServiceAndWait $ApiService
     Wait-ForHealth
     Write-Log '=== Done ==='
@@ -456,6 +478,10 @@ function Invoke-Install {
 function Invoke-Uninstall {
     Write-Log '=== Uninstall: removing the services and the firewall rule; the data in this folder is kept ==='
     $failed = $false
+    try {
+        Stop-RateReminders
+        Remove-RateReminderStart
+    } catch { Write-Log "ERROR: $($_.Exception.Message)"; $failed = $true }
     try {
         Stop-ServiceIfRunning $ApiService
         if (Get-ServiceOrNull $ApiService) { Invoke-Native sc.exe @('delete', $ApiService) }
@@ -481,6 +507,7 @@ try {
     switch ($Action) {
         'stop' {
             Write-Log '=== Stopping the TitanFit services before the update ==='
+            Stop-RateReminders
             Stop-ServiceIfRunning $ApiService
             Stop-ServiceIfRunning $DbService
         }
