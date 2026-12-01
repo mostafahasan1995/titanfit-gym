@@ -91,6 +91,7 @@ public sealed class ConflictRulesTests
         var before = new UpdateMemberRequest("Lina", "Haddad", Phone: "0944000001");
         var applied = new MemberChangeDto(2, Guid.NewGuid(), DateTime.UtcNow, DateTime.UtcNow, "Reception 1", "Sara", "Applied", before with { Phone = "0944000002" }, before);
         Assert.Equal(new[] { "Phone: 0944000001 → 0944000002" }, AlertMessages.ChangedFields(applied, AppLanguage.English));
+        Assert.Equal(new[] { "الهاتف: 0944000001 ← 0944000002" }, AlertMessages.ChangedFields(applied, AppLanguage.Arabic));
 
         var overridden = applied with { Outcome = "Overridden", Previous = null, Values = before with { Phone = "0955000999" } };
         Assert.Contains("Phone: 0955000999", AlertMessages.ChangedFields(overridden, AppLanguage.English));

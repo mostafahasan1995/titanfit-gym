@@ -46,6 +46,11 @@ internal sealed class StationLive : ILiveConnection
             {
                 engine.RequestSync();
             }
+            else if (status is LiveStatus.Reconnecting or LiveStatus.Offline)
+            {
+                // The server went away: the next change is saved here at once instead of waiting for a timeout.
+                engine.MarkOffline();
+            }
 
             StatusChanged?.Invoke(status);
         };

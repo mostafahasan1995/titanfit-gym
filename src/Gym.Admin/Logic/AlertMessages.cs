@@ -160,6 +160,8 @@ public static class AlertMessages
             (FieldNotes, now.Notes, before?.Notes),
             (FieldType, now.Type.ToString(), before?.Type.ToString()),
         };
+        // From the old value to the new one, in the reading direction (right to left in Arabic).
+        var arrow = language == AppLanguage.Arabic ? "←" : "→";
         var lines = new List<string>();
         foreach (var (label, after, old) in fields)
         {
@@ -172,7 +174,7 @@ public static class AlertMessages
             }
             else if (!string.Equals(after ?? "", old ?? "", StringComparison.Ordinal))
             {
-                lines.Add($"{label.For(language)}: {(string.IsNullOrEmpty(old) ? "—" : old)} → {(string.IsNullOrEmpty(after) ? "—" : after)}");
+                lines.Add($"{label.For(language)}: {(string.IsNullOrEmpty(old) ? "—" : old)} {arrow} {(string.IsNullOrEmpty(after) ? "—" : after)}");
             }
         }
 
