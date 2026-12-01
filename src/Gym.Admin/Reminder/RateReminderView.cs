@@ -171,6 +171,7 @@ internal sealed class RateReminderView : UserControl
         Field(userField, RateReminderText.Username, userBox);
         Field(passwordField, RateReminderText.Password, passwordBox);
         userBox.FlowDirection = FlowDirection.LeftToRight;
+        passwordBox.FlowDirection = FlowDirection.LeftToRight;
         loginRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         loginRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
         loginRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -224,7 +225,13 @@ internal sealed class RateReminderView : UserControl
 
         var card = new Border { Child = body, Padding = new Thickness(20, 18, 20, 20) };
         card.SetResourceReference(StyleProperty, "Card");
-        card.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 24, ShadowDepth = 4, Opacity = 0.45, Color = Colors.Black };
+        card.Effect = new System.Windows.Media.Effects.DropShadowEffect
+        {
+            BlurRadius = 24,
+            ShadowDepth = 4,
+            Opacity = 0.45,
+            Color = TryFindResource("Color.Shadow") as Color? ?? Colors.Black,
+        };
         Content = card;
         ShowStatus(status);
         ShowChoices();

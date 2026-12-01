@@ -306,6 +306,7 @@ public static class SmokeScreenshot
             SnapsToDevicePixels = true,
             Background = new LinearGradientBrush(Color.FromRgb(0x2B, 0x4C, 0x6F), Color.FromRgb(0x0E, 0x1B, 0x2E), 90),
         };
+        UiTheme.Attach(desktop); // the window in the theme of the run (Deep Teal or Light)
         if (window is not null)
         {
             // Bottom right of the screen in both languages, like a Windows notification.

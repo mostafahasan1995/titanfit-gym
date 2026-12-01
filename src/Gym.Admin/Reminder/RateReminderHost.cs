@@ -49,6 +49,7 @@ internal static class RateReminderHost
         }
 
         var reminder = new RateReminder(store);
+        UiTheme.Current = store.Load().Theme; // the PC's theme (station.json), like the Admin app
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         app.DispatcherUnhandledException += (_, e) =>
         {
@@ -207,7 +208,9 @@ internal sealed class RateReminder(StationSettingsStore store)
             return;
         }
 
-        var language = store.Load().Language;
+        var station = store.Load();
+        var language = station.Language;
+        UiTheme.Current = station.Theme; // follows a theme switched in the Admin app since
         var view = new RateReminderView(api, status, language);
         window = new RateReminderWindow(view, language);
         view.Completed += (_, _) =>

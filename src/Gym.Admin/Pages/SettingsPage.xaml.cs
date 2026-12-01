@@ -100,6 +100,8 @@ public static class CurrencyText
 {
     public static LocalText InputTitle { get; } = new("Prices are in", "الأسعار بعملة");
 
+    public static LocalText SypTitle { get; } = new("Prices in Syrian pounds", "الأسعار بالليرة السورية");
+
     public static LocalText ModeSyp { get; } = new("Syrian pounds", "الليرة السورية");
 
     public static LocalText ModeUsd { get; } = new("US dollars", "الدولار الأمريكي");
@@ -107,10 +109,6 @@ public static class CurrencyText
     public static LocalText ModeSypText { get; } = new(
         "Prices, payments, receipts and reports are in Syrian pounds only. No exchange rate is needed and no dollars are shown.",
         "الأسعار والدفعات والإيصالات والتقارير بالليرة السورية فقط. لا حاجة إلى سعر صرف ولا تظهر أي مبالغ بالدولار.");
-
-    public static LocalText ModeUsdText { get; } = new(
-        "Prices are in US dollars. Every PC shows the Syrian pounds at the newest rate, and customers pay in dollars or pounds. Enter the rate every day.",
-        "الأسعار بالدولار الأمريكي. تعرض كل الأجهزة ما يعادلها بالليرة السورية بأحدث سعر، ويدفع الزبون بالدولار أو بالليرة. أدخل السعر كل يوم.");
 
     /// <summary>{0} = the date and time, {1} = who, {2} = the rate ("11,500 SYP").</summary>
     public static LocalText LastChangeToSyp { get; } = new(
@@ -150,10 +148,6 @@ public static class CurrencyText
     public static LocalText PillNone { get; } = new("No rate", "لا يوجد سعر");
 
     public static LocalText NewRate { get; } = new("Syrian pounds for $1", "عدد الليرات السورية لكل 1 دولار");
-
-    public static LocalText NewRateHint { get; } = new(
-        "Type today's rate, e.g. 11500. Saving adds it to the history; the newest rate is used at once.",
-        "اكتب سعر اليوم، مثل 11500. يُضاف عند الحفظ إلى السجل ويُستخدم أحدث سعر فورًا.");
 
     public static LocalText SaveRate { get; } = new("Save today's rate", "حفظ سعر اليوم");
 
@@ -378,13 +372,14 @@ public partial class SettingsPage : PageView
         RulesTab.IsChecked = section == SettingsSection.Rules;
         SystemTab.IsChecked = section == SettingsSection.System;
         CurrencySection.Visibility = section == SettingsSection.Currency ? Visibility.Visible : Visibility.Collapsed;
+        ModeBar.Visibility = section == SettingsSection.Currency ? Visibility.Visible : Visibility.Collapsed;
         RulesSection.Visibility = section == SettingsSection.Rules ? Visibility.Visible : Visibility.Collapsed;
         SystemSection.Visibility = section == SettingsSection.System ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnSectionChecked(object sender, RoutedEventArgs e)
     {
-        if (CurrencySection is null || RulesSection is null || SystemSection is null)
+        if (CurrencySection is null || RulesSection is null || SystemSection is null || ModeBar is null)
         {
             return; // still loading the XAML
         }
@@ -411,23 +406,18 @@ public partial class SettingsPage : PageView
         var syp = InputCurrency == Currency.Syp;
         SypModeButton.IsChecked = syp;
         UsdModeButton.IsChecked = !syp;
-        ModeText.Text = (syp ? CurrencyText.ModeSypText : CurrencyText.ModeUsdText).For(language);
-        if (changes.Count > 0)
-        {
-            var last = changes[0];
-            LastChangeText.Text = BidiText.FixNumbers(
-                (last.ToCurrency == Currency.Syp ? CurrencyText.LastChangeToSyp : CurrencyText.LastChangeToUsd).Format(
-                    language, DateText.DateAndTime(last.ChangedAt, language), last.ChangedBy, Money.FormatSyp(last.SypPerUsd, language)),
+        ModeText.Text = CurrencyText.ModeSypText.For(language);
+        var lastChange = changes.Count == 0
+            ? ""
+            : BidiText.FixNumbers(
+                (changes[0].ToCurrency == Currency.Syp ? CurrencyText.LastChangeToSyp : CurrencyText.LastChangeToUsd).Format(
+                    language, DateText.DateAndTime(changes[0].ChangedAt, language), changes[0].ChangedBy, Money.FormatSyp(changes[0].SypPerUsd, language)),
                 language);
-            LastChangeText.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            LastChangeText.Visibility = Visibility.Collapsed;
-        }
-
-        TodayCard.Visibility = syp ? Visibility.Collapsed : Visibility.Visible;
-        RateEntryCard.Visibility = syp ? Visibility.Collapsed : Visibility.Visible;
+        LastChangeText.Text = lastChange;
+        LastChangeUsdText.Text = lastChange;
+        LastChangeText.Visibility = LastChangeUsdText.Visibility = lastChange.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RateCard.Visibility = syp ? Visibility.Collapsed : Visibility.Visible;
+        SypCard.Visibility = syp ? Visibility.Visible : Visibility.Collapsed;
         ShowToday();
         ShowHistory(syp);
     }
@@ -477,7 +467,8 @@ public partial class SettingsPage : PageView
         if (syp)
         {
             ChangesGrid.ItemsSource = changes.Select(c => new ChangeRow(
-                DateText.DateAndTime(c.ChangedAt, language),
+                DateText.ShortDate(DateOnly.FromDateTime(c.ChangedAt.ToLocalTime()), language),
+                DateText.Time(c.ChangedAt),
                 (c.ToCurrency == Currency.Syp ? CurrencyText.ToSyp : CurrencyText.ToUsd).For(language),
                 BidiText.FixNumbers(CurrencyText.ChangeRate.Format(language, Money.FormatSyp(c.SypPerUsd, language)), language),
                 c.ChangedBy,
@@ -798,5 +789,5 @@ public partial class SettingsPage : PageView
     public sealed record HistoryRow(string Date, string Rate, string How, Visibility HowVisibility, string By, FlowDirection ByDirection, string Time);
 
     /// <summary>A row of the currency changes.</summary>
-    public sealed record ChangeRow(string Date, string Change, string Rate, string By, FlowDirection ByDirection);
+    public sealed record ChangeRow(string Date, string Time, string Change, string Rate, string By, FlowDirection ByDirection);
 }
