@@ -233,6 +233,7 @@ public partial class AppShell : UserControl
         AutomationProperties.SetName(LiveBorder, SyncText.SyncStatus.For(language));
 
         var attention = sync.Attention.Count;
+        SyncBanner.ToolTip = null;
         if (attention > 0)
         {
             SyncBannerText.Text = BidiText.FixNumbers(SyncText.AttentionBanner.Format(language, attention), language);
@@ -257,6 +258,11 @@ public partial class AppShell : UserControl
         else
         {
             SyncBanner.Visibility = Visibility.Collapsed;
+        }
+
+        if (SyncBanner.Visibility == Visibility.Visible)
+        {
+            SyncBanner.ToolTip = SyncBannerText.Text;
         }
     }
 

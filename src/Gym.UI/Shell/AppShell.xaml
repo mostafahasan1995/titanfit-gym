@@ -175,8 +175,20 @@
                                        Foreground="{DynamicResource Brush.Warning}" />
                         <Button x:Name="AttentionButton" DockPanel.Dock="Right" Style="{DynamicResource Button.Secondary}" Margin="10,0,0,0"
                                 VerticalAlignment="Center" Visibility="Collapsed" Click="OnAttentionClick" />
-                        <TextBlock x:Name="SyncBannerText" Style="{DynamicResource Text.Strong}" FontSize="14" Margin="10,0,0,0"
-                                   TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <TextBlock x:Name="SyncBannerText" FontSize="14" Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock.Style>
+                                <!-- One line on a short window (the page keeps its room); the full text is the tool tip. -->
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Strong}">
+                                    <Setter Property="TextWrapping" Value="Wrap" />
+                                    <Style.Triggers>
+                                        <Trigger Property="ui:Responsive.IsShort" Value="True">
+                                            <Setter Property="TextWrapping" Value="NoWrap" />
+                                            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </DockPanel>
                 </Border>
             </StackPanel>

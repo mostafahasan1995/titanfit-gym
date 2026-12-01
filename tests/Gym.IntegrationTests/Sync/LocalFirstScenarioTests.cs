@@ -169,6 +169,11 @@ public sealed class LocalFirstScenarioTests(ApiFactory fx, ITestOutputHelper out
                 var log = await db.MemberChanges.Where(c => c.MemberId == editedTwice.Id).ToListAsync();
                 Assert.Contains(log, c => c.Station == "Reception 1" && c.Outcome != MemberChangeOutcomes.Applied);
 
+                // Offline sales keep the price the till charged, even though the admin changed it before they arrived.
+                var repriced = await db.SaleLines.Where(l => l.ProductId == products[1].Id).ToListAsync();
+                Assert.All(repriced, l => Assert.Equal(products[1].Price, l.UnitPrice));
+                Assert.Equal(9.75m, (await db.Products.SingleAsync(p => p.Id == products[1].Id)).Price);
+
                 // The admin's online edit was made after the station's offline one: it stays; the station's is logged.
                 Assert.Equal("0955000999", (await db.Members.SingleAsync(m => m.Id == adminEdited.Id)).Phone);
                 Assert.Contains(await db.MemberChanges.Where(c => c.MemberId == adminEdited.Id).ToListAsync(), c => c.Outcome == MemberChangeOutcomes.Overridden);

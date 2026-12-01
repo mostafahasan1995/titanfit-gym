@@ -71,10 +71,16 @@ public partial class ShiftClosePage : PageView
         {
             CloseButton.IsEnabled = true;
             CloseBlockedText.Visibility = Visibility.Collapsed;
+            CountedField.Visibility = Visibility.Visible;
+            NoteField.Visibility = Visibility.Visible;
             return;
         }
 
+        // The cash is counted when the shift can be closed: until then only the reason and the (off) button.
         CloseButton.IsEnabled = false;
+        CountedField.Visibility = Visibility.Collapsed;
+        NoteField.Visibility = Visibility.Collapsed;
+        DifferenceRow.Visibility = Visibility.Collapsed;
         CloseBlockedText.Text = !sync.IsOnline
             ? SyncText.ShiftCloseOffline.For(language)
             : BidiText.FixNumbers(SyncText.ShiftClosePending.Format(language, sync.PendingCount), language);

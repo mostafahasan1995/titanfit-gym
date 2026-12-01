@@ -18,10 +18,9 @@ public static class StationApp
         ArgumentNullException.ThrowIfNull(server);
         var remote = new GymApiClient(new HttpClient { BaseAddress = server, Timeout = TimeSpan.FromSeconds(10) });
 
-        // The app starts on the UI thread before its window exists: opening the file synchronously is fine here.
-        return LocalFirstGymApi.OpenAsync(new LocalFirstOptions(
-                DatabasePath(scope), scope, new DpapiStationKey(StationFolder.DefaultPath), remote, roles))
-            .GetAwaiter().GetResult();
+        // The app starts on the UI thread before its window exists: the file is opened on a pool thread (no UI context).
+        var options = new LocalFirstOptions(DatabasePath(scope), scope, new DpapiStationKey(StationFolder.DefaultPath), remote, roles);
+        return Task.Run(() => LocalFirstGymApi.OpenAsync(options)).GetAwaiter().GetResult();
     }
 
     /// <summary>
@@ -35,9 +34,9 @@ public static class StationApp
         var key = new DpapiStationKey(StationFolder.DefaultPath);
         string cipher;
         string action;
-        using (var store = StationStore.OpenAsync(path, scope, key).GetAwaiter().GetResult())
+        using (var store = Task.Run(() => StationStore.OpenAsync(path, scope, key)).GetAwaiter().GetResult())
         {
-            cipher = store.CipherVersionAsync().GetAwaiter().GetResult();
+            cipher = Task.Run(() => store.CipherVersionAsync()).GetAwaiter().GetResult();
             action = store.SchemaAction;
             using var db = store.CreateContext();
             var tables = SyncTables.For(scope).Count(t => db.Model.FindEntityType(t.ClrType) is not null);
@@ -56,7 +55,7 @@ public static class StationApp
         var wrongKeyRefused = false;
         try
         {
-            using var wrong = StationStore.OpenAsync(path, scope, new FixedStationKey(new byte[32])).GetAwaiter().GetResult();
+            using var wrong = Task.Run(() => StationStore.OpenAsync(path, scope, new FixedStationKey(new byte[32]))).GetAwaiter().GetResult();
         }
 #pragma warning disable CA1031 // Any failure here is the expected one: the file cannot be read without its key.
         catch (Exception)

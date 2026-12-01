@@ -14,6 +14,8 @@
 
     Everything in the database goes back to the time of the backup: members, payments, check-ins, staff and logins,
     products, stock and sales. Photos, keys and settings files are not in the database and stay as they are.
+    The database gets a new identity for the stations: each Reception and Cafeteria PC loads the restored data again at
+    its next sync (what it had not sent yet stays in its outbox and is sent again).
     Exit code 0 = restored, 1 = failed (the service is started again), 2 = cancelled. Log: %ProgramData%\TitanFit\logs\restore.log.
     Runs on Windows PowerShell 5.1. Never prints a password.
 #>
@@ -129,6 +131,12 @@ try {
     [void](Invoke-PgTool -Tool 'psql' -Arguments ($connection + @('-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', 'postgres', '-c', "CREATE DATABASE $Database OWNER titanfit")) -Password $admin.password)
     [void](Invoke-PgTool -Tool 'pg_restore' -Arguments ($connection + @("--dbname=$Database", '--no-owner', '--role=titanfit', '--exit-on-error', $BackupFile)) -Password $admin.password)
     Write-Log 'Database restored.'
+
+    # The Reception and Cafeteria PCs keep a copy of the data: a new database identity makes each of them load the
+    # restored data again from scratch at its next sync (their unsent work stays and is sent again).
+    $epochSql = 'DO $$ BEGIN IF to_regclass(''public.sync_meta'') IS NOT NULL THEN UPDATE sync_meta SET epoch = gen_random_uuid(); END IF; END $$;'
+    [void](Invoke-PgTool -Tool 'psql' -Arguments ($connection + @('-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', $Database, '-c', $epochSql)) -Password $admin.password)
+    Write-Log 'New database identity for the stations (they reload their copies).'
 
     Write-Log "Starting $ApiService"
     Start-Service -Name $ApiService
