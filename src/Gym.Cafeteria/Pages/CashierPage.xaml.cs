@@ -293,8 +293,9 @@ public partial class CashierPage : PageView
         PrintStatusText.Text = printError is { } error
             ? CafeteriaText.PrintFailedDetail.Format(language, error)
             : (printStatus ?? CafeteriaText.Printing).For(language);
-        PrintStatusText.Foreground = (System.Windows.Media.Brush)FindResource(printError is null ? "Brush.TextSecondary" : "Brush.Bad");
-        PrintIcon.Foreground = PrintStatusText.Foreground;
+        var printBrush = printError is null ? "Brush.TextSecondary" : "Brush.Bad";
+        PrintStatusText.SetResourceReference(TextBlock.ForegroundProperty, printBrush);
+        PrintIcon.SetResourceReference(Gym.UI.Controls.Icon.ForegroundProperty, printBrush);
         ReprintButton.IsEnabled = !Context.IsSample;
     }
 

@@ -15,9 +15,10 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- Always left-to-right: a mirrored QR code cannot be read. -->
+            <!-- Always left-to-right: a mirrored QR code cannot be read. Black on white paper in every theme. -->
             <Border x:Name="QrTile" Grid.Column="0" Width="148" Height="148" Padding="4" CornerRadius="12" VerticalAlignment="Top"
-                    Background="{DynamicResource Brush.Text}" FlowDirection="LeftToRight">
+                    Background="{DynamicResource Brush.Paper}" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1"
+                    FlowDirection="LeftToRight">
                 <Image x:Name="QrImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" />
             </Border>
 

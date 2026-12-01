@@ -84,6 +84,12 @@ public static class UiIcons
 
     public static Geometry Printer { get; } = Make("M7,9 V4 h10 v5 M7,17 H5 a1.5,1.5 0 0 1 -1.5,-1.5 V10.5 A1.5,1.5 0 0 1 5,9 h14 a1.5,1.5 0 0 1 1.5,1.5 v5 A1.5,1.5 0 0 1 19,17 h-2 M7,14 h10 v6 H7 Z");
 
+    /// <summary>Light theme (the theme switch).</summary>
+    public static Geometry Sun { get; } = Make("M8,12 A4,4 0 1 0 16,12 A4,4 0 1 0 8,12 Z M12,2.5 v2 M12,19.5 v2 M2.5,12 h2 M19.5,12 h2 M5.3,5.3 l1.4,1.4 M17.3,17.3 l1.4,1.4 M5.3,18.7 l1.4,-1.4 M17.3,6.7 l1.4,-1.4");
+
+    /// <summary>Dark theme (the theme switch).</summary>
+    public static Geometry Moon { get; } = Make("M20.5,12.8 A8.5,8.5 0 1 1 11.2,3.5 A6.6,6.6 0 0 0 20.5,12.8 Z");
+
     /// <summary>Icons that point somewhere (log out, chevrons left and right): mirrored in Arabic, the others are not.</summary>
     public static bool IsDirectional(Geometry geometry) =>
         ReferenceEquals(geometry, Logout) || ReferenceEquals(geometry, ChevronLeft) || ReferenceEquals(geometry, ChevronRight);

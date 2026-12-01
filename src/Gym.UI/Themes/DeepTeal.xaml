@@ -1,0 +1,13 @@
+<!--
+    Deep Teal colours and logo as a local resource for the parts that stay dark in every theme, as in the mockups:
+    the sidebar (AppShell) and the camera picture (Reception CameraView).
+    <Border.Resources><ResourceDictionary Source="/Gym.UI;component/Themes/DeepTeal.xaml" /></Border.Resources>
+    Every DynamicResource inside finds these keys first, so the styles there keep their dark look in the Light theme.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/Gym.UI;component/Themes/Colors.xaml" />
+        <ResourceDictionary Source="/Gym.UI;component/Themes/Logo.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

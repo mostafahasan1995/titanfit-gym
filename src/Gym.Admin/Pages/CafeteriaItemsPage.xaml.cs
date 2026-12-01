@@ -112,6 +112,9 @@ public partial class CafeteriaItemsPage : PageView
         ShowItems();
     }
 
+    /// <summary>The stock colours of the rows are brushes taken from the theme: take them again.</summary>
+    public override void OnThemeChanged() => ShowItems();
+
     private void FillCategories()
     {
         var language = Context.Language;

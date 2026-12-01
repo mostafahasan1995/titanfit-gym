@@ -155,6 +155,9 @@ public partial class DashboardPage : PageView
 
     public override void OnLanguageChanged() => Show();
 
+    /// <summary>The chart paints and the bar colours are copies of the theme colours: draw them again.</summary>
+    public override void OnThemeChanged() => Show();
+
     /// <summary>Smoke screenshots: a failed backup (drive unplugged) and the dashboard's warning.</summary>
     internal async Task ShowBackupFailureForSmokeAsync()
     {
@@ -252,9 +255,9 @@ public partial class DashboardPage : PageView
             MonthSyp.Amount = total;
             MonthRows.ItemsSource = new[]
             {
-                ShareRow.Create(DashboardText.Memberships.For(language), m.Memberships, total, ThemeBrush("Brush.Accent")),
+                ShareRow.Create(DashboardText.Memberships.For(language), m.Memberships, total, ThemeBrush("Brush.AccentInk")),
                 ShareRow.Create(DashboardText.PrivateTraining.For(language), m.Private, total, ThemeBrush("Brush.Turquoise")),
-                ShareRow.Create(DashboardText.Cafeteria.For(language), m.Cafeteria, total, ThemeBrush("Brush.Gold")),
+                ShareRow.Create(DashboardText.Cafeteria.For(language), m.Cafeteria, total, ThemeBrush("Brush.GoldFill")),
             };
         }
 
@@ -327,7 +330,7 @@ public partial class DashboardPage : PageView
             new ColumnSeries<int>
             {
                 Values = counts,
-                Fill = new SolidColorPaint(Sk("Color.Accent")),
+                Fill = new SolidColorPaint(Sk("Color.AccentInk")),
                 MaxBarWidth = 26,
                 Padding = 4,
                 Rx = 4,

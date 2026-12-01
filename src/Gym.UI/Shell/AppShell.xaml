@@ -1,7 +1,7 @@
 <!--
     The TITANFIT app shell from the design files: sidebar (logo, app name, the app's pages, station, staff, log out)
-    and a main area (header with title, date, live connection status, server settings and the EN / عربي toggle;
-    the current page below).
+    and a main area (header with title, date, live connection status, server settings, the theme switch and the
+    EN / عربي toggle; the current page below). The sidebar stays dark teal in the Light theme.
 -->
 <UserControl x:Class="Gym.UI.Shell.AppShell"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -15,9 +15,12 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- Sidebar -->
+        <!-- Sidebar: dark teal in every theme (Deep Teal as a local resource), as in the mockups. -->
         <Border Grid.Column="0" Background="{DynamicResource Brush.SidebarGradient}"
                 BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,1,0">
+            <Border.Resources>
+                <ResourceDictionary Source="/Gym.UI;component/Themes/DeepTeal.xaml" />
+            </Border.Resources>
             <Border.Style>
                 <Style TargetType="Border">
                     <Setter Property="Padding" Value="16,24" />
@@ -108,6 +111,7 @@
                         </Border>
                         <Button x:Name="ServerButton" Style="{DynamicResource Button.Icon}" Margin="12,0,0,0" Height="40" Width="40" MinHeight="40" MinWidth="40"
                                 ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Server}" Click="OnServerSettingsClick" />
+                        <controls:ThemeSwitch x:Name="ThemeToggle" Margin="12,0,0,0" />
                         <Border Margin="12,0,0,0" Padding="4" CornerRadius="12" Background="{DynamicResource Brush.Panel}"
                                 BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
                             <StackPanel x:Name="LanguageGroup" Orientation="Horizontal">

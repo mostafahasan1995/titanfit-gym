@@ -71,7 +71,7 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                         <!-- The 80 mm paper shrinks to fit a narrow column. -->
                         <Viewbox Stretch="Uniform" StretchDirection="DownOnly" VerticalAlignment="Top" Margin="10,18,10,18">
-                            <Border x:Name="Paper" HorizontalAlignment="Center" VerticalAlignment="Top" Background="White"
+                            <Border x:Name="Paper" HorizontalAlignment="Center" VerticalAlignment="Top" Background="{DynamicResource Brush.Paper}"
                                     SnapsToDevicePixels="True">
                                 <Border.Effect>
                                     <DropShadowEffect BlurRadius="18" ShadowDepth="4" Opacity="0.45" Color="#000000" />

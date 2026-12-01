@@ -1,12 +1,17 @@
 <!--
     The live webcam picture with the TITANFIT scan frame (check-in) or the face guide (member photo), a status chip
     and a hint. The picture is mirrored like a mirror; the QR decoder and the saved photo use the real frame.
+    It keeps the Deep Teal colours in the Light theme.
 -->
 <UserControl x:Class="Gym.Reception.Views.CameraView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="clr-namespace:Gym.UI;assembly=Gym.UI"
              xmlns:controls="clr-namespace:Gym.UI.Controls;assembly=Gym.UI">
+    <!-- The camera picture stays dark in every theme (Deep Teal as a local resource), as in the mockups. -->
+    <UserControl.Resources>
+        <ResourceDictionary Source="/Gym.UI;component/Themes/DeepTeal.xaml" />
+    </UserControl.Resources>
     <Border x:Name="Frame" CornerRadius="20" Background="{DynamicResource Brush.LogoTile}"
             BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
         <Grid x:Name="Inner" ClipToBounds="True">

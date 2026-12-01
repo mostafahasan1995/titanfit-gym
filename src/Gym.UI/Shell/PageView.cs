@@ -33,4 +33,8 @@ public class PageView : UserControl, IShellPage
     public virtual void OnLanguageChanged()
     {
     }
+
+    public virtual void OnThemeChanged()
+    {
+    }
 }

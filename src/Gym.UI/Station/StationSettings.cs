@@ -24,6 +24,13 @@ public sealed record StationSettings
     [JsonConverter(typeof(LanguageCodeConverter))]
     public AppLanguage Language { get; init; } = AppLanguage.English;
 
+    /// <summary>
+    /// The colour theme of this PC: "dark" (Deep Teal, the default) or "light". The theme switch in the header and on the
+    /// login screen saves it here. A missing or unknown value is dark.
+    /// </summary>
+    [JsonConverter(typeof(ThemeCodeConverter))]
+    public AppTheme Theme { get; init; } = AppTheme.Dark;
+
     /// <summary>The webcam to use (Reception), by its Windows name. Null = the first one.</summary>
     public string? CameraName { get; init; }
 
@@ -73,6 +80,27 @@ public sealed record StationSettings
 
         url = uri.GetLeftPart(UriPartial.Path).TrimEnd('/');
         return true;
+    }
+
+    /// <summary>Writes the theme as "dark" or "light"; anything else reads as dark.</summary>
+    private sealed class ThemeCodeConverter : JsonConverter<AppTheme>
+    {
+        public override AppTheme Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            if (reader.TokenType != JsonTokenType.String)
+            {
+                reader.Skip();
+                return AppTheme.Dark;
+            }
+
+            return AppThemes.TryParse(reader.GetString(), out var theme) ? theme : AppTheme.Dark;
+        }
+
+        public override void Write(Utf8JsonWriter writer, AppTheme value, JsonSerializerOptions options)
+        {
+            ArgumentNullException.ThrowIfNull(writer);
+            writer.WriteStringValue(value.ToCode());
+        }
     }
 
     /// <summary>Writes the language as "en" or "ar".</summary>

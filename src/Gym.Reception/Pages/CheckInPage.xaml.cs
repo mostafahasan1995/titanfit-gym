@@ -377,15 +377,16 @@ public partial class CheckInPage : PageView
         ResultPanel.Visibility = Visibility.Visible;
         WaitingState.Visibility = Visibility.Collapsed;
 
-        var (color, soft, line, icon) = card.Tone switch
+        // Text in the status colour; the round badge is the bright fill under the dark icon (the same in both themes).
+        var (color, fill, soft, line, icon) = card.Tone switch
         {
-            CardTone.Good => ("Brush.Good", "Brush.GoodSoft", "Brush.GoodLine", UiIcons.Check),
-            CardTone.Warning => ("Brush.Warning", "Brush.WarningSoft", "Brush.WarningLine", UiIcons.Clock),
-            _ => ("Brush.Bad", "Brush.BadSoft", "Brush.BadLine", UiIcons.Close),
+            CardTone.Good => ("Brush.Good", "Brush.GoodFill", "Brush.GoodSoft", "Brush.GoodLine", UiIcons.Check),
+            CardTone.Warning => ("Brush.Warning", "Brush.WarningFill", "Brush.WarningSoft", "Brush.WarningLine", UiIcons.Clock),
+            _ => ("Brush.Bad", "Brush.BadFill", "Brush.BadSoft", "Brush.BadLine", UiIcons.Close),
         };
         ResultCard.SetResourceReference(Border.BorderBrushProperty, line);
         ResultStrip.SetResourceReference(Border.BackgroundProperty, soft);
-        ResultBadge.SetResourceReference(Border.BackgroundProperty, color);
+        ResultBadge.SetResourceReference(Border.BackgroundProperty, fill);
         ResultHeadline.SetResourceReference(TextBlock.ForegroundProperty, color);
         DaysNumber.SetResourceReference(TextBlock.ForegroundProperty, color);
         UsedBar.SetResourceReference(Border.BackgroundProperty, color);

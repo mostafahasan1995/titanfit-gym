@@ -30,6 +30,7 @@ public partial class LoginView : UserControl
             ShowMessage(l => text.For(l), MessageTone.Info);
         }
 
+        ThemeToggle.ThemeRequested += (_, theme) => host.SetTheme(theme);
         ApplyLanguage();
         Loaded += (_, _) => (UsernameBox.Text.Length > 0 ? (Control)PasswordBox : UsernameBox).Focus();
     }

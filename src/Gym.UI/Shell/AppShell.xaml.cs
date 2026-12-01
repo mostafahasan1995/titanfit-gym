@@ -32,6 +32,7 @@ public partial class AppShell : UserControl
         Context = context;
         navItems = app.Pages.Select((p, i) => new NavItem(i, p.Icon)).ToList();
         NavList.ItemsSource = navItems;
+        ThemeToggle.ThemeRequested += (_, theme) => ThemeRequested?.Invoke(this, theme);
         PropertyChangedEventManager.AddHandler(ExchangeRates.Current, OnRateChanged, string.Empty);
         ApplyLanguage();
     }
@@ -41,6 +42,8 @@ public partial class AppShell : UserControl
     internal event EventHandler? ServerSettingsRequested;
 
     internal event EventHandler<AppLanguage>? LanguageRequested;
+
+    internal event EventHandler<AppTheme>? ThemeRequested;
 
     public AppDefinition App { get; }
 
@@ -141,6 +144,30 @@ public partial class AppShell : UserControl
             {
                 Context.Ui.ShowError(ex);
             }
+        }
+    }
+
+    /// <summary>After the theme switch: tells the page views (the switch and every DynamicResource follow by themselves).</summary>
+    internal void ApplyTheme()
+    {
+        foreach (var view in views.Values.OfType<IShellPage>())
+        {
+            try
+            {
+                view.OnThemeChanged();
+            }
+#pragma warning disable CA1031 // One page's redraw must not stop the others.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                Context.Ui.ShowError(ex);
+            }
+        }
+
+        // A view that is not a sidebar page (the control gallery of the smoke screenshots).
+        if (CurrentView is { } current && current is IShellPage extra && !views.ContainsValue(current))
+        {
+            extra.OnThemeChanged();
         }
     }
 

@@ -109,17 +109,21 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="controls:LoadingOverlay">
+                    <!-- The spinner and the message sit on a panel, so they read on the dimmed app in both themes. -->
                     <Grid Background="{DynamicResource Brush.Scrim}">
-                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <Grid Width="48" Height="48" HorizontalAlignment="Center">
-                                <Ellipse Stroke="{DynamicResource Brush.Line}" StrokeThickness="4" />
-                                <Path x:Name="PART_Spinner" Width="48" Height="48" Stretch="None" RenderTransformOrigin="0.5,0.5"
-                                      Stroke="{DynamicResource Brush.Accent}" StrokeThickness="4"
-                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M24,2 A22,22 0 0 1 46,24" />
-                            </Grid>
-                            <TextBlock Text="{TemplateBinding Message}" Margin="0,14,0,0" HorizontalAlignment="Center" FontSize="14"
-                                       Foreground="{DynamicResource Brush.TextTertiary}" FontFamily="{DynamicResource Font.Body}" />
-                        </StackPanel>
+                        <Border HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28,22" CornerRadius="18"
+                                Background="{DynamicResource Brush.Panel}" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
+                            <StackPanel>
+                                <Grid Width="48" Height="48" HorizontalAlignment="Center">
+                                    <Ellipse Stroke="{DynamicResource Brush.Line}" StrokeThickness="4" />
+                                    <Path x:Name="PART_Spinner" Width="48" Height="48" Stretch="None" RenderTransformOrigin="0.5,0.5"
+                                          Stroke="{DynamicResource Brush.Accent}" StrokeThickness="4"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M24,2 A22,22 0 0 1 46,24" />
+                                </Grid>
+                                <TextBlock Text="{TemplateBinding Message}" Margin="0,14,0,0" HorizontalAlignment="Center" FontSize="14"
+                                           Foreground="{DynamicResource Brush.TextTertiary}" FontFamily="{DynamicResource Font.Body}" />
+                            </StackPanel>
+                        </Border>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>

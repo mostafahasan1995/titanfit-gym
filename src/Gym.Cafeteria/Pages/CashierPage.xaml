@@ -216,7 +216,7 @@
                                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
                                         <Border Grid.Row="0" MinWidth="30" Height="28" Padding="8,0" CornerRadius="14" HorizontalAlignment="Right"
-                                                VerticalAlignment="Top" Background="{DynamicResource Brush.Accent}">
+                                                VerticalAlignment="Top" Background="{DynamicResource Brush.AccentFill}">
                                             <Border.Style>
                                                 <Style TargetType="Border">
                                                     <Setter Property="Visibility" Value="Collapsed" />
@@ -450,7 +450,7 @@
                                         Click="OnNewOrderClick" />
                             </StackPanel>
                             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                <Border Width="60" Height="60" CornerRadius="30" Background="{DynamicResource Brush.Good}" HorizontalAlignment="Center">
+                                <Border Width="60" Height="60" CornerRadius="30" Background="{DynamicResource Brush.GoodFill}" HorizontalAlignment="Center">
                                     <controls:Icon Data="{x:Static ui:UiIcons.Check}" Size="32" StrokeThickness="2.4"
                                                    Foreground="{DynamicResource Brush.TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                 </Border>

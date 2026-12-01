@@ -63,6 +63,7 @@ public partial class ServerSettingsView : UserControl
             ServerUrl = url,
             StationName = station.Length == 0 || station == defaultStationName ? null : station,
             Language = UiLanguage.Current,
+            Theme = UiTheme.Current,
         };
         if (!services.IsSample)
         {

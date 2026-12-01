@@ -1,6 +1,6 @@
 <!--
     Login screen (and, in the Admin app on a fresh server, "create the first admin").
-    Full window: language toggle at the top, a card with the logo, the form and the server line.
+    Full window: theme and language switches at the top, a card with the logo, the form and the server line.
 -->
 <UserControl x:Class="Gym.UI.Shell.LoginView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -30,6 +30,7 @@
                                  Content="عربي" Margin="4,0,0,0" Checked="OnLanguageChecked" />
                 </StackPanel>
             </Border>
+            <controls:ThemeSwitch x:Name="ThemeToggle" DockPanel.Dock="Right" Margin="0,0,12,0" />
         </DockPanel>
 
         <!--

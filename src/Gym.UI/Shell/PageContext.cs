@@ -91,4 +91,12 @@ public interface IShellPage
 
     /// <summary>After the EN / عربي switch: update text set from code (XAML bound with <c>{ui:Loc}</c> updates by itself).</summary>
     void OnLanguageChanged();
+
+    /// <summary>
+    /// After the theme switch: redraw what took a colour out of the theme in code (a chart paint, a brush kept in a row).
+    /// Everything bound with <c>DynamicResource</c> or <c>SetResourceReference</c> updates by itself.
+    /// </summary>
+    void OnThemeChanged()
+    {
+    }
 }

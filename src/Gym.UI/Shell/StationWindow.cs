@@ -13,7 +13,7 @@ namespace Gym.UI.Shell;
 /// <summary>
 /// The one window of a TITANFIT app: login screen, then the <see cref="AppShell"/> with the app's pages, with the
 /// <see cref="OverlayHost"/> (toasts, dialogs, busy) on top. Handles station.json, login and role check, logout,
-/// a revoked login (401), server settings and the language switch.
+/// a revoked login (401), server settings, the language switch and the theme switch.
 /// </summary>
 public sealed class StationWindow : Window
 {
@@ -31,7 +31,7 @@ public sealed class StationWindow : Window
     private DispatcherTimer? rateTimer;
     private PageContext? context;
 
-    public StationWindow(AppDefinition app, StationServices services, AppLanguage? language = null)
+    public StationWindow(AppDefinition app, StationServices services, AppLanguage? language = null, AppTheme? theme = null)
     {
         ArgumentNullException.ThrowIfNull(app);
         ArgumentNullException.ThrowIfNull(services);
@@ -39,9 +39,10 @@ public sealed class StationWindow : Window
         this.services = services;
         Settings = services.Store.Load();
         UiLanguage.Current = language ?? Settings.Language;
+        UiTheme.Current = theme ?? Settings.Theme;
 
         SetResourceReference(StyleProperty, "Window.TitanFit");
-        SetResourceReference(IconProperty, "Image.Logo");
+        SetResourceReference(IconProperty, "Image.AppIcon");
         // Opens maximized on the monitor's work area (the taskbar stays visible); "restore" gives a large centred window.
         var work = SystemParameters.WorkArea;
         Width = Math.Max(MinimumWidth, Math.Round(work.Width * 0.9));
@@ -71,7 +72,7 @@ public sealed class StationWindow : Window
         api = services.CreateApi(Settings);
         api.SessionExpired += OnSessionExpired;
         ApplyLanguageToRoot();
-        DarkTitleBar.Apply(this);
+        TitleBarColors.Apply(this);
         ContentRendered += OnFirstRendered;
         ShowLogin(null);
     }
@@ -225,6 +226,31 @@ public sealed class StationWindow : Window
         }
     }
 
+    /// <summary>
+    /// The theme switch (header or login screen): swaps the colours at once (no restart), tells the pages and remembers
+    /// the choice in station.json, like the language.
+    /// </summary>
+    public void SetTheme(AppTheme theme)
+    {
+        if (UiTheme.Current == theme)
+        {
+            return;
+        }
+
+        UiTheme.Current = theme;
+        Shell?.ApplyTheme();
+        Settings = Settings with { Theme = theme };
+        if (context is not null)
+        {
+            context.Station = Settings;
+        }
+
+        if (!services.IsSample && services.Store.Exists)
+        {
+            services.Store.TrySave(Settings);
+        }
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         StopLive();
@@ -254,6 +280,7 @@ public sealed class StationWindow : Window
         shell.LogoutRequested += (_, _) => ShowLogin(null);
         shell.ServerSettingsRequested += async (_, _) => await OpenServerSettingsAsync(firstRun: false).ConfigureAwait(true);
         shell.LanguageRequested += (_, language) => SetLanguage(language);
+        shell.ThemeRequested += (_, theme) => SetTheme(theme);
         Login = null;
         Shell = shell;
         viewHost.Content = shell;

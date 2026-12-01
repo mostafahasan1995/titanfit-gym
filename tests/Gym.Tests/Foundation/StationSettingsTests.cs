@@ -32,6 +32,7 @@ public sealed class StationSettingsTests : IDisposable
         Assert.Equal("http://localhost:5080", settings.ServerUrl);
         Assert.Equal(new Uri("http://localhost:5080/"), settings.ServerUri);
         Assert.Equal(AppLanguage.English, settings.Language);
+        Assert.Equal(AppTheme.Dark, settings.Theme);
         Assert.Null(settings.StationName);
         Assert.Null(settings.LastUsername);
     }
@@ -45,6 +46,7 @@ public sealed class StationSettingsTests : IDisposable
             ServerUrl = "http://192.168.1.10:5080",
             StationName = "Reception 2",
             Language = AppLanguage.Arabic,
+            Theme = AppTheme.Light,
             CameraName = "USB Camera",
             PrinterName = "XP-80C",
             LastUsername = "sara",
@@ -80,7 +82,55 @@ public sealed class StationSettingsTests : IDisposable
 
         Assert.Equal("http://10.0.0.5:5080", settings.ServerUrl);
         Assert.Equal(AppLanguage.English, settings.Language);
+        Assert.Equal(AppTheme.Dark, settings.Theme);
         Assert.Null(settings.PrinterName);
+    }
+
+    [Fact]
+    public void The_theme_is_saved_as_dark_or_light_and_read_back()
+    {
+        var store = new StationSettingsStore(FilePath);
+
+        store.Save(new StationSettings { Theme = AppTheme.Light });
+        var light = File.ReadAllText(FilePath);
+        var loaded = store.Load();
+        store.Save(loaded with { Theme = AppTheme.Dark });
+
+        Assert.Contains("\"theme\": \"light\"", light, StringComparison.Ordinal);
+        Assert.Equal(AppTheme.Light, loaded.Theme);
+        Assert.Contains("\"theme\": \"dark\"", File.ReadAllText(FilePath), StringComparison.Ordinal);
+        Assert.Equal(AppTheme.Dark, store.Load().Theme);
+    }
+
+    [Theory]
+    [InlineData("\"blue\"")]
+    [InlineData("\"\"")]
+    [InlineData("1")]
+    [InlineData("null")]
+    [InlineData("true")]
+    public void An_unknown_theme_is_dark_and_keeps_the_other_settings(string value)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, "{ \"serverUrl\": \"http://10.0.0.5:5080\", \"theme\": " + value + ", \"language\": \"ar\" }");
+
+        var settings = new StationSettingsStore(FilePath).Load();
+
+        Assert.Equal(AppTheme.Dark, settings.Theme);
+        Assert.Equal("http://10.0.0.5:5080", settings.ServerUrl);
+        Assert.Equal(AppLanguage.Arabic, settings.Language);
+    }
+
+    [Theory]
+    [InlineData("\"light\"", AppTheme.Light)]
+    [InlineData("\"LIGHT\"", AppTheme.Light)]
+    [InlineData("\"dark\"", AppTheme.Dark)]
+    [InlineData("\"deep-teal\"", AppTheme.Dark)]
+    public void The_theme_is_read_in_any_case(string value, AppTheme expected)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, "{ \"theme\": " + value + " }");
+
+        Assert.Equal(expected, new StationSettingsStore(FilePath).Load().Theme);
     }
 
     [Fact]

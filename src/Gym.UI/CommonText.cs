@@ -54,6 +54,12 @@ public static class CommonText
 
     public static LocalText Language { get; } = new("Language", "اللغة");
 
+    public static LocalText Theme { get; } = new("Theme", "المظهر");
+
+    public static LocalText ThemeDark { get; } = new("Dark theme", "المظهر الداكن");
+
+    public static LocalText ThemeLight { get; } = new("Light theme", "المظهر الفاتح");
+
     public static LocalText Station { get; } = new("Station", "المحطة");
 
     public static LocalText NotSignedIn { get; } = new("Not signed in", "لم يتم تسجيل الدخول");

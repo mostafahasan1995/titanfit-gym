@@ -14,11 +14,12 @@ using Gym.UI.Shell;
 namespace Gym.UI;
 
 /// <summary>
-/// <c>--smoke-screenshots &lt;dir&gt; [--lang en|ar] [--screen 1366x768@125]</c>: runs the app on <see cref="SampleGymApi"/>
-/// (no server), renders the login screen, the server settings dialog, every page of the app (and its extra smoke states),
-/// the control gallery and a dialog offscreen at each test screen (<see cref="SmokeScreen.All"/>, or the one given), saves
-/// <c>&lt;dir&gt;/&lt;App&gt;-&lt;page&gt;-&lt;lang&gt;-&lt;screen&gt;.png</c> and a manifest <c>&lt;dir&gt;/&lt;App&gt;-&lt;lang&gt;.json</c>,
-/// and exits. Each screenshot also runs <see cref="LayoutAudit"/>: a control outside the window or cut off fails it.
+/// <c>--smoke-screenshots &lt;dir&gt; [--lang en|ar] [--theme dark|light] [--screen 1366x768@125]</c>: runs the app on
+/// <see cref="SampleGymApi"/> (no server) in the theme given (default dark), renders the login screen, the server settings
+/// dialog, every page of the app (and its extra smoke states), the control gallery, a dialog and the first page after a
+/// live switch to the other theme offscreen at each test screen (<see cref="SmokeScreen.All"/>, or the one given), saves
+/// <c>&lt;dir&gt;/&lt;App&gt;-&lt;page&gt;-&lt;lang&gt;-&lt;screen&gt;.png</c> (Light: <c>...-&lt;screen&gt;-light.png</c>) and a manifest
+/// <c>&lt;dir&gt;/&lt;App&gt;-&lt;lang&gt;.json</c> (Light: <c>&lt;App&gt;-&lt;lang&gt;-light.json</c>), and exits. Each screenshot also runs <see cref="LayoutAudit"/>: a control outside the window or cut off fails it.
 /// A page that throws, a missing translation, a layout problem or a font that did not load fails the run.
 /// Exit code 0 = all fine, 1 = something failed, 2 = bad arguments.
 /// CI reads the manifest, so a new page gets its screenshots and its layout check without a workflow change.
@@ -33,20 +34,25 @@ public static class SmokeScreenshot
     public static bool IsRequested(IReadOnlyList<string> args) =>
         args.Any(a => string.Equals(a, Flag, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>The manifest file name for an app and language: <c>Reception-en.json</c>.</summary>
-    public static string ManifestName(AppDefinition definition, AppLanguage language)
+    /// <summary>The manifest file name for an app, language and theme: <c>Reception-en.json</c>, <c>Reception-en-light.json</c>.</summary>
+    public static string ManifestName(AppDefinition definition, AppLanguage language, AppTheme theme = AppTheme.Dark)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        return $"{definition.Id}-{language.ToCode()}.json";
+        return $"{definition.Id}-{language.ToCode()}{ThemeSuffix(theme)}.json";
     }
 
-    /// <summary>The screenshot file name of a page: <c>Reception-check-in-en-1366x768-125.png</c>.</summary>
-    public static string FileName(AppDefinition definition, string name, AppLanguage language, SmokeScreen screen)
+    /// <summary>
+    /// The screenshot file name of a page: <c>Reception-check-in-en-1366x768-125.png</c>, in the Light theme
+    /// <c>Reception-check-in-en-1366x768-125-light.png</c>.
+    /// </summary>
+    public static string FileName(AppDefinition definition, string name, AppLanguage language, SmokeScreen screen, AppTheme theme = AppTheme.Dark)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(screen);
-        return $"{definition.Id}-{name}-{language.ToCode()}-{screen.Id}.png";
+        return $"{definition.Id}-{name}-{language.ToCode()}-{screen.Id}{ThemeSuffix(theme)}.png";
     }
+
+    private static string ThemeSuffix(AppTheme theme) => theme == AppTheme.Dark ? "" : "-" + theme.ToCode();
 
     public static int Run(Application app, IReadOnlyList<string> args, AppDefinition definition)
     {
@@ -55,11 +61,13 @@ public static class SmokeScreenshot
 
         string folder;
         AppLanguage language;
+        AppTheme theme;
         IReadOnlyList<SmokeScreen> screens;
         try
         {
             folder = ReadOutputFolder(args);
             language = AppLanguages.FromArgs(args) ?? AppLanguage.English;
+            theme = AppThemes.FromArgs(args) ?? AppTheme.Dark;
             screens = ReadScreens(args);
         }
         catch (ArgumentException ex)
@@ -81,7 +89,7 @@ public static class SmokeScreenshot
             var exitCode = 1;
             try
             {
-                exitCode = await RunAsync(definition, folder, language, screens, unhandled).ConfigureAwait(true);
+                exitCode = await RunAsync(definition, folder, language, theme, screens, unhandled).ConfigureAwait(true);
             }
 #pragma warning disable CA1031 // Report every failure as a failed run.
             catch (Exception ex)
@@ -98,8 +106,10 @@ public static class SmokeScreenshot
     }
 
     private static async Task<int> RunAsync(
-        AppDefinition definition, string folder, AppLanguage language, IReadOnlyList<SmokeScreen> screens, List<string> unhandled)
+        AppDefinition definition, string folder, AppLanguage language, AppTheme theme, IReadOnlyList<SmokeScreen> screens, List<string> unhandled)
     {
+        UiTheme.Current = theme;
+        Console.WriteLine($"Theme: {theme.ToCode()}");
         VerifyEmbeddedFont("Font.Heading", FontWeights.Bold);
         VerifyEmbeddedFont("Font.Body", FontWeights.Normal);
         VerifyEmbeddedFont("Font.Body", FontWeights.SemiBold);
@@ -121,17 +131,17 @@ public static class SmokeScreenshot
         var shots = new List<SmokeShot>();
         foreach (var screen in screens)
         {
-            await RunScreenAsync(definition, folder, language, screen, shots).ConfigureAwait(true);
+            await RunScreenAsync(definition, folder, language, theme, screen, shots).ConfigureAwait(true);
         }
 
         PresentationTraceSources.DataBindingSource.Listeners.Remove(bindings);
         var layoutProblems = shots.Sum(s => s.LayoutProblems.Count);
         var failed = shots.Count(s => !s.Ok) + textProblems.Count + unhandled.Count;
         var manifest = new SmokeManifest(
-            definition.Id, language.ToCode(), failed == 0, dpiAwareness, screens.Select(s => s.Id).ToList(), shots, textProblems, unhandled, bindings.Messages);
-        await File.WriteAllTextAsync(Path.Combine(folder, ManifestName(definition, language)), JsonSerializer.Serialize(manifest, Json)).ConfigureAwait(true);
+            definition.Id, language.ToCode(), theme.ToCode(), failed == 0, dpiAwareness, screens.Select(s => s.Id).ToList(), shots, textProblems, unhandled, bindings.Messages);
+        await File.WriteAllTextAsync(Path.Combine(folder, ManifestName(definition, language, theme)), JsonSerializer.Serialize(manifest, Json)).ConfigureAwait(true);
 
-        Console.WriteLine($"{definition.Id} ({language.ToCode()}): {shots.Count} screenshots at {screens.Count} screen sizes, {shots.Count(s => !s.Ok)} failed, " +
+        Console.WriteLine($"{definition.Id} ({language.ToCode()}, {theme.ToCode()}): {shots.Count} screenshots at {screens.Count} screen sizes, {shots.Count(s => !s.Ok)} failed, " +
                           $"{shots.Sum(s => s.ControlsChecked)} controls checked ({shots.Sum(s => s.PrimaryChecked)} primary), {layoutProblems} layout problems, " +
                           $"{textProblems.Count} text problems, {unhandled.Count} unhandled errors, {bindings.Messages.Count} binding warnings.");
         foreach (var warning in bindings.Messages.Take(20))
@@ -143,7 +153,8 @@ public static class SmokeScreenshot
     }
 
     /// <summary>Every screen of the app at one screen size, on fresh sample data.</summary>
-    private static async Task RunScreenAsync(AppDefinition definition, string folder, AppLanguage language, SmokeScreen screen, List<SmokeShot> shots)
+    private static async Task RunScreenAsync(
+        AppDefinition definition, string folder, AppLanguage language, AppTheme theme, SmokeScreen screen, List<SmokeShot> shots)
     {
         var sample = new SampleGymApi();
         if (definition.SampleSetup is { } setup)
@@ -152,7 +163,7 @@ public static class SmokeScreenshot
         }
 
         var client = screen.Client;
-        var window = new StationWindow(definition, StationServices.ForSample(sample), language);
+        var window = new StationWindow(definition, StationServices.ForSample(sample), language, theme);
         var root = window.ScaledRoot;
         window.Content = null;
         var host = new AdornerDecorator { Width = client.Width, Height = client.Height, Child = root };
@@ -162,7 +173,7 @@ public static class SmokeScreenshot
         async Task CaptureAsync(string name, Exception? error = null)
         {
             await SettleAsync(host, client).ConfigureAwait(true);
-            var file = FileName(definition, name, language, screen);
+            var file = FileName(definition, name, language, screen, theme);
             Save(host, Path.Combine(folder, file), screen);
             var layout = LayoutAudit.Check(host);
             var ok = error is null && layout.Ok;
@@ -237,8 +248,32 @@ public static class SmokeScreenshot
         window.Overlay.Toast(CommonText.SettingsSaved);
         await CaptureAsync("dialog", firstError).ConfigureAwait(true);
 
+        // The live theme switch (no restart): the first page in the other theme, then back.
+        var other = theme == AppTheme.Dark ? AppTheme.Light : AppTheme.Dark;
+        var before = BackgroundOf(window.Root);
+        window.SetTheme(other);
+        await SettleAsync(host, client).ConfigureAwait(true);
+        await CaptureAsync("theme-switch", CheckThemeSwitch(window, other, before)).ConfigureAwait(true);
+        window.SetTheme(theme);
+
         host.Child = null;
         window.Close();
+    }
+
+    private static Color? BackgroundOf(System.Windows.Controls.Panel root) => (root.Background as SolidColorBrush)?.Color;
+
+    /// <summary>After a live switch the window background is the new theme's background, and it changed.</summary>
+    private static InvalidOperationException? CheckThemeSwitch(StationWindow window, AppTheme expected, Color? before)
+    {
+        var want = Application.Current.TryFindResource("Color.Background") as Color?;
+        var got = BackgroundOf(window.Root);
+        if (UiTheme.Current != expected || want is null || got != want || got == before)
+        {
+            return new InvalidOperationException(
+                $"The live switch to {expected.ToCode()} did not apply: theme {UiTheme.Current.ToCode()}, background {got} (was {before}, expected {want}).");
+        }
+
+        return null;
     }
 
     private static IReadOnlyList<SmokeScreen> ReadScreens(IReadOnlyList<string> args)
@@ -362,6 +397,7 @@ public static class SmokeScreenshot
     private sealed record SmokeManifest(
         string App,
         string Language,
+        string Theme,
         bool Ok,
         string DpiAwareness,
         IReadOnlyList<string> Screens,

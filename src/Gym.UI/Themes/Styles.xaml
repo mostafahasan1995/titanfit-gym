@@ -2,7 +2,7 @@
     TITANFIT fonts and base styles: window, text, buttons, inputs (text, password, combo, date, check box),
     lists, data grid, scroll bars, tool tips, cards, sidebar navigation, language toggle.
     Touch first: every clickable target is at least 44 px high.
-    Colours come from Colors.xaml through DynamicResource, so swapping that one dictionary re-themes everything.
+    Colours come from Colors.xaml through DynamicResource, so the theme switch (Colors.Light.xaml on top) re-themes everything.
     Keys from this file are used with StaticResource only inside this file (merged dictionaries cannot see each other).
 -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -187,7 +187,7 @@
 
     <!-- Danger: delete, cancel a sale. -->
     <Style x:Key="Button.Danger" TargetType="ButtonBase" BasedOn="{StaticResource Button.Primary}">
-        <Setter Property="Background" Value="{DynamicResource Brush.Bad}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.BadFill}" />
     </Style>
 
     <!-- Ghost: transparent with a border, e.g. "Log out". -->

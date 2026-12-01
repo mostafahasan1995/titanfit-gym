@@ -1,0 +1,132 @@
+<!--
+    TITANFIT colour tokens, "Light" (docs/PLAN.md, "UI and theme"): the same keys as Colors.xaml (Deep Teal) with the
+    values of the owner-approved light mockups. UiTheme puts Light.xaml (this file and Logo.Light.xaml) on top of the
+    app resources, so every DynamicResource follows at once.
+
+    Light background, white panels, dark teal text. Accent and gold text use deeper inks so small text stays readable
+    on white (at least 4.5:1, checked by the unit tests); the bright aqua, turquoise and gold stay as fills under dark
+    text (primary and gold buttons, badges). The sidebar and the camera picture keep Deep Teal (they use DeepTeal.xaml
+    as a local resource), as in the mockups.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Surfaces -->
+    <Color x:Key="Color.Background">#F4F8F9</Color>
+    <Color x:Key="Color.Sidebar">#0C2830</Color>          <!-- the sidebar stays dark teal -->
+    <Color x:Key="Color.SidebarBottom">#0A1F26</Color>
+    <Color x:Key="Color.Panel">#FFFFFF</Color>
+    <Color x:Key="Color.Panel2">#EAF2F4</Color>
+    <Color x:Key="Color.Line">#DCE7EA</Color>
+    <Color x:Key="Color.Border">#C9D9DD</Color>
+
+    <!-- Text -->
+    <Color x:Key="Color.Text">#0B2228</Color>
+    <Color x:Key="Color.TextSecondary">#4A666E</Color>
+    <Color x:Key="Color.TextTertiary">#2E4A52</Color>
+    <Color x:Key="Color.TextOnAccent">#04181D</Color>
+
+    <!-- Brand -->
+    <Color x:Key="Color.Brand">#22D8F0</Color>            <!-- "FIT" in the wordmark (titanfit-logo-light.svg) -->
+    <Color x:Key="Color.Wordmark">#0B0D10</Color>         <!-- "TITAN" on a light background -->
+    <Color x:Key="Color.Accent">#096E7D</Color>           <!-- deep accent ink: text and icons on white and on the soft fill -->
+    <Color x:Key="Color.AccentInk">#0E9FB5</Color>        <!-- the mockups' accent ink: chart bars, progress -->
+    <Color x:Key="Color.Turquoise">#0F9C93</Color>
+    <Color x:Key="Color.Gold">#805E12</Color>             <!-- gold ink for money text on white -->
+    <Color x:Key="Color.GoldLight">#F2CF6B</Color>
+    <Color x:Key="Color.GoldDark">#B8892A</Color>
+
+    <!-- Bright fills under dark text (Brush.TextOnAccent): the same in both themes. -->
+    <Color x:Key="Color.AccentFill">#22D8F0</Color>
+    <Color x:Key="Color.TurquoiseFill">#14C2B8</Color>
+    <Color x:Key="Color.GoldFill">#D6A93A</Color>
+    <Color x:Key="Color.GoodFill">#3DD68C</Color>
+    <Color x:Key="Color.WarningFill">#F5B83D</Color>
+    <Color x:Key="Color.BadFill">#F26D6D</Color>
+
+    <!-- Paper: the member QR and the receipt preview stay black on white in every theme. -->
+    <Color x:Key="Color.Paper">#FFFFFF</Color>
+
+    <!-- Status text (always shown with an icon and a label, never colour alone) -->
+    <Color x:Key="Color.Good">#0A7046</Color>
+    <Color x:Key="Color.Warning">#8A5300</Color>
+    <Color x:Key="Color.Bad">#B03030</Color>
+
+    <!-- Tints -->
+    <Color x:Key="Color.AccentSoft">#1F0E9FB5</Color>     <!-- accent ink at 12 %: selected rows, active toggles, info chips -->
+    <Color x:Key="Color.GoldSoft">#24B8892A</Color>       <!-- 14 % -->
+    <Color x:Key="Color.GoodSoft">#1A0A7046</Color>       <!-- 10 % -->
+    <Color x:Key="Color.WarningSoft">#1A8A5300</Color>
+    <Color x:Key="Color.BadSoft">#1AB03030</Color>
+    <Color x:Key="Color.LogoTile">#FFFFFF</Color>         <!-- tile behind the logo on a light screen (the login) -->
+    <Color x:Key="Color.Hover">#0D0B2228</Color>          <!-- dark overlays for hover / press -->
+    <Color x:Key="Color.Pressed">#1A0B2228</Color>
+    <Color x:Key="Color.AccentLine">#660E9FB5</Color>     <!-- 40 %: borders of soft chips and pills -->
+    <Color x:Key="Color.GoldLine">#66B8892A</Color>
+    <Color x:Key="Color.GoodLine">#660A7046</Color>
+    <Color x:Key="Color.WarningLine">#668A5300</Color>
+    <Color x:Key="Color.BadLine">#66B03030</Color>
+    <Color x:Key="Color.Scrim">#800B2228</Color>          <!-- dims the app behind dialogs -->
+
+    <SolidColorBrush x:Key="Brush.Background" Color="{StaticResource Color.Background}" />
+    <SolidColorBrush x:Key="Brush.Sidebar" Color="{StaticResource Color.Sidebar}" />
+    <SolidColorBrush x:Key="Brush.Panel" Color="{StaticResource Color.Panel}" />
+    <SolidColorBrush x:Key="Brush.Panel2" Color="{StaticResource Color.Panel2}" />
+    <SolidColorBrush x:Key="Brush.Line" Color="{StaticResource Color.Line}" />
+    <SolidColorBrush x:Key="Brush.Border" Color="{StaticResource Color.Border}" />
+    <SolidColorBrush x:Key="Brush.Text" Color="{StaticResource Color.Text}" />
+    <SolidColorBrush x:Key="Brush.TextSecondary" Color="{StaticResource Color.TextSecondary}" />
+    <SolidColorBrush x:Key="Brush.TextTertiary" Color="{StaticResource Color.TextTertiary}" />
+    <SolidColorBrush x:Key="Brush.TextOnAccent" Color="{StaticResource Color.TextOnAccent}" />
+    <SolidColorBrush x:Key="Brush.Brand" Color="{StaticResource Color.Brand}" />
+    <SolidColorBrush x:Key="Brush.Wordmark" Color="{StaticResource Color.Wordmark}" />
+    <SolidColorBrush x:Key="Brush.Accent" Color="{StaticResource Color.Accent}" />
+    <SolidColorBrush x:Key="Brush.AccentInk" Color="{StaticResource Color.AccentInk}" />
+    <SolidColorBrush x:Key="Brush.Turquoise" Color="{StaticResource Color.Turquoise}" />
+    <SolidColorBrush x:Key="Brush.Gold" Color="{StaticResource Color.Gold}" />
+    <SolidColorBrush x:Key="Brush.GoldLight" Color="{StaticResource Color.GoldLight}" />
+    <SolidColorBrush x:Key="Brush.GoldDark" Color="{StaticResource Color.GoldDark}" />
+    <SolidColorBrush x:Key="Brush.Good" Color="{StaticResource Color.Good}" />
+    <SolidColorBrush x:Key="Brush.Warning" Color="{StaticResource Color.Warning}" />
+    <SolidColorBrush x:Key="Brush.Bad" Color="{StaticResource Color.Bad}" />
+    <SolidColorBrush x:Key="Brush.AccentFill" Color="{StaticResource Color.AccentFill}" />
+    <SolidColorBrush x:Key="Brush.GoldFill" Color="{StaticResource Color.GoldFill}" />
+    <SolidColorBrush x:Key="Brush.GoodFill" Color="{StaticResource Color.GoodFill}" />
+    <SolidColorBrush x:Key="Brush.WarningFill" Color="{StaticResource Color.WarningFill}" />
+    <SolidColorBrush x:Key="Brush.BadFill" Color="{StaticResource Color.BadFill}" />
+    <SolidColorBrush x:Key="Brush.Paper" Color="{StaticResource Color.Paper}" />
+    <SolidColorBrush x:Key="Brush.AccentSoft" Color="{StaticResource Color.AccentSoft}" />
+    <SolidColorBrush x:Key="Brush.GoldSoft" Color="{StaticResource Color.GoldSoft}" />
+    <SolidColorBrush x:Key="Brush.GoodSoft" Color="{StaticResource Color.GoodSoft}" />
+    <SolidColorBrush x:Key="Brush.WarningSoft" Color="{StaticResource Color.WarningSoft}" />
+    <SolidColorBrush x:Key="Brush.BadSoft" Color="{StaticResource Color.BadSoft}" />
+    <SolidColorBrush x:Key="Brush.LogoTile" Color="{StaticResource Color.LogoTile}" />
+    <SolidColorBrush x:Key="Brush.Hover" Color="{StaticResource Color.Hover}" />
+    <SolidColorBrush x:Key="Brush.Pressed" Color="{StaticResource Color.Pressed}" />
+    <SolidColorBrush x:Key="Brush.AccentLine" Color="{StaticResource Color.AccentLine}" />
+    <SolidColorBrush x:Key="Brush.GoldLine" Color="{StaticResource Color.GoldLine}" />
+    <SolidColorBrush x:Key="Brush.GoodLine" Color="{StaticResource Color.GoodLine}" />
+    <SolidColorBrush x:Key="Brush.WarningLine" Color="{StaticResource Color.WarningLine}" />
+    <SolidColorBrush x:Key="Brush.BadLine" Color="{StaticResource Color.BadLine}" />
+    <SolidColorBrush x:Key="Brush.Scrim" Color="{StaticResource Color.Scrim}" />
+
+    <!-- Sidebar: the same dark teal gradient as Deep Teal. -->
+    <LinearGradientBrush x:Key="Brush.SidebarGradient" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="{StaticResource Color.Sidebar}" />
+        <GradientStop Offset="1" Color="{StaticResource Color.SidebarBottom}" />
+    </LinearGradientBrush>
+
+    <!-- Accent gradient, aqua to turquoise (unchanged): primary buttons, active nav item, top accent line. -->
+    <LinearGradientBrush x:Key="Brush.AccentGradient" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Offset="0" Color="{StaticResource Color.AccentFill}" />
+        <GradientStop Offset="1" Color="{StaticResource Color.TurquoiseFill}" />
+    </LinearGradientBrush>
+
+    <!-- Gold gradient (unchanged): #F2CF6B to #D6A93A to #B8892A, top to bottom. -->
+    <LinearGradientBrush x:Key="Brush.GoldGradient" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="{StaticResource Color.GoldLight}" />
+        <GradientStop Offset="0.55" Color="{StaticResource Color.GoldFill}" />
+        <GradientStop Offset="1" Color="{StaticResource Color.GoldDark}" />
+    </LinearGradientBrush>
+
+</ResourceDictionary>
