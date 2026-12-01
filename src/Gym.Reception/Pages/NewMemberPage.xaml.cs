@@ -335,7 +335,7 @@ public partial class NewMemberPage : PageView
         ServiceAmount.Amount = serviceTotal;
         ServiceSyp.Amount = serviceTotal;
         ServiceDetail.Text = BidiText.FixNumbers(
-            ReceptionText.ServiceDetail.Format(language, ReceptionFormat.Months(months, language), Money.Format(serviceFee, language)), language);
+            ReceptionText.ServiceDetail.Format(language, ReceptionFormat.Months(months, language), ExchangeRates.Current.Format(serviceFee, language)), language);
 
         // Each payment is converted on its own (as the server stores it); the total is their sum.
         var payments = new List<decimal> { selectedPlan?.Price ?? 0m };

@@ -32,7 +32,7 @@ public sealed class ReceiptTests
         new ShiftDto(12, 4, "أحمد قاسم", "Cafeteria 1", SoldAt.AddHours(-8), SoldAt, 20m, counted, "Two cups broken"),
         14, 245.50m, 265.50m, counted - 265.50m,
         [new ProductSalesDto(6, "Chocolate protein shake", "شيك بروتين بالشوكولا", 5, 15.00m), new ProductSalesDto(1, "Water 500 ml", "مياه 500 مل", 12, 3.00m)],
-        new CurrencyTotals(180.00m, 750_000m, 65.50m, 10, 4));
+        new CurrencyTotals(180.00m, 750_000m, 180.00m, 65.50m, 10, 4));
 
     [Fact]
     public void The_receipt_has_the_brand_number_station_cashier_items_and_totals()

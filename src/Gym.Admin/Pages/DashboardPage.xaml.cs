@@ -238,10 +238,12 @@ public partial class DashboardPage : PageView
         ExpiringValue.Text = NumberText.Format(d.ExpiringSoonMembers);
         ExpiringSub.Text = DashboardText.WithinDays.Format(language, AdminText.Days(threshold, language));
         ExpiredValue.Text = NumberText.Format(d.ExpiredMembers);
+        // Money in the gym's input currency (the server converts payments recorded before a currency change).
+        RevenueValue.Currency = d.Currency;
         RevenueValue.Amount = d.RevenueTotal;
         RevenueSyp.Amount = d.RevenueTotal;
         RevenueSub.Text = DashboardText.RevenueSplit.Format(
-            language, Money.Format(d.RevenueSubscriptions + d.RevenuePrivateTraining, language), Money.Format(d.RevenueCafeteria, language));
+            language, Money.Format(d.Currency, d.RevenueSubscriptions + d.RevenuePrivateTraining, language), Money.Format(d.Currency, d.RevenueCafeteria, language));
 
         ShowChart(d.CheckInsByHour);
         PeakText.Text = peak is null ? "" : DashboardText.Peak.Format(language, HourText(peak.Hour), NumberText.Format(peak.Count));
@@ -251,6 +253,7 @@ public partial class DashboardPage : PageView
         {
             MonthRange.Text = DashboardText.MonthRange.Format(language, DateText.ShortDate(m.From, language), DateText.ShortDate(m.To, language));
             var total = m.Memberships + m.Private + m.Cafeteria;
+            MonthTotal.Currency = d.Currency;
             MonthTotal.Amount = total;
             MonthSyp.Amount = total;
             MonthRows.ItemsSource = new[]

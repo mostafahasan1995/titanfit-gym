@@ -84,6 +84,10 @@ public static class ReportsText
 
     public static LocalText ColumnUsdValue { get; } = new("Value in USD", "القيمة بالدولار");
 
+    public static LocalText ColumnSypValue { get; } = new("Value in SYP", "القيمة بالليرة");
+
+    public static LocalText TotalPaidInUsd { get; } = new("Taken in US dollars (before the switch)", "المقبوض بالدولار (قبل التحويل)");
+
     public static LocalText ByDay { get; } = new("By day", "حسب اليوم");
 
     public static LocalText ByPlan { get; } = new("By plan", "حسب الخطة");

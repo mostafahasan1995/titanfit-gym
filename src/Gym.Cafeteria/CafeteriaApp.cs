@@ -43,6 +43,13 @@ internal static class CafeteriaApp
             new("receipts-syp", "receipts", view => ((ReceiptsPage)view).ShowSypSaleForScreenshotAsync()),
             new("cashier-rate-stale", "cashier", view => ((CashierPage)view).ShowRateStateForScreenshotAsync(ExchangeRateState.Stale)),
             new("cashier-no-rate", "cashier", view => ((CashierPage)view).ShowRateStateForScreenshotAsync(ExchangeRateState.None)),
+
+            // Last: the admin switched the prices to Syrian pounds. Pounds only; past sales keep their dollars.
+            new("cashier-syp-mode", "cashier", view => ((CashierPage)view).ShowSypModeForScreenshotAsync()),
+            new("cashier-paid-syp-mode", "cashier", view => ((CashierPage)view).ChargeForScreenshotAsync()),
+            new("stock-syp-mode", "stock", _ => Task.CompletedTask),
+            new("shift-close-syp-mode", "shift-close", _ => Task.CompletedTask),
+            new("receipts-syp-mode", "receipts", _ => Task.CompletedTask),
         ],
         SelfTestChecks = CafeteriaSelfTest.Checks,
     };

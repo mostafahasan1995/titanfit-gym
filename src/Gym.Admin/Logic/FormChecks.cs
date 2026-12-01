@@ -24,14 +24,21 @@ public static class FormChecks
     }
 
     /// <summary>An amount in US dollars, 0 or more, at most 2 decimals ("20", "12.50", "1,250.00", "١٢٫٥").</summary>
-    public static (decimal? Value, LocalText? Error) Amount(string? text)
+    public static (decimal? Value, LocalText? Error) Amount(string? text) => Amount(text, Currency.Usd);
+
+    /// <summary>
+    /// An amount in <paramref name="currency"/>, 0 or more: dollars with at most 2 decimals, or whole Syrian pounds
+    /// ("230000", "230,000", "٢٣٠٠٠٠").
+    /// </summary>
+    public static (decimal? Value, LocalText? Error) Amount(string? text, Currency currency)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
             return (null, AdminText.Required);
         }
 
-        return Money.Parse(text) is { } amount && amount >= 0 && amount <= CurrencyRules.MaxUsd ? (amount, null) : (null, AdminText.AmountInvalid);
+        var error = currency == Currency.Syp ? AdminText.AmountInvalidSyp : AdminText.AmountInvalid;
+        return Money.Parse(currency, text) is { } amount && amount >= 0 && amount <= CurrencyRules.MaxAmount(currency) ? (amount, null) : (null, error);
     }
 
     /// <summary>An exchange rate: Syrian pounds for 1 US dollar, more than 0 ("11500", "11,500", "١١٥٠٠").</summary>
@@ -59,8 +66,8 @@ public static class FormChecks
 }
 
 /// <summary>
-/// The settings page form: expiring-soon days (0 to 60), the private training fee (US dollars) and the rounding step of
-/// amounts in Syrian pounds (whole pounds, 1 or more).
+/// The settings page form: expiring-soon days (0 to 60), the private training fee (in the input currency) and the
+/// rounding step of amounts in Syrian pounds (whole pounds, 1 or more).
 /// </summary>
 public static class SettingsForm
 {
@@ -72,10 +79,10 @@ public static class SettingsForm
         public bool IsValid => DaysError is null && FeeError is null && StepError is null;
     }
 
-    public static Result Validate(string? days, string? fee, string? roundingStep = "1")
+    public static Result Validate(string? days, string? fee, string? roundingStep = "1", Currency currency = Currency.Usd)
     {
         var (dayValue, dayError) = FormChecks.WholeNumber(days, 0, MaxExpiringSoonDays);
-        var (feeValue, feeError) = FormChecks.Amount(fee);
+        var (feeValue, feeError) = FormChecks.Amount(fee, currency);
         var (stepValue, stepError) = FormChecks.WholeNumber(roundingStep, 1, CurrencyRules.MaxSypRoundingStep);
         return new Result(dayValue, feeValue, stepValue, dayError, feeError, stepError);
     }

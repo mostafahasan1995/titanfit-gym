@@ -47,7 +47,7 @@ public sealed class DashboardAndReportTests(ApiFactory fx) : IClassFixture<ApiFa
         var subscriptions = await admin.GetSubscriptionReportAsync(day.AddDays(-60), day);
         Assert.Equal((3, 95m), (subscriptions.Count, subscriptions.Total));
         Assert.Equal(new[] { (1, 2, 40m), (3, 1, 55m) }, subscriptions.ByPlan.Select(r => (r.Months, r.Count, r.Total)));
-        Assert.Equal(new CurrencyTotals(95m, 0m, 0m, 3, 0), subscriptions.Paid);
+        Assert.Equal(new CurrencyTotals(95m, 0m, 95m, 0m, 3, 0), subscriptions.Paid);
         Assert.Equal(3, subscriptions.ByDay.Count);
 
         var attendance = await admin.GetAttendanceReportAsync(day, day);

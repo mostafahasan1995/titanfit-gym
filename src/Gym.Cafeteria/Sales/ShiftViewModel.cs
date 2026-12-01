@@ -8,7 +8,7 @@ using Gym.UI.Controls;
 namespace Gym.Cafeteria.Sales;
 
 /// <summary>One item sold in a shift.</summary>
-public sealed record SoldItem(ProductSalesDto Item, AppLanguage Language)
+public sealed record SoldItem(ProductSalesDto Item, AppLanguage Language, Gym.Domain.Currency Currency = Gym.Domain.Currency.Usd)
 {
     public string Name => Receipts.ReceiptLayout.ProductName(Item.NameEn, Item.NameAr, Language);
 
@@ -37,6 +37,9 @@ public sealed record ShiftListItem(ShiftSummaryDto Summary, AppLanguage Language
     public string Cashier => Summary.Shift.CashierName;
 
     public decimal Total => Summary.SalesTotal;
+
+    /// <summary>The shift's cash currency (its figures are in it).</summary>
+    public Gym.Domain.Currency Currency => Summary.Shift.CashCurrency;
 
     public string SalesText => Summary.SaleCount == 1
         ? CafeteriaText.OneSale.For(Language)

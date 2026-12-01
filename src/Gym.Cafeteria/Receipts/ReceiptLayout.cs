@@ -62,16 +62,22 @@ public sealed record ReceiptLayout(AppLanguage Language, IReadOnlyList<ReceiptRo
             new(ReceiptRowKind.Separator),
         };
 
+        // The prices as they were at the sale: dollars, or pounds once the gym works in pounds.
+        var prices = receipt.PriceCurrency;
         foreach (var line in receipt.Lines)
         {
             rows.Add(new(ReceiptRowKind.Item, ProductName(line.NameEn, line.NameAr, language)));
-            rows.Add(new(ReceiptRowKind.ItemDetail, QuantityTimesPrice(line.Quantity, line.UnitPrice), Money.Format(line.LineTotal, language)));
+            rows.Add(new(ReceiptRowKind.ItemDetail, QuantityTimesPrice(line.Quantity, line.UnitPrice, prices), Money.Format(prices, line.LineTotal, language)));
         }
 
         rows.Add(new(ReceiptRowKind.Separator));
-        rows.Add(new(ReceiptRowKind.Total, CafeteriaText.Total.For(language), Money.Format(receipt.Total, language)));
+        rows.Add(new(ReceiptRowKind.Total, CafeteriaText.Total.For(language), Money.Format(prices, receipt.Total, language)));
         var paidInSyp = receipt.Currency == Currency.Syp;
-        if (paidInSyp)
+        if (prices == Currency.Syp)
+        {
+            // Prices in pounds: the total is the amount paid, no rate.
+        }
+        else if (paidInSyp)
         {
             // Paid in pounds: the amount due in pounds and the rate used.
             rows.Add(new(ReceiptRowKind.Total, CafeteriaText.TotalInSyp.For(language), Money.FormatSyp(AmountDue(receipt), language)));
@@ -82,7 +88,7 @@ public sealed record ReceiptLayout(AppLanguage Language, IReadOnlyList<ReceiptRo
             rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.TotalInSyp.For(language), Money.FormatSyp(CurrencyRules.ToSyp(receipt.Total, rate), language)));
         }
 
-        if (receipt.ExchangeRate is { } used && used > 0)
+        if (prices == Currency.Usd && receipt.ExchangeRate is { } used && used > 0)
         {
             rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.ReceiptRate.For(language), RateText(used, language)));
         }
@@ -99,11 +105,12 @@ public sealed record ReceiptLayout(AppLanguage Language, IReadOnlyList<ReceiptRo
         return new ReceiptLayout(language, rows);
     }
 
-    /// <summary>The shift (Z) report printed when a shift is closed (or again later).</summary>
+    /// <summary>The shift (Z) report printed when a shift is closed (or again later), in the shift's cash currency.</summary>
     public static ReceiptLayout ForShift(ShiftSummaryDto summary, AppLanguage language, DateTime printedAtUtc)
     {
         ArgumentNullException.ThrowIfNull(summary);
         var shift = summary.Shift;
+        var cash = shift.CashCurrency;
         var rows = new List<ReceiptRow>
         {
             new(ReceiptRowKind.Brand, BrandName),
@@ -117,24 +124,32 @@ public sealed record ReceiptLayout(AppLanguage Language, IReadOnlyList<ReceiptRo
                 shift.ClosedAt is { } closed ? DateText.DateAndTime(closed, language) : CafeteriaText.ShiftStillOpen.For(language)),
             new(ReceiptRowKind.Separator),
             new(ReceiptRowKind.Amount, CafeteriaText.SalesCount.For(language), Number(summary.SaleCount)),
-            new(ReceiptRowKind.Total, CafeteriaText.SalesTotal.For(language), Money.Format(summary.SalesTotal, language)),
-            new(ReceiptRowKind.Amount, CafeteriaText.OpeningCash.For(language), Money.Format(shift.OpeningCash, language)),
-            new(ReceiptRowKind.Amount, CafeteriaText.ExpectedCash.For(language), Money.Format(summary.ExpectedCash, language)),
+            new(ReceiptRowKind.Total, CafeteriaText.SalesTotal.For(language), Money.Format(cash, summary.SalesTotal, language)),
+            new(ReceiptRowKind.Amount, CafeteriaText.OpeningCash.For(language), Money.Format(cash, shift.OpeningCash, language)),
+            new(ReceiptRowKind.Amount, CafeteriaText.ExpectedCash.For(language), Money.Format(cash, summary.ExpectedCash, language)),
             new(ReceiptRowKind.Amount, CafeteriaText.CountedCash.For(language),
-                shift.ClosingCash is { } counted ? Money.Format(counted, language) : CafeteriaText.NotCounted.For(language)),
+                shift.ClosingCash is { } counted ? Money.Format(cash, counted, language) : CafeteriaText.NotCounted.For(language)),
         };
 
         if (summary.CashDifference is { } difference)
         {
-            rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.CashDifference.For(language), SignedMoney(difference, language)));
+            rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.CashDifference.For(language), SignedMoney(difference, cash, language)));
         }
 
-        if (summary.Paid is { } paid)
+        if (summary.Paid is { } paid && cash == Currency.Usd)
         {
             rows.Add(new(ReceiptRowKind.Separator));
             rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.PaidInUsd.For(language), Money.Format(paid.Usd, language)));
             rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.PaidInSyp.For(language), Money.FormatSyp(paid.Syp, language)));
-            rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.PaidInSypValue.For(language), Money.Format(paid.SypAsUsd, language)));
+            rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.PaidInSypValue.For(language), Money.Format(paid.SypValue, language)));
+        }
+        else if (summary.Paid is { UsdCount: > 0 } before)
+        {
+            // Prices in pounds, with dollar sales from before the switch in this shift: the dollars taken and their pounds.
+            rows.Add(new(ReceiptRowKind.Separator));
+            rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.PaidInUsd.For(language), Money.Format(before.Usd, language)));
+            rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.PaidInUsdValue.For(language), Money.FormatSyp(before.UsdValue, language)));
+            rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.PaidInSyp.For(language), Money.FormatSyp(before.Syp, language)));
         }
 
         rows.Add(new(ReceiptRowKind.Separator));
@@ -147,7 +162,7 @@ public sealed record ReceiptLayout(AppLanguage Language, IReadOnlyList<ReceiptRo
         foreach (var product in summary.Products)
         {
             rows.Add(new(ReceiptRowKind.Item, ProductName(product.NameEn, product.NameAr, language)));
-            rows.Add(new(ReceiptRowKind.ItemDetail, CafeteriaText.PiecesSold.Format(language, Number(product.Quantity)), Money.Format(product.Total, language)));
+            rows.Add(new(ReceiptRowKind.ItemDetail, CafeteriaText.PiecesSold.Format(language, Number(product.Quantity)), Money.Format(cash, product.Total, language)));
         }
 
         if (!string.IsNullOrWhiteSpace(shift.Note))
@@ -191,8 +206,11 @@ public sealed record ReceiptLayout(AppLanguage Language, IReadOnlyList<ReceiptRo
     }
 
     /// <summary>"2 × 1.50" (dollars). Left-to-right marks keep it in that order inside Arabic text.</summary>
-    public static string QuantityTimesPrice(int quantity, decimal unitPrice) =>
-        $"‎{Number(quantity)} × {Money.FormatAmount(unitPrice)}‎";
+    public static string QuantityTimesPrice(int quantity, decimal unitPrice) => QuantityTimesPrice(quantity, unitPrice, Currency.Usd);
+
+    /// <summary>"2 × 1.50" in dollars, "2 × 17,250" in pounds.</summary>
+    public static string QuantityTimesPrice(int quantity, decimal unitPrice, Currency currency) =>
+        $"‎{Number(quantity)} × {Money.FormatAmount(currency, unitPrice)}‎";
 
     /// <summary>What the customer had to pay in the sale's currency: the pounds for a sale paid in pounds, else the dollar total.</summary>
     public static decimal AmountDue(ReceiptDto receipt)
@@ -222,6 +240,6 @@ public sealed record ReceiptLayout(AppLanguage Language, IReadOnlyList<ReceiptRo
 
     private static string Number(long value) => value.ToString(CultureInfo.InvariantCulture);
 
-    private static string SignedMoney(decimal amount, AppLanguage language) =>
-        amount > 0 ? (language == AppLanguage.Arabic ? "‎+‎" : "+") + Money.Format(amount, language) : Money.Format(amount, language);
+    private static string SignedMoney(decimal amount, Currency currency, AppLanguage language) =>
+        amount > 0 ? (language == AppLanguage.Arabic ? "‎+‎" : "+") + Money.Format(currency, amount, language) : Money.Format(currency, amount, language);
 }

@@ -6,9 +6,11 @@ using Gym.Domain;
 namespace Gym.UI.Controls;
 
 /// <summary>
-/// An amount, in gold: <c>&lt;controls:MoneyText Amount="{Binding Total}" /&gt;</c> shows US dollars ("$12.50"); with
-/// <c>Currency="Syp"</c> the amount is Syrian pounds ("150,000 ل.س"). Western digits; follows the language switch.
-/// Put a <see cref="SypText"/> next to it for the pounds at the day's rate.
+/// An amount, in gold: <c>&lt;controls:MoneyText Amount="{Binding Total}" /&gt;</c> shows the amount in the gym's input
+/// currency (<see cref="ExchangeRates.InputCurrency"/>: "$12.50", or "150,000 ل.س" when prices are in pounds) and follows
+/// it live. With <c>Currency="Syp"</c> / <c>"Usd"</c> (or a binding, e.g. a past payment's currency) the currency is
+/// fixed. Western digits; follows the language switch. Put a <see cref="SypText"/> next to it for the pounds at the
+/// day's rate (hidden when prices are in pounds).
 /// </summary>
 public sealed class MoneyText : TextBlock
 {
@@ -24,10 +26,11 @@ public sealed class MoneyText : TextBlock
     public MoneyText()
     {
         PropertyChangedEventManager.AddHandler(UiLanguage.Instance, OnLanguageChanged, nameof(UiLanguage.Language));
+        PropertyChangedEventManager.AddHandler(ExchangeRates.Current, OnLanguageChanged, string.Empty);
         Update();
     }
 
-    /// <summary>US dollars (or pounds with <see cref="Currency"/> = Syp).</summary>
+    /// <summary>In <see cref="Currency"/>, or in the input currency when it is not set.</summary>
     public decimal Amount
     {
         get => (decimal)GetValue(AmountProperty);
@@ -41,7 +44,7 @@ public sealed class MoneyText : TextBlock
         set => SetValue(ShowCurrencyProperty, value);
     }
 
-    /// <summary>The currency of <see cref="Amount"/> (default US dollars).</summary>
+    /// <summary>The currency of <see cref="Amount"/>. Not set: the gym's input currency.</summary>
     public Currency Currency
     {
         get => (Currency)GetValue(CurrencyProperty);
@@ -52,5 +55,15 @@ public sealed class MoneyText : TextBlock
 
     private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e) => Update();
 
-    private void Update() => Text = ShowCurrency ? Money.Format(Currency, Amount, UiLanguage.Current) : Money.FormatAmount(Currency, Amount);
+    /// <summary>The currency shown: <see cref="Currency"/> when it was set (locally, by a binding or a style), else the input currency.</summary>
+    public Currency ShownCurrency =>
+        DependencyPropertyHelper.GetValueSource(this, CurrencyProperty).BaseValueSource == BaseValueSource.Default
+            ? ExchangeRates.Current.InputCurrency
+            : Currency;
+
+    private void Update()
+    {
+        var currency = ShownCurrency;
+        Text = ShowCurrency ? Money.Format(currency, Amount, UiLanguage.Current) : Money.FormatAmount(currency, Amount);
+    }
 }

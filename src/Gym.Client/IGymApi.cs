@@ -173,7 +173,17 @@ public interface IGymApi
 
     Task<SettingsDto> GetSettingsAsync(CancellationToken ct = default);
 
+    /// <summary>Saves the settings in the current input currency (409 <c>currency_changed</c> when it changed meanwhile).</summary>
     Task<SettingsDto> UpdateSettingsAsync(SettingsDto settings, CancellationToken ct = default);
+
+    /// <summary>
+    /// Switches the input currency (Admin) and converts every price at one rate. To US dollars a rate is required
+    /// (<c>exchange_rate_required</c>); the same currency again: <c>currency_unchanged</c>.
+    /// </summary>
+    Task<CurrencyChangeResultDto> ChangeInputCurrencyAsync(ChangeCurrencyRequest request, CancellationToken ct = default);
+
+    /// <summary>The changes of the input currency, newest first (Admin).</summary>
+    Task<IReadOnlyList<CurrencyChangeDto>> GetCurrencyChangesAsync(CancellationToken ct = default);
 
     // Exchange rate (Syrian pounds for 1 US dollar)
 
@@ -185,6 +195,12 @@ public interface IGymApi
 
     /// <summary>The rates entered, newest first (Admin).</summary>
     Task<IReadOnlyList<ExchangeRateDto>> GetExchangeRatesAsync(DateOnly? from = null, DateOnly? to = null, CancellationToken ct = default);
+
+    /// <summary>"Keep same rate" (Admin): today's entry with the value of the rate in use. <c>no_exchange_rate</c> without one.</summary>
+    Task<ExchangeRateDto> KeepExchangeRateAsync(CancellationToken ct = default);
+
+    /// <summary>The rate status without a login, for the daily reminder on the server PC (403 <c>local_only</c> from another PC).</summary>
+    Task<ExchangeRateStatusDto> GetRateReminderStatusAsync(CancellationToken ct = default);
 
     // Backups (Admin)
 

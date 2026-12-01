@@ -44,9 +44,16 @@ internal static class ReceptionApp
             new("private-trainers-pay", "private-trainers", view => ((PrivateTrainersPage)view).ShowPaySampleAsync()),
             new("private-trainers-pay-syp", "private-trainers", view => ((PrivateTrainersPage)view).ShowPaySampleAsync(Currency.Syp)),
 
-            // Last: the exchange rate warnings stay on screen for the shots after them.
+            // The exchange rate states: the chip in the header turns amber (an older rate) or goes away (no rate). The
+            // station apps show no warning banner (owner, 2026-12-01); the Admin app and the 11:00 reminder do.
             new("rate-stale", "check-in", view => SimulateRateAsync(view, ExchangeRateState.Stale)),
             new("rate-missing", "members", view => SimulateRateAsync(view, ExchangeRateState.None)),
+
+            // Last: the prices switch to Syrian pounds (Admin > Settings); every price and payment is in pounds only.
+            new("new-member-syp-mode", "new-member", view => InSypModeAsync(view, () => ((NewMemberPage)view).FillSampleSypAsync())),
+            new("members-renew-syp-mode", "members", view => ((MembersPage)view).ShowRenewSampleAsync()),
+            new("private-trainers-pay-syp-mode", "private-trainers", view => ((PrivateTrainersPage)view).ShowPaySampleAsync()),
+            new("check-in-syp-mode", "check-in", _ => Task.CompletedTask),
         ],
         SelfTestChecks = ReceptionSelfTest.Checks,
     };
@@ -62,5 +69,22 @@ internal static class ReceptionApp
             sample.SimulateExchangeRate(state);
             ExchangeRates.Current.Set(await sample.GetExchangeRateAsync().ConfigureAwait(true));
         }
+    }
+
+    /// <summary>
+    /// Smoke screenshots: the admin switched the prices to Syrian pounds. The shared money state follows, the page loads
+    /// its prices again, then <paramref name="fill"/> puts it in the state to show.
+    /// </summary>
+    internal static async Task InSypModeAsync(FrameworkElement view, Func<Task> fill)
+    {
+        ArgumentNullException.ThrowIfNull(fill);
+        if (view is PageView { Context.Api: SampleGymApi sample } page)
+        {
+            await sample.SimulateInputCurrencyAsync(Currency.Syp).ConfigureAwait(true);
+            ExchangeRates.Current.Set(await sample.GetExchangeRateAsync().ConfigureAwait(true));
+            await page.OnShownAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+
+        await fill().ConfigureAwait(true);
     }
 }

@@ -341,13 +341,15 @@ public partial class MembersPage : PageView
             ClientList.ItemsSource = d.Clients.Select(c => new ClientRow(c.FullName, DirectionOf(c.FullName), c.Membership?.Status)).ToList();
         }
 
+        // Each payment in the currency it was recorded in (dollars, or pounds once the gym works in pounds).
         PaymentList.ItemsSource = d.Payments.OrderByDescending(p => p.CreatedAt).Select(p => new PaymentRow(
             (p.Kind == SubscriptionKind.PrivateTraining ? MembersText.PrivateServiceOf : MembersText.MembershipOf).Format(language, AdminText.Months(p.Months, language)),
             MembersText.PeriodText.Format(language, DateText.ShortDate(p.StartDate, language), DateText.ShortDate(p.EndDate, language)),
             MembersText.PaidBy.Format(language, DateText.DateAndTime(p.CreatedAt, language), p.CreatedBy),
             p.PricePaid,
+            p.PriceCurrency,
             CurrencyLine(p, language),
-            p.Currency == Currency.Syp ? Visibility.Visible : Visibility.Collapsed)).ToList();
+            CurrencyLine(p, language).Length > 0 ? Visibility.Visible : Visibility.Collapsed)).ToList();
         NoPayments.Visibility = d.Payments.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         CheckInsTitle.Text = MembersText.CheckInsTitle.Format(language, NumberText.Format(d.CheckIns.Count(c => c.Admitted)));
@@ -358,9 +360,12 @@ public partial class MembersPage : PageView
         NoCheckIns.Visibility = d.CheckIns.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>A payment in pounds: "Paid 230,000 SYP at $1 = 11,500 SYP". Empty for a payment in dollars.</summary>
+    /// <summary>
+    /// A dollar price paid in pounds: "Paid 230,000 SYP at $1 = 11,500 SYP". Empty for a payment in dollars and for a
+    /// price in pounds.
+    /// </summary>
     private static string CurrencyLine(SubscriptionDto payment, AppLanguage language) =>
-        payment.Currency == Currency.Syp && payment.ExchangeRate is { } rate
+        payment.PriceCurrency == Currency.Usd && payment.Currency == Currency.Syp && payment.ExchangeRate is { } rate
             ? BidiText.FixNumbers(
                 CommonText.PaidInSypAtRate.Format(language, Money.FormatSyp(payment.PaidAmount, language), Money.FormatSyp(rate, language)), language)
             : "";
@@ -526,7 +531,8 @@ public partial class MembersPage : PageView
 
     public sealed record ClientRow(string Name, FlowDirection NameDirection, SubscriptionStatus? Status);
 
-    public sealed record PaymentRow(string Title, string Period, string Paid, decimal Price, string CurrencyLine, Visibility CurrencyVisibility);
+    public sealed record PaymentRow(
+        string Title, string Period, string Paid, decimal Price, Currency PriceCurrency, string CurrencyLine, Visibility CurrencyVisibility);
 
     public sealed record CheckInRow(string When, string Result, PillTone Tone);
 

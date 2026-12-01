@@ -124,7 +124,7 @@ public sealed class ReportLogicTests
             ],
             [new DayAmount(from, 3, 220m), new DayAmount(from.AddDays(1), 1, 50m)],
             [new StaffAmount(2, "سارة منصور", 4, 270m)],
-            new CurrencyTotals(90m, 2_070_000m, 180m, 3, 1));
+            new CurrencyTotals(90m, 2_070_000m, 90m, 180m, 3, 1));
 
         var en = ReportTables.Subscriptions(report, AppLanguage.English);
         Assert.Equal("subscriptions", en.FileKey);

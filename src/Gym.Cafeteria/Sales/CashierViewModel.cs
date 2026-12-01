@@ -95,7 +95,7 @@ public sealed class ProductTile : ObservableObject
     public Geometry Icon => CafeteriaIcons.ForCategory(Product.CategoryNameEn);
 
     /// <summary>Screen reader text: "Add Water 500 ml, $0.25".</summary>
-    public string AccessibleName => CafeteriaText.AddItem.Format(Language, Name, Money.Format(Price, Language));
+    public string AccessibleName => CafeteriaText.AddItem.Format(Language, Name, Money.Format(Product.PriceCurrency, Price, Language));
 
     private void RaiseAll() => OnPropertyChanged(string.Empty);
 }
@@ -198,7 +198,7 @@ public sealed class CashierViewModel : ObservableObject
     }
 
     /// <summary>The currency really used: pounds need a rate.</summary>
-    public Currency EffectiveCurrency => PayCurrency == Currency.Syp && Rates.HasRate ? Currency.Syp : Currency.Usd;
+    public Currency EffectiveCurrency => Rates.IsSypMode || (PayCurrency == Currency.Syp && Rates.HasRate) ? Currency.Syp : Currency.Usd;
 
     /// <summary>What the customer pays for the cart: the dollars, or the pounds at the rate (rounded with the admin's step).</summary>
     public PaymentAmount AmountDue => Rates.Due(Cart.Total, EffectiveCurrency);

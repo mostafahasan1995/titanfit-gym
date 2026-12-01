@@ -31,8 +31,6 @@ public static class PlansText
 
     public static LocalText MonthsLabel { get; } = new("Months", "عدد الأشهر");
 
-    public static LocalText PriceLabel { get; } = new("Price (US dollars)", "السعر (بالدولار)");
-
     public static LocalText ActiveLabel { get; } = new("Active (reception can sell it)", "فعّالة (يمكن للاستقبال بيعها)");
 
     public static LocalText SaveNote { get; } = new(
@@ -90,7 +88,7 @@ public partial class PlansPage : PageView
                 p,
                 AdminText.Months(p.Months, language),
                 p.Price,
-                p.Months > 0 ? Gym.Domain.CurrencyRules.RoundUsd(p.Price / p.Months) : p.Price,
+                p.Months > 0 ? Gym.Domain.CurrencyRules.Round(p.Price / p.Months, p.PriceCurrency) : p.Price,
                 (p.IsActive ? AdminText.Active : AdminText.Inactive).For(language),
                 p.IsActive ? PillTone.Good : PillTone.Neutral))
             .ToList();
@@ -100,7 +98,8 @@ public partial class PlansPage : PageView
     {
         var language = Context.Language;
         var months = Forms.Text(PlansText.MonthsLabel, plan?.Months.ToString(CultureInfo.InvariantCulture), leftToRight: true, maxLength: 3);
-        var price = Forms.Text(PlansText.PriceLabel, plan is null ? null : Money.FormatAmount(plan.Price), leftToRight: true, maxLength: 15);
+        var currency = ExchangeRates.Current.InputCurrency;
+        var price = Forms.Text(AdminText.PriceLabel(currency), plan is null ? null : Money.FormatAmount(plan.PriceCurrency, plan.Price), leftToRight: true, maxLength: 15);
         var active = Forms.Check(PlansText.ActiveLabel, plan?.IsActive ?? true);
         var content = Forms.Stack(Forms.Columns(months.Field, price.Field), active, Forms.Note(PlansText.SaveNote.For(language)));
 
@@ -112,7 +111,7 @@ public partial class PlansPage : PageView
             OnPrimary = async () =>
             {
                 var (monthValue, monthError) = FormChecks.WholeNumber(months.Box.Text, 1, 120);
-                var (priceValue, priceError) = FormChecks.Amount(price.Box.Text);
+                var (priceValue, priceError) = FormChecks.Amount(price.Box.Text, currency);
                 months.Field.Error = monthError?.For(language);
                 price.Field.Error = priceError?.For(language);
                 if (monthValue is not { } m || priceValue is not { } p)

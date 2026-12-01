@@ -262,6 +262,17 @@ public sealed class GymApiClient(HttpClient http) : IGymApi
     public Task<SettingsDto> UpdateSettingsAsync(SettingsDto settings, CancellationToken ct = default) =>
         SendAsync<SettingsDto>(HttpMethod.Put, "api/settings", settings, ct);
 
+    public Task<CurrencyChangeResultDto> ChangeInputCurrencyAsync(ChangeCurrencyRequest request, CancellationToken ct = default) =>
+        SendAsync<CurrencyChangeResultDto>(HttpMethod.Put, "api/settings/currency", request, ct);
+
+    public Task<IReadOnlyList<CurrencyChangeDto>> GetCurrencyChangesAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<CurrencyChangeDto>>("api/settings/currency-changes", ct);
+
+    public Task<ExchangeRateDto> KeepExchangeRateAsync(CancellationToken ct = default) => PostAsync<ExchangeRateDto>("api/exchange-rates/keep", null, ct);
+
+    public Task<ExchangeRateStatusDto> GetRateReminderStatusAsync(CancellationToken ct = default) =>
+        GetAsync<ExchangeRateStatusDto>("api/exchange-rates/reminder", ct);
+
     public Task<ExchangeRateStatusDto> GetExchangeRateAsync(CancellationToken ct = default) =>
         GetAsync<ExchangeRateStatusDto>("api/exchange-rates/current", ct);
 

@@ -7,7 +7,8 @@ namespace Gym.UI.Controls;
 /// <summary>
 /// The Syrian pound equivalent of a dollar amount at the day's rate: <c>&lt;controls:SypText Amount="{Binding Price}" /&gt;</c>
 /// shows "230,000 SYP" / "230,000 ل.س" (rounded with the admin's step) and follows the rate and the language. Hidden
-/// while there is no rate. Secondary text colour by default.
+/// while there is no rate, and while prices are in pounds (the amount itself is pounds then). Secondary text colour by
+/// default.
 /// </summary>
 public sealed class SypText : TextBlock
 {

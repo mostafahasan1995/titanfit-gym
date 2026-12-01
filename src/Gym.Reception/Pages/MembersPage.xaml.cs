@@ -304,8 +304,9 @@ public partial class MembersPage : PageView
                 BidiText.FixNumbers(ReceptionText.PeriodFrom.Format(language, DateText.ShortDate(p.StartDate, language)), language),
                 BidiText.FixNumbers(ReceptionText.PeriodTo.Format(language, DateText.ShortDate(p.EndDate, language)), language),
                 p.PricePaid,
-                PaymentDue.PaidLine(p.Currency, p.PaidAmount, language),
-                PaymentDue.PaidDetail(p.Currency, p.PaidAmount, p.ExchangeRate, language)))
+                PaymentDue.PaidLine(p.Currency, p.PaidAmount, language, p.PriceCurrency),
+                PaymentDue.PaidDetail(p.Currency, p.PaidAmount, p.ExchangeRate, language),
+                p.PriceCurrency))
             .ToList();
         CheckInsGrid.ItemsSource = visits
             .Select(c => new VisitRow(
@@ -568,8 +569,12 @@ public partial class MembersPage : PageView
         public async Task LoadPhotoAsync(IGymApi api) => Photo = await PhotoCache.GetAsync(api, Summary.PhotoUrl).ConfigureAwait(true);
     }
 
-    /// <summary>A payment in the details: the dollars, and for a payment in pounds the pounds paid (the rate in the tooltip).</summary>
-    public sealed record PaymentRow(string What, string Months, string From, string To, decimal Paid, string PaidInSyp, string? PaidDetail)
+    /// <summary>
+    /// A payment in the details, in the currency it was recorded in (<see cref="PaidCurrency"/>); for a dollar price paid
+    /// in pounds also the pounds paid (the rate in the tooltip).
+    /// </summary>
+    public sealed record PaymentRow(
+        string What, string Months, string From, string To, decimal Paid, string PaidInSyp, string? PaidDetail, Currency PaidCurrency = Currency.Usd)
     {
         public Visibility PaidInSypVisibility => PaidInSyp.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }

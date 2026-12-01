@@ -1,7 +1,10 @@
 <!--
-    Settings: the gym rules from GET/PUT /api/settings (expiring-soon threshold, private training monthly fee in US dollars,
-    rounding step of amounts in Syrian pounds), the
-    server and this PC, and a summary of the daily backup (changed on the Backups page).
+    Settings in three parts, one at a time (each fits 1366 x 768 at 125 %):
+    1. Currency: the input currency (Syrian pounds or US dollars; a change converts every price after a preview), and with
+       prices in dollars today's exchange rate (enter it, or keep the last one) and the rate history.
+    2. Gym rules from GET/PUT /api/settings (expiring-soon threshold, private training monthly fee in the input currency,
+       rounding step of amounts in Syrian pounds).
+    3. The server, this PC and a summary of the daily backup (changed on the Backups page).
 -->
 <shell:PageView x:Class="Gym.Admin.Pages.SettingsPage"
                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -21,109 +24,280 @@
         </Style>
     </shell:PageView.Resources>
 
-    <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="24" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-
-        <!-- Gym rules -->
-        <!-- The fields scroll on a short window; Save and Undo stay docked at the bottom of the card. -->
-        <Border Style="{DynamicResource Card}" VerticalAlignment="Top">
-            <DockPanel>
-                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,18,0,0">
-                    <Button x:Name="SaveButton" Style="{DynamicResource Button.Primary}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Check}" MinWidth="140"
-                            Content="{ui:Loc {x:Static ui:CommonText.Save}}" Click="OnSaveClick" />
-                    <Button Style="{DynamicResource Button.Secondary}" Margin="12,0,0,0" Content="{ui:Loc {x:Static pages:SettingsText.Undo}}" Click="OnUndoClick" />
-                </StackPanel>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                    <StackPanel>
-                        <TextBlock Style="{DynamicResource Text.H2}" Text="{ui:Loc {x:Static pages:SettingsText.RulesTitle}}" />
-                        <TextBlock Style="{DynamicResource Text.Caption}" Margin="0,4,0,0" TextWrapping="Wrap" TextTrimming="None"
-                                   Text="{ui:Loc {x:Static pages:SettingsText.RulesText}}" />
-
-                        <controls:FormField x:Name="DaysField" Margin="0,22,0,0" Label="{ui:Loc {x:Static pages:SettingsText.ExpiringDays}}"
-                                            Hint="{ui:Loc {x:Static pages:SettingsText.ExpiringDaysHint}}">
-                            <TextBox x:Name="DaysBox" FlowDirection="LeftToRight" MaxLength="3" Width="160" HorizontalAlignment="Left" />
-                        </controls:FormField>
-
-                        <controls:FormField x:Name="FeeField" Margin="0,18,0,0" Label="{ui:Loc {x:Static pages:SettingsText.PrivateFee}}"
-                                            Hint="{ui:Loc {x:Static pages:SettingsText.PrivateFeeHint}}">
-                            <TextBox x:Name="FeeBox" FlowDirection="LeftToRight" MaxLength="15" Width="240" HorizontalAlignment="Left" />
-                        </controls:FormField>
-
-                        <controls:FormField x:Name="StepField" Margin="0,18,0,0" Label="{ui:Loc {x:Static pages:SettingsText.RoundingStep}}"
-                                            Hint="{ui:Loc {x:Static pages:SettingsText.RoundingStepHint}}">
-                            <TextBox x:Name="StepBox" FlowDirection="LeftToRight" MaxLength="7" Width="160" HorizontalAlignment="Left" />
-                        </controls:FormField>
-
-                        <Border Style="{DynamicResource Card.Inset}" Margin="0,20,0,0" Padding="14,12">
-                            <DockPanel>
-                                <controls:Icon DockPanel.Dock="Left" Data="{x:Static ui:UiIcons.Info}" Size="18" Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Top" />
-                                <TextBlock x:Name="ExampleText" Style="{DynamicResource Text.Caption}" Margin="10,0,0,0" TextWrapping="Wrap" TextTrimming="None"
-                                           Foreground="{DynamicResource Brush.TextTertiary}" />
-                            </DockPanel>
-                        </Border>
-
-                    </StackPanel>
-                </ScrollViewer>
-            </DockPanel>
+    <DockPanel>
+        <!-- The three parts of the settings -->
+        <Border DockPanel.Dock="Top" HorizontalAlignment="Left" Padding="4" CornerRadius="12"
+                Background="{DynamicResource Brush.Panel}" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Margin" Value="0,0,0,16" />
+                    <Style.Triggers>
+                        <Trigger Property="ui:Responsive.IsShort" Value="True">
+                            <Setter Property="Margin" Value="0,0,0,10" />
+                        </Trigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <WrapPanel>
+                <RadioButton x:Name="CurrencyTab" Style="{DynamicResource Lang.Toggle}" GroupName="SettingsSection" MinWidth="130" IsChecked="True"
+                             Content="{ui:Loc {x:Static pages:SettingsText.TabCurrency}}" Checked="OnSectionChecked" />
+                <RadioButton x:Name="RulesTab" Style="{DynamicResource Lang.Toggle}" GroupName="SettingsSection" MinWidth="130" Margin="4,0,0,0"
+                             Content="{ui:Loc {x:Static pages:SettingsText.TabRules}}" Checked="OnSectionChecked" />
+                <RadioButton x:Name="SystemTab" Style="{DynamicResource Lang.Toggle}" GroupName="SettingsSection" MinWidth="130" Margin="4,0,0,0"
+                             Content="{ui:Loc {x:Static pages:SettingsText.TabSystem}}" Checked="OnSectionChecked" />
+            </WrapPanel>
         </Border>
 
-        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <StackPanel>
-                <!-- Server and this PC -->
-                <Border Style="{DynamicResource Card}">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <controls:Icon Data="{x:Static ui:UiIcons.Server}" Size="20" Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center" />
-                            <TextBlock Style="{DynamicResource Text.H2}" Margin="10,0,0,0" Text="{ui:Loc {x:Static pages:SettingsText.ServerTitle}}" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                            <TextBlock Style="{StaticResource InfoLabel}" Text="{ui:Loc {x:Static pages:SettingsText.ServerVersion}}" />
-                            <TextBlock x:Name="VersionText" Style="{StaticResource InfoValue}" FlowDirection="LeftToRight" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                            <TextBlock Style="{StaticResource InfoLabel}" Text="{ui:Loc {x:Static pages:SettingsText.ServerAddress}}" />
-                            <TextBlock x:Name="AddressText" Style="{StaticResource InfoValue}" FlowDirection="LeftToRight" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                            <TextBlock Style="{StaticResource InfoLabel}" Text="{ui:Loc {x:Static pages:SettingsText.ThisPc}}" />
-                            <TextBlock x:Name="StationText" Style="{StaticResource InfoValue}" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                            <TextBlock Style="{StaticResource InfoLabel}" Text="{ui:Loc {x:Static pages:SettingsText.SignedIn}}" />
-                            <TextBlock x:Name="UserText" Style="{StaticResource InfoValue}" />
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
+        <Grid>
+            <!-- 1. Currency and exchange rate -->
+            <Grid x:Name="CurrencySection">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="0.85*" MinWidth="320" MaxWidth="440" />
+                    <ColumnDefinition Width="24" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
 
-                <!-- Backups summary -->
-                <Border Style="{DynamicResource Card}" Margin="0,20,0,0">
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <controls:Icon Data="{x:Static ui:UiIcons.Database}" Size="20" Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center" />
-                            <TextBlock Style="{DynamicResource Text.H2}" Margin="10,0,0,0" Text="{ui:Loc {x:Static pages:SettingsText.BackupTitle}}" />
-                            <controls:StatusPill x:Name="BackupPill" Margin="12,0,0,0" VerticalAlignment="Center" />
+                <!-- The input currency and today's rate. The new rate field with Save and Keep stays docked at the bottom
+                     (always visible); the cards above it scroll on a short window. -->
+                <DockPanel>
+                    <Border x:Name="RateEntryCard" DockPanel.Dock="Bottom" Style="{DynamicResource Card}" Margin="0,16,0,0">
+                        <DockPanel>
+                            <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                                <Button x:Name="SaveRateButton" Style="{DynamicResource Button.Primary}" MinWidth="150" Margin="0,0,10,0"
+                                        ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Check}" Content="{ui:Loc {x:Static pages:CurrencyText.SaveRate}}"
+                                        Click="OnSaveRateClick" />
+                                <Button x:Name="KeepRateButton" Style="{DynamicResource Button.Secondary}"
+                                        Content="{ui:Loc {x:Static pages:CurrencyText.KeepRate}}" Click="OnKeepRateClick" />
+                            </WrapPanel>
+                            <controls:FormField x:Name="RateField" Label="{ui:Loc {x:Static pages:CurrencyText.NewRate}}"
+                                                Hint="{ui:Loc {x:Static pages:CurrencyText.NewRateHint}}">
+                                <TextBox x:Name="RateBox" FlowDirection="LeftToRight" MaxLength="12" Width="200" HorizontalAlignment="Left"
+                                         KeyDown="OnRateKeyDown" />
+                            </controls:FormField>
+                        </DockPanel>
+                    </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <StackPanel>
+                            <!-- The input currency -->
+                            <Border Style="{DynamicResource Card}">
+                                <StackPanel>
+                                    <TextBlock Style="{DynamicResource Text.H2}" Text="{ui:Loc {x:Static pages:CurrencyText.InputTitle}}" />
+                                    <Border Margin="0,12,0,0" HorizontalAlignment="Left" Padding="4" CornerRadius="12"
+                                            Background="{DynamicResource Brush.Background}" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
+                                        <WrapPanel x:Name="ModeGroup">
+                                            <RadioButton x:Name="SypModeButton" Style="{DynamicResource Lang.Toggle}" GroupName="InputCurrency" MinWidth="120"
+                                                         Content="{ui:Loc {x:Static pages:CurrencyText.ModeSyp}}" Click="OnModeClick" />
+                                            <RadioButton x:Name="UsdModeButton" Style="{DynamicResource Lang.Toggle}" GroupName="InputCurrency" MinWidth="120" Margin="4,0,0,0"
+                                                         Content="{ui:Loc {x:Static pages:CurrencyText.ModeUsd}}" Click="OnModeClick" />
+                                        </WrapPanel>
+                                    </Border>
+                                    <TextBlock x:Name="ModeText" Style="{DynamicResource Text.Body}" FontSize="14" Margin="0,12,0,0"
+                                               TextWrapping="Wrap" TextTrimming="None" />
+                                    <TextBlock x:Name="LastChangeText" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0"
+                                               TextWrapping="Wrap" TextTrimming="None" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Today's rate (prices in dollars) -->
+                            <Border x:Name="TodayCard" Style="{DynamicResource Card}" Margin="0,16,0,0">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <controls:StatusPill x:Name="StatePill" DockPanel.Dock="Right" VerticalAlignment="Center" />
+                                        <TextBlock Style="{DynamicResource Text.H2}" VerticalAlignment="Center" Text="{ui:Loc {x:Static pages:CurrencyText.TodayTitle}}" />
+                                    </DockPanel>
+                                    <StackPanel x:Name="RatePanel" Orientation="Horizontal" Margin="0,12,0,0">
+                                        <TextBlock x:Name="RateValue" Style="{DynamicResource Text.Number}" FontSize="30" FontWeight="ExtraBold"
+                                                   Foreground="{DynamicResource Brush.Gold}" VerticalAlignment="Bottom" />
+                                        <TextBlock Style="{DynamicResource Text.Caption}" Margin="10,0,0,5" VerticalAlignment="Bottom"
+                                                   Text="{ui:Loc {x:Static pages:CurrencyText.PerDollar}}" />
+                                    </StackPanel>
+                                    <TextBlock x:Name="StateText" Style="{DynamicResource Text.Body}" FontSize="14" Margin="0,8,0,0" TextWrapping="Wrap" TextTrimming="None" />
+                                    <TextBlock x:Name="ExampleText" Style="{DynamicResource Text.Caption}" Margin="0,8,0,0" TextWrapping="Wrap" TextTrimming="None"
+                                               Foreground="{DynamicResource Brush.TextTertiary}" />
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                            <TextBlock Style="{StaticResource InfoLabel}" Text="{ui:Loc {x:Static pages:SettingsText.BackupWhen}}" />
-                            <TextBlock x:Name="BackupWhen" Style="{StaticResource InfoValue}" />
+                    </ScrollViewer>
+                </DockPanel>
+
+                <!-- The rate history (prices in dollars) or the changes of the input currency (prices in pounds) -->
+                <Border Grid.Column="2" Style="{DynamicResource Card}" Padding="12,18,12,8">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Margin="12,0,4,12">
+                            <TextBlock x:Name="HistoryTitle" Style="{DynamicResource Text.H2}" />
+                            <TextBlock x:Name="HistoryCount" Style="{DynamicResource Text.Caption}" Margin="0,2,0,0" TextWrapping="Wrap" TextTrimming="None" />
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                            <TextBlock Style="{StaticResource InfoLabel}" Text="{ui:Loc {x:Static pages:SettingsText.BackupFolder}}" />
-                            <TextBlock x:Name="BackupFolder" Style="{StaticResource InfoValue}" FlowDirection="LeftToRight" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                            <TextBlock Style="{StaticResource InfoLabel}" Text="{ui:Loc {x:Static pages:SettingsText.BackupLast}}" />
-                            <TextBlock x:Name="BackupLast" Style="{StaticResource InfoValue}" />
-                        </StackPanel>
-                        <TextBlock Style="{DynamicResource Text.Caption}" Margin="0,14,0,0" TextWrapping="Wrap" TextTrimming="None"
-                                   Text="{ui:Loc {x:Static pages:SettingsText.BackupHint}}" />
-                    </StackPanel>
+                        <Grid>
+                            <DataGrid x:Name="HistoryGrid">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:CurrencyText.ColumnDate}}" Width="2*" MinWidth="96">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Date}" Style="{DynamicResource Text.Strong}" FontSize="14" VerticalAlignment="Center" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:CurrencyText.ColumnRate}}" Width="1.7*" MinWidth="100">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Rate}" Style="{DynamicResource Text.Strong}" FontSize="14"
+                                                               Foreground="{DynamicResource Brush.Gold}" />
+                                                    <TextBlock Text="{Binding How}" Style="{DynamicResource Text.Caption}" FontSize="12"
+                                                               Visibility="{Binding HowVisibility}" Foreground="{DynamicResource Brush.Accent}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:CurrencyText.ColumnBy}}" Width="1.8*" MinWidth="86">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding By}" Style="{DynamicResource Text.Body}" FontSize="14" VerticalAlignment="Center"
+                                                           FlowDirection="{Binding ByDirection}" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:CurrencyText.ColumnTime}}" Width="0.9*" MinWidth="70">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Time}" Style="{DynamicResource Text.Caption}" FontSize="13" VerticalAlignment="Center"
+                                                           FlowDirection="LeftToRight" HorizontalAlignment="Left" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <DataGrid x:Name="ChangesGrid" Visibility="Collapsed">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:CurrencyText.ColumnDate}}" Width="1.6*" MinWidth="96">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Date}" Style="{DynamicResource Text.Strong}" FontSize="14" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:CurrencyText.ColumnChange}}" Width="2*" MinWidth="110">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Change}" Style="{DynamicResource Text.Strong}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Rate}" Style="{DynamicResource Text.Caption}" FontSize="12" Foreground="{DynamicResource Brush.Gold}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:CurrencyText.ColumnBy}}" Width="1.4*" MinWidth="86">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding By}" Style="{DynamicResource Text.Body}" FontSize="14" VerticalAlignment="Center"
+                                                           FlowDirection="{Binding ByDirection}" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <controls:EmptyState x:Name="HistoryEmpty" Visibility="Collapsed" Icon="{x:Static ui:UiIcons.Cash}" />
+                        </Grid>
+                    </DockPanel>
                 </Border>
-            </StackPanel>
-        </ScrollViewer>
-    </Grid>
+            </Grid>
+
+            <!-- 2. Gym rules: the fields scroll on a short window; Save and Undo stay docked at the bottom of the card. -->
+            <Border x:Name="RulesSection" Style="{DynamicResource Card}" VerticalAlignment="Top" HorizontalAlignment="Left" MaxWidth="760"
+                    Visibility="Collapsed">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,18,0,0">
+                        <Button x:Name="SaveButton" Style="{DynamicResource Button.Primary}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Check}" MinWidth="140"
+                                Content="{ui:Loc {x:Static ui:CommonText.Save}}" Click="OnSaveClick" />
+                        <Button Style="{DynamicResource Button.Secondary}" Margin="12,0,0,0" Content="{ui:Loc {x:Static pages:SettingsText.Undo}}" Click="OnUndoClick" />
+                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <StackPanel>
+                            <TextBlock Style="{DynamicResource Text.H2}" Text="{ui:Loc {x:Static pages:SettingsText.RulesTitle}}" />
+                            <TextBlock Style="{DynamicResource Text.Caption}" Margin="0,4,0,0" TextWrapping="Wrap" TextTrimming="None"
+                                       Text="{ui:Loc {x:Static pages:SettingsText.RulesText}}" />
+
+                            <controls:ResponsiveColumns Columns="2" MinColumnWidth="260" Gap="20" RowGap="14" Margin="0,18,0,0">
+                                <controls:FormField x:Name="DaysField" Label="{ui:Loc {x:Static pages:SettingsText.ExpiringDays}}"
+                                                    Hint="{ui:Loc {x:Static pages:SettingsText.ExpiringDaysHint}}">
+                                    <TextBox x:Name="DaysBox" FlowDirection="LeftToRight" MaxLength="3" Width="160" HorizontalAlignment="Left" />
+                                </controls:FormField>
+
+                                <controls:FormField x:Name="FeeField" Hint="{ui:Loc {x:Static pages:SettingsText.PrivateFeeHint}}">
+                                    <TextBox x:Name="FeeBox" FlowDirection="LeftToRight" MaxLength="15" Width="240" HorizontalAlignment="Left" />
+                                </controls:FormField>
+
+                                <controls:FormField x:Name="StepField" Label="{ui:Loc {x:Static pages:SettingsText.RoundingStep}}"
+                                                    Hint="{ui:Loc {x:Static pages:SettingsText.RoundingStepHint}}">
+                                    <TextBox x:Name="StepBox" FlowDirection="LeftToRight" MaxLength="7" Width="160" HorizontalAlignment="Left" />
+                                </controls:FormField>
+                            </controls:ResponsiveColumns>
+
+                            <Border Style="{DynamicResource Card.Inset}" Margin="0,18,0,0" Padding="14,12">
+                                <DockPanel>
+                                    <controls:Icon DockPanel.Dock="Left" Data="{x:Static ui:UiIcons.Info}" Size="18" Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Top" />
+                                    <TextBlock x:Name="RulesExampleText" Style="{DynamicResource Text.Caption}" Margin="10,0,0,0" TextWrapping="Wrap" TextTrimming="None"
+                                               Foreground="{DynamicResource Brush.TextTertiary}" />
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <!-- 3. Server, this PC and the backup -->
+            <ScrollViewer x:Name="SystemSection" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <controls:ResponsiveColumns Columns="2" MinColumnWidth="340" Gap="20" RowGap="20">
+                    <Border Style="{DynamicResource Card}">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <controls:Icon Data="{x:Static ui:UiIcons.Server}" Size="20" Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center" />
+                                <TextBlock Style="{DynamicResource Text.H2}" Margin="10,0,0,0" Text="{ui:Loc {x:Static pages:SettingsText.ServerTitle}}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                <TextBlock Style="{StaticResource InfoLabel}" Text="{ui:Loc {x:Static pages:SettingsText.ServerVersion}}" />
+                                <TextBlock x:Name="VersionText" Style="{StaticResource InfoValue}" FlowDirection="LeftToRight" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <TextBlock Style="{StaticResource InfoLabel}" Text="{ui:Loc {x:Static pages:SettingsText.ServerAddress}}" />
+                                <TextBlock x:Name="AddressText" Style="{StaticResource InfoValue}" FlowDirection="LeftToRight" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <TextBlock Style="{StaticResource InfoLabel}" Text="{ui:Loc {x:Static pages:SettingsText.ThisPc}}" />
+                                <TextBlock x:Name="StationText" Style="{StaticResource InfoValue}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <TextBlock Style="{StaticResource InfoLabel}" Text="{ui:Loc {x:Static pages:SettingsText.SignedIn}}" />
+                                <TextBlock x:Name="UserText" Style="{StaticResource InfoValue}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{DynamicResource Card}">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <controls:Icon Data="{x:Static ui:UiIcons.Database}" Size="20" Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center" />
+                                <TextBlock Style="{DynamicResource Text.H2}" Margin="10,0,0,0" Text="{ui:Loc {x:Static pages:SettingsText.BackupTitle}}" />
+                                <controls:StatusPill x:Name="BackupPill" Margin="12,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                <TextBlock Style="{StaticResource InfoLabel}" Text="{ui:Loc {x:Static pages:SettingsText.BackupWhen}}" />
+                                <TextBlock x:Name="BackupWhen" Style="{StaticResource InfoValue}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <TextBlock Style="{StaticResource InfoLabel}" Text="{ui:Loc {x:Static pages:SettingsText.BackupFolder}}" />
+                                <TextBlock x:Name="BackupFolder" Style="{StaticResource InfoValue}" FlowDirection="LeftToRight" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <TextBlock Style="{StaticResource InfoLabel}" Text="{ui:Loc {x:Static pages:SettingsText.BackupLast}}" />
+                                <TextBlock x:Name="BackupLast" Style="{StaticResource InfoValue}" />
+                            </StackPanel>
+                            <TextBlock Style="{DynamicResource Text.Caption}" Margin="0,14,0,0" TextWrapping="Wrap" TextTrimming="None"
+                                       Text="{ui:Loc {x:Static pages:SettingsText.BackupHint}}" />
+                        </StackPanel>
+                    </Border>
+                </controls:ResponsiveColumns>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
 </shell:PageView>

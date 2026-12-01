@@ -6,7 +6,7 @@ using Gym.UI;
 
 namespace Gym.Admin.Logic;
 
-/// <summary>How a column's values are written: text, a count, or money (US dollars, or pounds in the currency table).</summary>
+/// <summary>How a column's values are written: text, a count, or money (in the report's currency, or the paid currency in the currency table).</summary>
 public enum ReportColumnKind
 {
     Text,
@@ -33,12 +33,16 @@ public sealed record ReportDocument(
     IReadOnlyList<ReportTotal> Totals,
     IReadOnlyList<ReportTable> Tables);
 
-/// <summary>Turns the server's report answers into titled totals and tables in the chosen language.</summary>
+/// <summary>
+/// Turns the server's report answers into titled totals and tables in the chosen language. Money is in the report's
+/// currency (<see cref="SubscriptionReportDto.Currency"/>: the gym's input currency).
+/// </summary>
 public static class ReportTables
 {
     public static ReportDocument Subscriptions(SubscriptionReportDto report, AppLanguage language)
     {
         ArgumentNullException.ThrowIfNull(report);
+        var currency = report.Currency;
         var memberships = report.ByPlan.Where(r => r.Kind == SubscriptionKind.Membership).Sum(r => r.Total);
         var privateTraining = report.ByPlan.Where(r => r.Kind == SubscriptionKind.PrivateTraining).Sum(r => r.Total);
         var count = ReportsText.ColumnPayments.For(language);
@@ -47,15 +51,15 @@ public static class ReportTables
         var byDay = new ReportTable(
             ReportsText.ByDay.For(language),
             [new(ReportsText.ColumnDate.For(language), ReportColumnKind.Text), new(count, ReportColumnKind.Number), new(total, ReportColumnKind.Money)],
-            report.ByDay.Select(d => Row(DateCell(d.Date, language), NumberCell(d.Count), MoneyCell(d.Total, language))).ToList());
+            report.ByDay.Select(d => Row(DateCell(d.Date, language), NumberCell(d.Count), MoneyCell(d.Total, currency, language))).ToList());
         var byPlan = new ReportTable(
             ReportsText.ByPlan.For(language),
             [new(ReportsText.ColumnPlan.For(language), ReportColumnKind.Text), new(count, ReportColumnKind.Number), new(total, ReportColumnKind.Money)],
-            report.ByPlan.Select(p => Row(TextCell(PlanName(p.Kind, p.Months, language)), NumberCell(p.Count), MoneyCell(p.Total, language))).ToList());
+            report.ByPlan.Select(p => Row(TextCell(PlanName(p.Kind, p.Months, language)), NumberCell(p.Count), MoneyCell(p.Total, currency, language))).ToList());
         var byStaff = new ReportTable(
             ReportsText.ByStaff.For(language),
             [new(ReportsText.ColumnStaff.For(language), ReportColumnKind.Text), new(count, ReportColumnKind.Number), new(total, ReportColumnKind.Money)],
-            report.ByStaff.Select(s => Row(TextCell(s.StaffName), NumberCell(s.Count), MoneyCell(s.Total, language))).ToList());
+            report.ByStaff.Select(s => Row(TextCell(s.StaffName), NumberCell(s.Count), MoneyCell(s.Total, currency, language))).ToList());
 
         return new ReportDocument(
             "subscriptions",
@@ -65,12 +69,12 @@ public static class ReportTables
             report.To,
             [
                 NumberTotal(ReportsText.TotalPayments, report.Count, language),
-                MoneyTotal(ReportsText.TotalRevenue, report.Total, language),
-                MoneyTotal(ReportsText.TotalMemberships, memberships, language),
-                MoneyTotal(ReportsText.TotalPrivateTraining, privateTraining, language),
-                .. SypTotal(report.Paid, language),
+                MoneyTotal(ReportsText.TotalRevenue, report.Total, currency, language),
+                MoneyTotal(ReportsText.TotalMemberships, memberships, currency, language),
+                MoneyTotal(ReportsText.TotalPrivateTraining, privateTraining, currency, language),
+                .. OtherCurrencyTotal(report.Paid, currency, language),
             ],
-            [byDay, byPlan, byStaff, .. CurrencyTable(report.Paid, ReportsText.ColumnPayments, language)]);
+            [byDay, byPlan, byStaff, .. CurrencyTable(report.Paid, ReportsText.ColumnPayments, currency, language)]);
     }
 
     public static ReportDocument Attendance(AttendanceReportDto report, AppLanguage language)
@@ -105,21 +109,22 @@ public static class ReportTables
     public static ReportDocument Sales(SalesReportDto report, AppLanguage language)
     {
         ArgumentNullException.ThrowIfNull(report);
+        var currency = report.Currency;
         var total = ReportsText.ColumnTotal.For(language);
         var sales = ReportsText.ColumnSales.For(language);
         var byItem = new ReportTable(
             ReportsText.ByItem.For(language),
             [new(ReportsText.ColumnItem.For(language), ReportColumnKind.Text), new(ReportsText.ColumnQuantity.For(language), ReportColumnKind.Number), new(total, ReportColumnKind.Money)],
             report.ByProduct.OrderByDescending(p => p.Total).ThenBy(p => p.NameEn, StringComparer.OrdinalIgnoreCase)
-                .Select(p => Row(TextCell(language == AppLanguage.Arabic ? p.NameAr : p.NameEn), NumberCell(p.Quantity), MoneyCell(p.Total, language))).ToList());
+                .Select(p => Row(TextCell(language == AppLanguage.Arabic ? p.NameAr : p.NameEn), NumberCell(p.Quantity), MoneyCell(p.Total, currency, language))).ToList());
         var byDay = new ReportTable(
             ReportsText.ByDay.For(language),
             [new(ReportsText.ColumnDate.For(language), ReportColumnKind.Text), new(sales, ReportColumnKind.Number), new(total, ReportColumnKind.Money)],
-            report.ByDay.Select(d => Row(DateCell(d.Date, language), NumberCell(d.Count), MoneyCell(d.Total, language))).ToList());
+            report.ByDay.Select(d => Row(DateCell(d.Date, language), NumberCell(d.Count), MoneyCell(d.Total, currency, language))).ToList());
         var byCashier = new ReportTable(
             ReportsText.ByCashier.For(language),
             [new(ReportsText.ColumnCashier.For(language), ReportColumnKind.Text), new(sales, ReportColumnKind.Number), new(total, ReportColumnKind.Money)],
-            report.ByCashier.Select(c => Row(TextCell(c.StaffName), NumberCell(c.Count), MoneyCell(c.Total, language))).ToList());
+            report.ByCashier.Select(c => Row(TextCell(c.StaffName), NumberCell(c.Count), MoneyCell(c.Total, currency, language))).ToList());
 
         return new ReportDocument(
             "sales",
@@ -129,12 +134,12 @@ public static class ReportTables
             report.To,
             [
                 NumberTotal(ReportsText.TotalSales, report.SaleCount, language),
-                MoneyTotal(ReportsText.TotalRevenue, report.Total, language),
-                MoneyTotal(ReportsText.TotalAverageSale, report.SaleCount > 0 ? CurrencyRules.RoundUsd(report.Total / report.SaleCount) : 0, language),
+                MoneyTotal(ReportsText.TotalRevenue, report.Total, currency, language),
+                MoneyTotal(ReportsText.TotalAverageSale, report.SaleCount > 0 ? CurrencyRules.Round(report.Total / report.SaleCount, currency) : 0, currency, language),
                 NumberTotal(ReportsText.TotalItemsSold, report.ByProduct.Sum(p => (long)p.Quantity), language),
-                .. SypTotal(report.Paid, language),
+                .. OtherCurrencyTotal(report.Paid, currency, language),
             ],
-            [byItem, byDay, byCashier, .. CurrencyTable(report.Paid, ReportsText.ColumnSales, language)]);
+            [byItem, byDay, byCashier, .. CurrencyTable(report.Paid, ReportsText.ColumnSales, currency, language)]);
     }
 
     /// <summary>"Membership · 3 months" / "اشتراك · 3 أشهر".</summary>
@@ -157,18 +162,23 @@ public static class ReportTables
     public static ReportCell NumberCell(long value) => new(NumberText.Format(value), value.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>US dollars: "$12.50" on screen, "12.50" in the CSV file.</summary>
-    public static ReportCell MoneyCell(decimal amount, AppLanguage language) => new(Money.Format(amount, language), UsdRaw(amount));
+    public static ReportCell MoneyCell(decimal amount, AppLanguage language) => MoneyCell(amount, Currency.Usd, language);
+
+    /// <summary>An amount in <paramref name="currency"/>: "$12.50" / "12.50", or "230,000 SYP" / "230000".</summary>
+    public static ReportCell MoneyCell(decimal amount, Currency currency, AppLanguage language) =>
+        new(Money.Format(currency, amount, language), Raw(amount, currency));
 
     /// <summary>Syrian pounds: "230,000 SYP" on screen, "230000" in the CSV file.</summary>
     public static ReportCell SypCell(decimal pounds, AppLanguage language) => new(Money.FormatSyp(pounds, language), SypRaw(pounds));
 
     /// <summary>
-    /// The payments per currency (CSV and print; the screen shows the first three tables): dollars paid in dollars,
-    /// pounds paid in pounds with their dollar value. None when the server sent no split.
+    /// The payments per currency (CSV and print; the screen shows the first three tables): what was taken in dollars and
+    /// in pounds, with their value in the report's currency. None when the server sent no split, and none with prices in
+    /// pounds when everything was taken in pounds (nothing to split).
     /// </summary>
-    public static IReadOnlyList<ReportTable> CurrencyTable(CurrencyTotals? paid, LocalText countHeader, AppLanguage language)
+    public static IReadOnlyList<ReportTable> CurrencyTable(CurrencyTotals? paid, LocalText countHeader, Currency currency, AppLanguage language)
     {
-        if (paid is null)
+        if (paid is null || (currency == Currency.Syp && paid.UsdCount == 0))
         {
             return Array.Empty<ReportTable>();
         }
@@ -181,11 +191,11 @@ public static class ReportTables
                     new(ReportsText.ColumnCurrency.For(language), ReportColumnKind.Text),
                     new(countHeader.For(language), ReportColumnKind.Number),
                     new(ReportsText.ColumnPaid.For(language), ReportColumnKind.Money),
-                    new(ReportsText.ColumnUsdValue.For(language), ReportColumnKind.Money),
+                    new((currency == Currency.Syp ? ReportsText.ColumnSypValue : ReportsText.ColumnUsdValue).For(language), ReportColumnKind.Money),
                 ],
                 [
-                    Row(TextCell(CommonText.CurrencyUsd.For(language)), NumberCell(paid.UsdCount), MoneyCell(paid.Usd, language), MoneyCell(paid.Usd, language)),
-                    Row(TextCell(CommonText.CurrencySyp.For(language)), NumberCell(paid.SypCount), SypCell(paid.Syp, language), MoneyCell(paid.SypAsUsd, language)),
+                    Row(TextCell(CommonText.CurrencyUsd.For(language)), NumberCell(paid.UsdCount), MoneyCell(paid.Usd, language), MoneyCell(paid.UsdValue, currency, language)),
+                    Row(TextCell(CommonText.CurrencySyp.For(language)), NumberCell(paid.SypCount), SypCell(paid.Syp, language), MoneyCell(paid.SypValue, currency, language)),
                 ]),
         };
     }
@@ -198,20 +208,34 @@ public static class ReportTables
     private static ReportTotal NumberTotal(LocalText label, long value, AppLanguage language) =>
         new(label.For(language), NumberText.Format(value), value.ToString(CultureInfo.InvariantCulture), false);
 
-    private static ReportTotal MoneyTotal(LocalText label, decimal amount, AppLanguage language) =>
-        new(label.For(language), Money.Format(amount, language), UsdRaw(amount), true);
+    private static ReportTotal MoneyTotal(LocalText label, decimal amount, Currency currency, AppLanguage language) =>
+        new(label.For(language), Money.Format(currency, amount, language), Raw(amount, currency), true);
 
-    /// <summary>The pounds taken (whole pounds), when the server sent the split.</summary>
-    private static List<ReportTotal> SypTotal(CurrencyTotals? paid, AppLanguage language)
+    /// <summary>
+    /// What was taken in the other currency, when the server sent the split: with prices in dollars the pounds taken;
+    /// with prices in pounds the dollars taken (only payments from before the switch, so only when there are some).
+    /// </summary>
+    private static List<ReportTotal> OtherCurrencyTotal(CurrencyTotals? paid, Currency currency, AppLanguage language)
     {
         var totals = new List<ReportTotal>();
-        if (paid is not null)
+        if (paid is null)
+        {
+            return totals;
+        }
+
+        if (currency == Currency.Usd)
         {
             totals.Add(new ReportTotal(ReportsText.TotalPaidInSyp.For(language), Money.FormatSyp(paid.Syp, language), SypRaw(paid.Syp), true));
+        }
+        else if (paid.UsdCount > 0)
+        {
+            totals.Add(new ReportTotal(ReportsText.TotalPaidInUsd.For(language), Money.Format(paid.Usd, language), UsdRaw(paid.Usd), true));
         }
 
         return totals;
     }
+
+    private static string Raw(decimal amount, Currency currency) => currency == Currency.Syp ? SypRaw(amount) : UsdRaw(amount);
 
     private static string UsdRaw(decimal amount) => CurrencyRules.RoundUsd(amount).ToString("0.00", CultureInfo.InvariantCulture);
 

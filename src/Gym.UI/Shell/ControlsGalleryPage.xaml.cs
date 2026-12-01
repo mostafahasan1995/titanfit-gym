@@ -86,8 +86,8 @@ public partial class ControlsGalleryPage : PageView
         PhoneField.Error = BidiText.FixNumbers(GalleryText.PhoneTooShort.For(language), language);
         var selected = PlanBox.SelectedIndex;
         PlanBox.ItemsSource = plans.Select(p => p.Months == 1
-            ? GalleryText.OneMonth.Format(language, Money.Format(p.Price, language))
-            : GalleryText.Months.Format(language, p.Months, Money.Format(p.Price, language))).ToList();
+            ? GalleryText.OneMonth.Format(language, Money.Format(p.PriceCurrency, p.Price, language))
+            : GalleryText.Months.Format(language, p.Months, Money.Format(p.PriceCurrency, p.Price, language))).ToList();
         PlanBox.SelectedIndex = selected >= 0 ? selected : (plans.Count > 1 ? 1 : -1);
         MembersGrid.ItemsSource = members.Select(m => new GalleryRow(
             m.Member.FullName,

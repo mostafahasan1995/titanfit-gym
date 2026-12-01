@@ -178,7 +178,7 @@
                                 <DataTemplate>
                                     <Border BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,0,1" Padding="0,8">
                                         <DockPanel>
-                                            <controls:MoneyText DockPanel.Dock="Right" Amount="{Binding Price}" Style="{DynamicResource Text.Strong}" FontSize="14"
+                                            <controls:MoneyText DockPanel.Dock="Right" Amount="{Binding Price}" Currency="{Binding PriceCurrency}" Style="{DynamicResource Text.Strong}" FontSize="14"
                                                                 Foreground="{DynamicResource Brush.Gold}" VerticalAlignment="Top" />
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Title}" Style="{DynamicResource Text.Strong}" FontSize="14" />

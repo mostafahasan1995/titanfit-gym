@@ -4,6 +4,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Gym.Client;
+using Gym.Domain;
 
 namespace Gym.UI.Shell;
 
@@ -17,6 +18,7 @@ public partial class AppShell : UserControl
     private readonly List<NavItem> navItems;
     private CancellationTokenSource? shownCancellation;
     private LiveStatus liveStatus = LiveStatus.Offline;
+    private Currency? shownCurrency;
 
     internal AppShell(AppDefinition app, PageContext context)
     {
@@ -189,12 +191,15 @@ public partial class AppShell : UserControl
         LiveText.Text = text.For(UiLanguage.Current);
     }
 
-    /// <summary>The rate chip in the header and the warning banner (an older day's rate, or none yet).</summary>
+    /// <summary>
+    /// The rate chip in the header (prices in US dollars only) and, in the Admin app, the warning banner (an older day's
+    /// rate, or none yet).
+    /// </summary>
     internal void UpdateRate()
     {
         var language = UiLanguage.Current;
         var rates = ExchangeRates.Current;
-        if (!rates.IsLoaded)
+        if (!rates.IsLoaded || rates.IsSypMode)
         {
             RateChip.Visibility = Visibility.Collapsed;
             RateBanner.Visibility = Visibility.Collapsed;
@@ -212,14 +217,36 @@ public partial class AppShell : UserControl
             RateChip.Visibility = Visibility.Visible;
             RateBannerText.Text = BidiText.FixNumbers(
                 CommonText.RateStaleBanner.Format(language, pounds, DateText.ShortDate(rate.Date, language)), language);
-            RateBanner.Visibility = rates.IsStale ? Visibility.Visible : Visibility.Collapsed;
+            RateBanner.Visibility = App.ShowsRateBanner && rates.IsStale ? Visibility.Visible : Visibility.Collapsed;
         }
         else
         {
             RateChip.Visibility = Visibility.Collapsed;
             RateBannerText.Text = CommonText.RateMissingBanner.For(language);
-            RateBanner.Visibility = Visibility.Visible;
+            RateBanner.Visibility = App.ShowsRateBanner ? Visibility.Visible : Visibility.Collapsed;
         }
+    }
+
+    /// <summary>
+    /// The input currency changed (prices converted on the server): the page on screen loads its data again, so its
+    /// prices are in the new currency at once. The other pages load theirs when they are shown.
+    /// </summary>
+    private async Task ReloadForCurrencyAsync()
+    {
+        var rates = ExchangeRates.Current;
+        if (!rates.IsLoaded)
+        {
+            return;
+        }
+
+        var previous = shownCurrency;
+        shownCurrency = rates.InputCurrency;
+        if (previous is null || previous == shownCurrency || CurrentPage is not { } page)
+        {
+            return;
+        }
+
+        await ShowPageAsync(page).ConfigureAwait(true);
     }
 
     internal void HideHeaderTitle(LocalText title)
@@ -316,7 +343,11 @@ public partial class AppShell : UserControl
         }
     }
 
-    private void OnRateChanged(object? sender, PropertyChangedEventArgs e) => UpdateRate();
+    private async void OnRateChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        UpdateRate();
+        await ReloadForCurrencyAsync().ConfigureAwait(true);
+    }
 
     private void OnLogoutClick(object sender, RoutedEventArgs e) => LogoutRequested?.Invoke(this, EventArgs.Empty);
 

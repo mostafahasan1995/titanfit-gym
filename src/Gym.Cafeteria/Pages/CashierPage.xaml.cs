@@ -172,6 +172,33 @@ public partial class CashierPage : PageView
         await ChargeAsync().ConfigureAwait(true);
     }
 
+    /// <summary>
+    /// Smoke screenshot "cashier-syp-mode": the admin switched the prices to Syrian pounds; the tiles, the cart, the cash
+    /// and the change are in pounds only (no currency choice, no dollars).
+    /// </summary>
+    internal async Task ShowSypModeForScreenshotAsync()
+    {
+        if (Context.Api is Gym.Client.Sample.SampleGymApi sample)
+        {
+            await sample.SimulateInputCurrencyAsync(Currency.Syp).ConfigureAwait(true);
+            ExchangeRates.Current.Set(await sample.GetExchangeRateAsync().ConfigureAwait(true));
+        }
+
+        if (paid is not null)
+        {
+            StartNewOrder();
+        }
+
+        model.Cart.Clear();
+        await OnShownAsync(CancellationToken.None).ConfigureAwait(true);
+        if (model.Cart.IsEmpty)
+        {
+            FillSampleCart();
+        }
+
+        UpdateOrder();
+    }
+
     /// <summary>The smoke screenshots show a filled cart with the cash typed in (sample data only).</summary>
     private void FillSampleCart()
     {
@@ -185,7 +212,8 @@ public partial class CashierPage : PageView
 
         if (!model.Cart.IsEmpty)
         {
-            CashInput.Text = Money.FormatAmount(CashMath.RoundUp(model.Cart.Total, 10));
+            var due = model.AmountDue;
+            CashInput.Text = Money.FormatAmount(due.Currency, CashMath.RoundUp(due.Amount, due.Currency == Currency.Syp ? 50_000 : 10));
         }
     }
 
@@ -211,7 +239,7 @@ public partial class CashierPage : PageView
         TotalText.Amount = cart.Total;
         TotalSypText.Amount = cart.Total;
         DueSypText.Text = BidiText.FixNumbers(CafeteriaText.DueInSyp.Format(language, Money.FormatSyp(due.Amount, language)), language);
-        DueSypText.Visibility = due.Currency == Currency.Syp && !cart.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
+        DueSypText.Visibility = due.Currency == Currency.Syp && due.PriceCurrency == Currency.Usd && !cart.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
         ChargeButton.Content = BidiText.FixNumbers(CafeteriaText.ChargeAmount.Format(language, Money.Format(due.Currency, due.Amount, language)), language);
         ThemeAssist.SetPlaceholder(CashInput, (due.Currency == Currency.Syp ? CafeteriaText.CashPlaceholderSyp : CafeteriaText.CashPlaceholder).For(language));
         ChargeButton.IsEnabled = !cart.IsEmpty;
@@ -253,6 +281,7 @@ public partial class CashierPage : PageView
             ShiftDetailText.Text = summary.SaleCount == 1
                 ? CafeteriaText.OneSale.For(language)
                 : BidiText.FixNumbers(CafeteriaText.SaleCount.Format(language, NumberText.Format(summary.SaleCount)), language);
+            ShiftTotalText.Currency = summary.Shift.CashCurrency;
             ShiftTotalText.Amount = summary.SalesTotal;
             ShiftTotalText.Visibility = Visibility.Visible;
         }
@@ -283,9 +312,9 @@ public partial class CashierPage : PageView
     private void ShowPaid(ReceiptDto receipt)
     {
         var language = Context.Language;
-        var paidText = receipt.Currency == Currency.Syp
+        var paidText = receipt.Currency == Currency.Syp && receipt.PriceCurrency == Currency.Usd
             ? Money.FormatWithSyp(receipt.Total, ReceiptLayout.AmountDue(receipt), language)
-            : Money.Format(receipt.Total, language);
+            : Money.Format(receipt.PriceCurrency, receipt.Total, language);
         PaidDetailText.Text = BidiText.FixNumbers(CafeteriaText.PaidDetail.Format(language, receipt.Number, paidText), language);
         PaidChangePanel.Visibility = receipt.Change is > 0 ? Visibility.Visible : Visibility.Collapsed;
         PaidChangeText.Currency = receipt.Currency;

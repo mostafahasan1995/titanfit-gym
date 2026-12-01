@@ -1,3 +1,4 @@
+using Gym.Admin.Reminder;
 using Gym.UI;
 
 namespace Gym.Admin;
@@ -9,6 +10,8 @@ internal static class Program
     {
         var app = new App();
         app.InitializeComponent();
-        return AppHost.Run(app, args, AdminApp.Definition);
+
+        // The daily exchange rate reminder (started at logon by the Server setup): no main window.
+        return RateReminderHost.IsRequested(args) ? RateReminderHost.Run(app, args) : AppHost.Run(app, args, AdminApp.Definition);
     }
 }

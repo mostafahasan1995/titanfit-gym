@@ -47,6 +47,20 @@ public static class ErrorText
         "The exchange rate changed. Check the amount and try again.",
         "تغيّر سعر الصرف. تحقّق من المبلغ وأعد المحاولة.");
 
+    public static LocalText ExchangeRateRequired { get; } = new(
+        "Enter the exchange rate (pounds for 1 dollar) to convert the prices.",
+        "أدخل سعر الصرف (الليرات لكل 1 دولار) لتحويل الأسعار.");
+
+    public static LocalText CurrencyChanged { get; } = new(
+        "The currency of the prices was changed meanwhile. The screen was loaded again: check and try again.",
+        "تغيّرت عملة الأسعار في هذه الأثناء. أعيد تحميل الشاشة: تحقّق وأعد المحاولة.");
+
+    public static LocalText CurrencyUnchanged { get; } = new("The prices are already in this currency.", "الأسعار بهذه العملة أصلًا.");
+
+    public static LocalText PricesChanged { get; } = new(
+        "The prices were just converted to another currency. Check the order and charge again.",
+        "حُوّلت الأسعار للتو إلى عملة أخرى. تحقّق من الطلب ثم أعد القبض.");
+
     public static LocalText PageFailed { get; } = new("This screen could not load: {0}", "تعذّر تحميل هذه الشاشة: {0}");
 
     private static readonly Dictionary<string, LocalText> ByCode = new(StringComparer.Ordinal)
@@ -63,6 +77,10 @@ public static class ErrorText
         ["no_exchange_rate"] = NoExchangeRate,
         ["invalid_exchange_rate"] = InvalidExchangeRate,
         ["exchange_rate_not_found"] = ExchangeRateNotFound,
+        ["exchange_rate_required"] = ExchangeRateRequired,
+        ["currency_changed"] = CurrencyChanged,
+        ["currency_unchanged"] = CurrencyUnchanged,
+        ["prices_changed"] = PricesChanged,
     };
 
     /// <summary>The message for <paramref name="error"/> in <paramref name="language"/>.</summary>

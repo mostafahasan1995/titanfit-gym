@@ -181,7 +181,7 @@ public partial class PrivateTrainersPage : PageView
         MembershipPill.Status = trainer.Membership?.Status;
         MembershipText.Text = BidiText.FixNumbers(ReceptionDialogs.CurrentLine(trainer.Membership, language), language);
         FeeText.Text = BidiText.FixNumbers(
-            ReceptionText.MonthlyFee.Format(language, Money.FormatWithSyp(monthlyFee, ExchangeRates.Current.ToSyp(monthlyFee), language)), language);
+            ReceptionText.MonthlyFee.Format(language, ExchangeRates.Current.FormatWithSyp(monthlyFee, language)), language);
         PayButton.Content = (trainer.PrivateService is null ? ReceptionText.PayPrivate : ReceptionText.RenewPrivate).For(language);
 
         ClientsList.ItemsSource = null;

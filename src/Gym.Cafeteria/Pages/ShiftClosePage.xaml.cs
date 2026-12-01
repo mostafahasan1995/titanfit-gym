@@ -85,14 +85,29 @@ public partial class ShiftClosePage : PageView
                 ? CafeteriaText.OpenedClosed.Format(language, DateText.DateAndTime(shift.OpenedAt, language), DateText.Time(closed))
                 : CafeteriaText.OpenedAt.Format(language, DateText.DateAndTime(shift.OpenedAt, language)),
             language);
+        // The shift's figures are in its cash currency (a past shift keeps the currency it was recorded in).
+        var cash = shift.CashCurrency;
         SalesCountText.Text = NumberText.Format(shown.SaleCount);
+        SalesTotalText.Currency = cash;
         SalesTotalText.Amount = shown.SalesTotal;
+        OpeningCashText.Currency = cash;
         OpeningCashText.Amount = shift.OpeningCash;
+        ExpectedCashText.Currency = cash;
         ExpectedCashText.Amount = shown.ExpectedCash;
-        if (shown.Paid is { } paid)
+        CountedDifferenceText.Currency = cash;
+        DifferenceText.Currency = cash;
+        if (shown.Paid is { } paid && cash == Gym.Domain.Currency.Usd)
         {
             PaidSplitText.Text = BidiText.FixNumbers(
-                CafeteriaText.PaidSplit.Format(language, Money.Format(paid.Usd, language), Money.FormatSyp(paid.Syp, language), Money.Format(paid.SypAsUsd, language)),
+                CafeteriaText.PaidSplit.Format(language, Money.Format(paid.Usd, language), Money.FormatSyp(paid.Syp, language), Money.Format(paid.SypValue, language)),
+                language);
+            PaidSplitText.Visibility = Visibility.Visible;
+        }
+        else if (shown.Paid is { UsdCount: > 0 } before)
+        {
+            // Prices in pounds now, with dollar sales from before the switch in this shift.
+            PaidSplitText.Text = BidiText.FixNumbers(
+                CafeteriaText.PaidSplitSyp.Format(language, Money.FormatSyp(before.Syp, language), Money.Format(before.Usd, language), Money.FormatSyp(before.UsdValue, language)),
                 language);
             PaidSplitText.Visibility = Visibility.Visible;
         }
@@ -104,7 +119,7 @@ public partial class ShiftClosePage : PageView
         CountedBox.Visibility = !isOpen ? Visibility.Visible : Visibility.Collapsed;
         if (shift.ClosingCash is { } counted)
         {
-            CountedText.Text = BidiText.FixNumbers(CafeteriaText.CountedWas.Format(language, Money.Format(counted, language)), language);
+            CountedText.Text = BidiText.FixNumbers(CafeteriaText.CountedWas.Format(language, Money.Format(cash, counted, language)), language);
             ShowDifference(CountedDifferenceText, shown.CashDifference ?? 0);
         }
         else
@@ -113,7 +128,7 @@ public partial class ShiftClosePage : PageView
             CountedDifferenceText.Visibility = Visibility.Collapsed;
         }
 
-        var items = shown.Products.Select(p => new SoldItem(p, language)).ToList();
+        var items = shown.Products.Select(p => new SoldItem(p, language, cash)).ToList();
         ItemsGrid.ItemsSource = items;
         NoSales.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -122,9 +137,10 @@ public partial class ShiftClosePage : PageView
     private void UpdateDifference()
     {
         var current = model.Current;
-        var counted = Money.Parse(CountedInput.Text);
+        var currency = current?.Shift.CashCurrency ?? ExchangeRates.Current.InputCurrency;
+        var counted = Money.Parse(currency, CountedInput.Text);
         var typed = CountedInput.Text.Trim().Length > 0;
-        CountedField.Error = typed && counted is null or < 0 ? CafeteriaText.InvalidAmount.For(Context.Language) : null;
+        CountedField.Error = typed && counted is null or < 0 ? InvalidAmount(currency).For(Context.Language) : null;
         if (current is null || counted is not { } cash || cash < 0)
         {
             DifferenceRow.Visibility = Visibility.Collapsed;
@@ -136,6 +152,9 @@ public partial class ShiftClosePage : PageView
         DifferenceLabel.Text = (difference < 0 ? CafeteriaText.CashMissing : difference > 0 ? CafeteriaText.CashExtra : CafeteriaText.CashMatches).For(Context.Language);
         ShowDifference(DifferenceText, difference);
     }
+
+    private static LocalText InvalidAmount(Gym.Domain.Currency currency) =>
+        currency == Gym.Domain.Currency.Syp ? CafeteriaText.InvalidSypAmount : CafeteriaText.InvalidAmount;
 
     private static void ShowDifference(MoneyText text, decimal difference)
     {
@@ -189,7 +208,7 @@ public partial class ShiftClosePage : PageView
         decimal? counted = null;
         if (CountedInput.Text.Trim().Length > 0)
         {
-            counted = Money.Parse(CountedInput.Text);
+            counted = Money.Parse(current.Shift.CashCurrency, CountedInput.Text);
             if (counted is null or < 0)
             {
                 UpdateDifference();
@@ -200,8 +219,9 @@ public partial class ShiftClosePage : PageView
 
         var message = BidiText.FixNumbers(
             counted is { } cash
-                ? CafeteriaText.CloseShiftConfirmCounted.Format(language, NumberText.Format(current.SaleCount), Money.Format(current.SalesTotal, language), Money.Format(cash, language))
-                : CafeteriaText.CloseShiftConfirm.Format(language, NumberText.Format(current.SaleCount), Money.Format(current.SalesTotal, language)),
+                ? CafeteriaText.CloseShiftConfirmCounted.Format(
+                    language, NumberText.Format(current.SaleCount), Money.Format(current.Shift.CashCurrency, current.SalesTotal, language), Money.Format(current.Shift.CashCurrency, cash, language))
+                : CafeteriaText.CloseShiftConfirm.Format(language, NumberText.Format(current.SaleCount), Money.Format(current.Shift.CashCurrency, current.SalesTotal, language)),
             language);
         if (!await Context.Ui.ConfirmAsync(CafeteriaText.CloseShiftTitle, new LocalText(message, message), CafeteriaText.CloseShift).ConfigureAwait(true))
         {
@@ -225,10 +245,11 @@ public partial class ShiftClosePage : PageView
 
     private async void OnOpenClick(object sender, RoutedEventArgs e)
     {
-        var opening = Money.Parse(OpeningInput.Text) ?? (OpeningInput.Text.Trim().Length == 0 ? 0 : -1);
+        var currency = ExchangeRates.Current.InputCurrency;
+        var opening = Money.Parse(currency, OpeningInput.Text) ?? (OpeningInput.Text.Trim().Length == 0 ? 0 : -1);
         if (opening < 0)
         {
-            OpeningField.Error = CafeteriaText.InvalidAmount.For(Context.Language);
+            OpeningField.Error = InvalidAmount(currency).For(Context.Language);
             return;
         }
 

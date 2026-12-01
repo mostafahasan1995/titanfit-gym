@@ -94,9 +94,27 @@ public sealed class AppDefinition
     /// </summary>
     public Size ScaleReference { get; init; } = UiScale.DefaultReference;
 
+    /// <summary>
+    /// The amber banner under the header when today's exchange rate is missing (prices in US dollars only). Only the
+    /// Admin app shows it (owner, 2026-12-01: the station apps keep the rate chip in the header, without the banner).
+    /// </summary>
+    public bool ShowsRateBanner { get; init; }
+
+    /// <summary>
+    /// Optional, smoke screenshots only: small windows of the app that are not pages (the Admin app's rate reminder).
+    /// Each is drawn at the bottom right of the screen after the smoke states, as <c>&lt;App&gt;-&lt;Id&gt;-&lt;lang&gt;.png</c>.
+    /// </summary>
+    public IReadOnlyList<SmokeWindow> SmokeWindows { get; init; } = [];
+
     /// <summary>"Reception": the prefix of the screenshot files.</summary>
     public string Id => App.ToString();
 }
+
+/// <summary>
+/// A smoke-screenshot-only small window (see <see cref="AppDefinition.SmokeWindows"/>): <paramref name="Create"/> builds
+/// its content on the sample data, in the current language.
+/// </summary>
+public sealed record SmokeWindow(string Id, Func<SampleGymApi, Task<FrameworkElement>> Create);
 
 /// <summary>
 /// A sidebar page. <paramref name="Id"/> is short and stable ("check-in"): it names the screenshot file

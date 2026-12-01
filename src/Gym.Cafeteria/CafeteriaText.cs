@@ -239,6 +239,12 @@ public static class CafeteriaText
 
     public static LocalText PaidInSypValue { get; } = new("Paid in SYP (in USD)", "مدفوع بالليرة (بالدولار)");
 
+    public static LocalText PaidInUsdValue { get; } = new("Paid in USD (in SYP)", "مدفوع بالدولار (بالليرة)");
+
+    /// <summary>{0} = the pounds taken, {1} = the dollars taken before the switch, {2} = their pounds.</summary>
+    public static LocalText PaidSplitSyp { get; } = new(
+        "Paid in SYP: {0} · in USD before the switch: {1} ({2})", "بالليرة: {0} · بالدولار قبل التحويل: {1} ({2})");
+
     /// <summary>The shift screen: {0} = dollars paid in dollars, {1} = pounds taken, {2} = their dollar value.</summary>
     public static LocalText PaidSplit { get; } = new("Paid in USD: {0} · Paid in SYP: {1} ({2})", "بالدولار: {0} · بالليرة: {1} ({2})");
 
@@ -470,6 +476,11 @@ public static class CafeteriaText
     public static LocalText Category { get; } = new("Category", "الفئة");
 
     public static LocalText PriceUsd { get; } = new("Price (US dollars)", "السعر بالدولار");
+
+    public static LocalText PriceSyp { get; } = new("Price (Syrian pounds)", "السعر بالليرة السورية");
+
+    public static LocalText EnterPriceSyp { get; } = new(
+        "Enter the price in whole Syrian pounds, 0 or more (e.g. 17000).", "أدخل السعر بالليرة السورية، صفرًا أو أكثر (مثل 17000).");
 
     public static LocalText BarcodeHint { get; } = new("Scan the item into this field, or type it.", "امسح الصنف داخل هذا الحقل أو اكتب الرقم.");
 

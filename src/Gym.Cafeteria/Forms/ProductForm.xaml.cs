@@ -13,12 +13,17 @@ public partial class ProductForm : UserControl
 {
     private readonly AppLanguage language;
 
+    /// <summary>The price is typed in the gym's input currency (dollars with cents, or whole pounds).</summary>
+    private readonly Gym.Domain.Currency currency = ExchangeRates.Current.InputCurrency;
+
     /// <param name="product">The item to edit, or null for a new one.</param>
     public ProductForm(IReadOnlyList<CategoryDto> categories, ProductDto? product, AppLanguage language)
     {
         ArgumentNullException.ThrowIfNull(categories);
         InitializeComponent();
         this.language = language;
+        var syp = currency == Gym.Domain.Currency.Syp;
+        PriceField.Label = (syp ? CafeteriaText.PriceSyp : CafeteriaText.PriceUsd).For(language);
         foreach (var category in categories.Where(c => c.IsActive || c.Id == product?.CategoryId))
         {
             CategoryInput.Items.Add(new ComboBoxItem { Content = ReceiptLayout.ProductName(category.NameEn, category.NameAr, language), Tag = category.Id });
@@ -28,7 +33,7 @@ public partial class ProductForm : UserControl
         {
             NameEnInput.Text = product.NameEn;
             NameArInput.Text = product.NameAr;
-            PriceInput.Text = Money.FormatAmount(product.Price);
+            PriceInput.Text = Money.FormatAmount(product.PriceCurrency, product.Price);
             BarcodeInput.Text = product.Barcode ?? "";
             MinInput.Text = NumberText.Format(product.MinStock);
             ActiveInput.IsChecked = product.IsActive;
@@ -63,10 +68,10 @@ public partial class ProductForm : UserControl
             categoryId = 0;
         }
 
-        var price = Money.Parse(PriceInput.Text);
+        var price = Money.Parse(currency, PriceInput.Text);
         if (price is null or < 0)
         {
-            PriceField.Error = CafeteriaText.EnterPrice.For(language);
+            PriceField.Error = (currency == Gym.Domain.Currency.Syp ? CafeteriaText.EnterPriceSyp : CafeteriaText.EnterPrice).For(language);
             ok = false;
         }
 

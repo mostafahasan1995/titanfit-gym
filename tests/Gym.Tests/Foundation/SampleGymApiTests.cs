@@ -144,7 +144,7 @@ public sealed class SampleGymApiTests
         var summary = await api.GetShiftSummaryAsync(open.Id);
         Assert.Equal(inOpenShift, summary.SaleCount);
         Assert.Equal(open.OpeningCash + summary.SalesTotal, summary.ExpectedCash);
-        Assert.Equal(summary.SalesTotal, summary.Paid!.Usd + summary.Paid.SypAsUsd);
+        Assert.Equal(summary.SalesTotal, summary.Paid!.UsdValue + summary.Paid.SypValue);
         Assert.Contains(sales, s => s.Currency == Currency.Syp);
         Assert.Contains(sales, s => s.Currency == Currency.Usd);
     }

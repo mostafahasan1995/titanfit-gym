@@ -56,7 +56,6 @@ public static class ItemsText
 
     public static LocalText NameAr { get; } = new("Name in Arabic", "الاسم بالعربية");
 
-    public static LocalText PriceLabel { get; } = new("Price (US dollars)", "السعر (بالدولار)");
 
     public static LocalText MinimumLabel { get; } = new("Low-stock minimum", "الحد الأدنى للمخزون");
 
@@ -190,7 +189,8 @@ public partial class CafeteriaItemsPage : PageView
             ItemsText.Category,
             categories.Where(c => c.IsActive || c.Id == product?.CategoryId).OrderBy(c => c.SortOrder).Select(c => new Choice(c.Id, CategoryName(c, language))),
             product?.CategoryId);
-        var price = Forms.Text(ItemsText.PriceLabel, product is null ? null : Money.FormatAmount(product.Price), leftToRight: true, maxLength: 15);
+        var currency = ExchangeRates.Current.InputCurrency;
+        var price = Forms.Text(AdminText.PriceLabel(currency), product is null ? null : Money.FormatAmount(product.PriceCurrency, product.Price), leftToRight: true, maxLength: 15);
         var barcode = Forms.Text(ItemsText.Barcode, product?.Barcode, leftToRight: true, hint: ItemsText.BarcodeHint, maxLength: Product.BarcodeMaxLength);
         var minimum = Forms.Text(ItemsText.MinimumLabel, (product?.MinStock ?? 5).ToString(CultureInfo.InvariantCulture), leftToRight: true, hint: ItemsText.MinimumHint, maxLength: 6);
         var active = Forms.Check(ItemsText.ActiveLabel, product?.IsActive ?? true);
@@ -210,7 +210,7 @@ public partial class CafeteriaItemsPage : PageView
             {
                 var (en, enError) = FormChecks.Required(nameEn.Box.Text);
                 var (ar, arError) = FormChecks.Required(nameAr.Box.Text);
-                var (priceValue, priceError) = FormChecks.Amount(price.Box.Text);
+                var (priceValue, priceError) = FormChecks.Amount(price.Box.Text, currency);
                 var (minValue, minError) = FormChecks.WholeNumber(minimum.Box.Text, 0, 100_000);
                 nameEn.Field.Error = enError?.For(language);
                 nameAr.Field.Error = arError?.For(language);

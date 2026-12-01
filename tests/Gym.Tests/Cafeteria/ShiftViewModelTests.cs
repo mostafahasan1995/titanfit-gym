@@ -82,7 +82,7 @@ public sealed class ShiftViewModelTests
         // The sample pays every third sale in pounds; dollars + the pounds' dollar value = the sales total.
         Assert.True(paid.SypCount > 0);
         Assert.True(paid.Syp > 0);
-        Assert.Equal(model.Current.SalesTotal, paid.Usd + paid.SypAsUsd);
+        Assert.Equal(model.Current.SalesTotal, paid.UsdValue + paid.SypValue);
         Assert.Equal(model.Current.SaleCount, paid.UsdCount + paid.SypCount);
     }
 

@@ -13,7 +13,7 @@ public sealed record SaleListItem(SaleSummaryDto Sale, AppLanguage Language)
 {
     public string Title => BidiText.FixNumbers(CafeteriaText.ReceiptNumbered.Format(Language, Sale.Number), Language);
 
-    /// <summary>"18:42 · 3 items", and the pounds taken for a sale paid in pounds.</summary>
+    /// <summary>"18:42 · 3 items", and the pounds taken for a dollar sale paid in pounds.</summary>
     public string Detail => BidiText.FixNumbers(
         DateText.Time(Sale.At) + " · " + (Sale.ItemCount == 1
             ? CafeteriaText.OneItem.For(Language)
@@ -21,10 +21,14 @@ public sealed record SaleListItem(SaleSummaryDto Sale, AppLanguage Language)
         + (IsSyp ? " · " + Money.FormatSyp(Sale.PaidAmount, Language) : ""),
         Language);
 
-    public bool IsSyp => Sale.Currency == Gym.Domain.Currency.Syp;
+    /// <summary>A sale in dollars paid in pounds (a sale in pounds is just pounds).</summary>
+    public bool IsSyp => Sale.Currency == Gym.Domain.Currency.Syp && Sale.PriceCurrency == Gym.Domain.Currency.Usd;
 
-    /// <summary>US dollars.</summary>
+    /// <summary>In <see cref="Currency"/>.</summary>
     public decimal Total => Sale.Total;
+
+    /// <summary>The currency the sale was recorded in (dollars, or pounds once the gym works in pounds).</summary>
+    public Gym.Domain.Currency Currency => Sale.PriceCurrency;
 }
 
 /// <summary>
@@ -122,11 +126,13 @@ public partial class ReceiptsPage : PageView
         SalesList.SelectedItem = sales.FirstOrDefault(s => s.Sale.Id == selectedId);
         syncing = false;
         NoSales.Visibility = sales.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        var total = sales.Sum(s => s.Total);
+        // A day that spans a change of the input currency has sales in both: each currency on its own ("$12.50 + 230,000 SYP").
+        var totals = sales.GroupBy(s => s.Currency).OrderBy(g => g.Key).Select(g => Money.Format(g.Key, g.Sum(s => s.Total), language)).ToList();
+        var total = totals.Count == 0 ? ExchangeRates.Current.Format(0m, language) : string.Join(" + ", totals);
         var pounds = sales.Where(s => s.IsSyp).Sum(s => s.Sale.PaidAmount);
         var line = sales.Count == 1
-            ? CafeteriaText.OneSaleTotal.Format(language, Money.Format(total, language))
-            : CafeteriaText.SalesTotalLine.Format(language, NumberText.Format(sales.Count), Money.Format(total, language));
+            ? CafeteriaText.OneSaleTotal.Format(language, total)
+            : CafeteriaText.SalesTotalLine.Format(language, NumberText.Format(sales.Count), total);
         if (pounds > 0)
         {
             line += " · " + CafeteriaText.SypCollectedLine.Format(language, Money.FormatSyp(pounds, language));

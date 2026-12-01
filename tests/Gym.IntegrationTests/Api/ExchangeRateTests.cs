@@ -118,11 +118,11 @@ public sealed class ExchangeRateTests(ApiFactory fx) : IClassFixture<ApiFactory>
 
             var summary = await cashier.GetShiftSummaryAsync(shift.Id);
             Assert.Equal((3.75m, 13.75m), (summary.SalesTotal, summary.ExpectedCash));
-            Assert.Equal(new CurrencyTotals(1.25m, 28_500m, 2.50m, 1, 1), summary.Paid);
+            Assert.Equal(new CurrencyTotals(1.25m, 28_500m, 1.25m, 2.50m, 1, 1), summary.Paid);
 
             var report = await admin.GetSalesReportAsync(fx.Today, fx.Today);
             Assert.Equal(3.75m, report.Total);
-            Assert.Equal(new CurrencyTotals(1.25m, 28_500m, 2.50m, 1, 1), report.Paid);
+            Assert.Equal(new CurrencyTotals(1.25m, 28_500m, 1.25m, 2.50m, 1, 1), report.Paid);
             var listed = await cashier.GetSalesAsync(fx.Today, fx.Today);
             Assert.Contains(listed, s => s.Id == receipt.Id && s.Currency == Currency.Syp && s.PaidAmount == 28_500m);
         }
@@ -144,7 +144,7 @@ public sealed class ExchangeRateTests(ApiFactory fx) : IClassFixture<ApiFactory>
 
         // A: $20 in dollars; B: $55 in pounds (632,500); C: $50 in pounds (575,000) and the trainer's first month $20 in dollars.
         Assert.Equal(145m, report.Total);
-        Assert.Equal(new CurrencyTotals(40m, 1_207_500m, 105m, 2, 2), report.Paid);
+        Assert.Equal(new CurrencyTotals(40m, 1_207_500m, 40m, 105m, 2, 2), report.Paid);
     }
 
     private static async Task AssertForbiddenAsync(Func<Task> call) =>

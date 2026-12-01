@@ -240,6 +240,27 @@ public static class SmokeScreenshot
             await CaptureAsync(state.Id, error).ConfigureAwait(true);
         }
 
+        // Small windows that are not pages (AppDefinition.SmokeWindows), at the bottom right of an empty desktop.
+        foreach (var extra in definition.SmokeWindows)
+        {
+            Exception? error = null;
+            FrameworkElement? content = null;
+            try
+            {
+                content = await extra.Create(sample).ConfigureAwait(true);
+            }
+#pragma warning disable CA1031 // Reported as a failed screenshot.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                error = ex;
+            }
+
+            host.Child = Desktop(content, language);
+            await CaptureAsync(extra.Id, error).ConfigureAwait(true);
+            host.Child = root;
+        }
+
         // The control gallery and a dialog over the first page.
         var galleryError = await shell.ShowExtraAsync(GalleryText.Title, new ControlsGalleryPage(shell.Context)).ConfigureAwait(true);
         await CaptureAsync("controls", galleryError).ConfigureAwait(true);
@@ -274,6 +295,28 @@ public static class SmokeScreenshot
         }
 
         return null;
+    }
+
+    /// <summary>A plain desktop with a small window at the bottom right, above the taskbar (like the real one).</summary>
+    private static System.Windows.Controls.Grid Desktop(FrameworkElement? window, AppLanguage language)
+    {
+        var desktop = new System.Windows.Controls.Grid
+        {
+            UseLayoutRounding = true,
+            SnapsToDevicePixels = true,
+            Background = new LinearGradientBrush(Color.FromRgb(0x2B, 0x4C, 0x6F), Color.FromRgb(0x0E, 0x1B, 0x2E), 90),
+        };
+        if (window is not null)
+        {
+            // Bottom right of the screen in both languages, like a Windows notification.
+            window.FlowDirection = language.ToFlowDirection();
+            window.HorizontalAlignment = HorizontalAlignment.Right;
+            window.VerticalAlignment = VerticalAlignment.Bottom;
+            window.Margin = new Thickness(16);
+            desktop.Children.Add(window);
+        }
+
+        return desktop;
     }
 
     private static IReadOnlyList<SmokeScreen> ReadScreens(IReadOnlyList<string> args)

@@ -10,7 +10,8 @@ namespace Gym.UI.Controls;
 /// "Pay in": US dollars or Syrian pounds, two toggle buttons like the language switch.
 /// <c>&lt;controls:CurrencyPicker Currency="{Binding Currency}" CurrencyChanged="..." /&gt;</c>. Pounds are offered
 /// only while a rate exists (<see cref="ExchangeRates.HasRate"/>); when the rate goes away the choice falls back to
-/// dollars. Follows the language switch.
+/// dollars. Hidden while prices are in Syrian pounds (<see cref="ExchangeRates.IsSypMode"/>): every payment is in pounds
+/// then, and <see cref="Currency"/> is Syp. Follows the language switch.
 /// </summary>
 public sealed class CurrencyPicker : Border
 {
@@ -21,6 +22,7 @@ public sealed class CurrencyPicker : Border
     private readonly RadioButton usdButton;
     private readonly RadioButton sypButton;
     private bool updating;
+    private bool? wasSypMode;
 
     public CurrencyPicker()
     {
@@ -82,8 +84,29 @@ public sealed class CurrencyPicker : Border
     private void Update()
     {
         var language = UiLanguage.Current;
-        var hasRate = ExchangeRates.Current.HasRate;
-        if (!hasRate && Currency == Currency.Syp)
+        var rates = ExchangeRates.Current;
+        var sypMode = rates.IsSypMode;
+        if (wasSypMode != sypMode)
+        {
+            // Prices in pounds: pounds only, no choice. Back to dollars: dollars first.
+            wasSypMode = sypMode;
+            Visibility = sypMode ? Visibility.Collapsed : Visibility.Visible;
+            var wanted = sypMode ? Currency.Syp : Currency.Usd;
+            if (Currency != wanted)
+            {
+                Currency = wanted; // calls Update again
+                return;
+            }
+        }
+
+        if (sypMode && Currency != Currency.Syp)
+        {
+            Currency = Currency.Syp; // calls Update again
+            return;
+        }
+
+        var hasRate = rates.HasRate;
+        if (!sypMode && !hasRate && Currency == Currency.Syp)
         {
             Currency = Currency.Usd; // calls Update again
             return;

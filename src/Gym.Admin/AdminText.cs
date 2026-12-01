@@ -15,8 +15,6 @@ public static class AdminText
 
     public static LocalText Dashboard { get; } = new("Dashboard", "لوحة التحكم");
 
-    public static LocalText ExchangeRate { get; } = new("Exchange rate", "سعر الصرف");
-
     public static LocalText Members { get; } = new("Members", "المشتركون");
 
     public static LocalText Plans { get; } = new("Plans & prices", "الخطط والأسعار");
@@ -68,6 +66,16 @@ public static class AdminText
     public static LocalText Required { get; } = new("Required.", "حقل مطلوب.");
 
     public static LocalText AmountInvalid { get; } = new("Enter an amount in US dollars, e.g. 20 or 12.50.", "أدخل مبلغًا بالدولار، مثل 20 أو 12.50.");
+
+    public static LocalText AmountInvalidSyp { get; } = new(
+        "Enter a whole amount in Syrian pounds, e.g. 230000.", "أدخل مبلغًا كاملًا بالليرة السورية، مثل 230000.");
+
+    public static LocalText PriceUsd { get; } = new("Price (US dollars)", "السعر (بالدولار)");
+
+    public static LocalText PriceSyp { get; } = new("Price (Syrian pounds)", "السعر (بالليرة السورية)");
+
+    /// <summary>"Price (US dollars)" or "Price (Syrian pounds)": the label of a price in the input currency.</summary>
+    public static LocalText PriceLabel(Gym.Domain.Currency currency) => currency == Gym.Domain.Currency.Syp ? PriceSyp : PriceUsd;
 
     public static LocalText RateInvalid { get; } = new("Enter the Syrian pounds for 1 dollar, a number above 0, e.g. 11500.", "أدخل عدد الليرات السورية لكل 1 دولار، رقمًا أكبر من 0، مثل 11500.");
 

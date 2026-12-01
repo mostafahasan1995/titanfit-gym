@@ -43,7 +43,7 @@ public sealed class CafeteriaFlowTests(ApiFactory fx) : IClassFixture<ApiFactory
         Assert.Equal(7.50m, summary.SalesTotal);
         Assert.Equal(27.50m, summary.ExpectedCash);
         Assert.Equal(-1.00m, summary.CashDifference);
-        Assert.Equal(new CurrencyTotals(7.50m, 0m, 0m, 1, 0), summary.Paid);
+        Assert.Equal(new CurrencyTotals(7.50m, 0m, 7.50m, 0m, 1, 0), summary.Paid);
         Assert.Equal(3, Assert.Single(summary.Products).Quantity);
         Assert.NotNull(summary.Shift.ClosedAt);
         Assert.Null(await cashier.GetCurrentShiftAsync());

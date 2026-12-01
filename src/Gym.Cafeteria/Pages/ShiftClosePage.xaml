@@ -114,7 +114,7 @@
                                 <DataGridTemplateColumn Header="{ui:Loc {x:Static local:CafeteriaText.Total}}" Width="1.5*" MinWidth="105">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate DataType="{x:Type sales:SoldItem}">
-                                            <controls:MoneyText Amount="{Binding Total}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
+                                            <controls:MoneyText Amount="{Binding Total}" Currency="{Binding Currency}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
                                                                 HorizontalAlignment="Left" Foreground="{DynamicResource Brush.Gold}" />
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
@@ -172,7 +172,7 @@
                             <DataTemplate DataType="{x:Type sales:ShiftListItem}">
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" Margin="10,0,0,0">
-                                        <controls:MoneyText Amount="{Binding Total}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Right"
+                                        <controls:MoneyText Amount="{Binding Total}" Currency="{Binding Currency}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Right"
                                                             Foreground="{DynamicResource Brush.Gold}" />
                                         <controls:StatusPill Tone="{Binding StatusTone}" Text="{Binding StatusText}" FontSize="11.5" Padding="8,1"
                                                              Margin="0,4,0,0" HorizontalAlignment="Right" />
