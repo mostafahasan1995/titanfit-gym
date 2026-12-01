@@ -25,6 +25,9 @@ internal static class ReceptionSelfTest
         new("Camera frame to member code (OpenCV + ZXing, no camera)", FrameToMemberCode),
         new("Member QR image (QRCoder PNG read by ZXing)", MemberQrPng),
         new("Check-in sounds (embedded, not played)", CheckInSounds),
+
+        // Local-first: this PC's encrypted database (SQLCipher, the DPAPI key, a wrong key refused, the folder locked).
+        new("Local database (encrypted)", () => Gym.Station.StationApp.SelfTest(Gym.Infrastructure.Persistence.ModelScope.Reception)),
     ];
 
     internal static string OpenCvLibrary() =>

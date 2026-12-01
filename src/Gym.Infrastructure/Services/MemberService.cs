@@ -6,13 +6,14 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
     public const int MaxPrivateServiceMonths = 36;
 
     public Task<MemberDto> CreateAsync(CreateMemberRequest request, int staffId, CancellationToken ct = default) =>
-        CreateAsync(request, staffId, null, null, ct);
+        CreateAsync(request, staffId, null, null, null, ct);
 
     /// <summary>
     /// A new member. A station gives the member's id and QR code itself (<paramref name="id"/>, <paramref name="qrCode"/>):
     /// the QR works at once, also offline; the member number comes from the server.
     /// </summary>
-    public async Task<MemberDto> CreateAsync(CreateMemberRequest request, int staffId, Guid? id, string? qrCode, CancellationToken ct = default)
+    /// <param name="price">The plan price a station charged offline (kept; otherwise the plan's price now).</param>
+    public async Task<MemberDto> CreateAsync(CreateMemberRequest request, int staffId, Guid? id, string? qrCode, PinnedPrice? price, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         var now = clock.UtcNow;
@@ -38,9 +39,10 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
         if (request.PlanId is { } planId)
         {
             var plan = await FindActivePlanAsync(planId, ct);
-            var payment = await rates.GetDueAsync(plan.Price, plan.PriceCurrency, request.Payment, ct);
+            var (amount, currency) = Price(price, plan.Price, plan.PriceCurrency);
+            var payment = await rates.GetDueAsync(amount, currency, request.Payment, ct);
             db.Subscriptions.Add(Subscription.Start(
-                member.Id, SubscriptionKind.Membership, plan.Months, plan.Price, null, clock.Today, staffId, now, plan.Id, payment));
+                member.Id, SubscriptionKind.Membership, plan.Months, amount, null, clock.Today, staffId, now, plan.Id, payment));
         }
 
         await db.SaveChangesOrConflictAsync(ct);
@@ -123,11 +125,16 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
         await RenewAsync(memberId, planId, null, staffId, ct);
 
     /// <summary>Renews with a plan, paid in dollars or pounds (<paramref name="payment"/>; null = dollars).</summary>
-    public async Task<SubscriptionDto> RenewAsync(Guid memberId, int planId, PaymentRequest? payment, int staffId, CancellationToken ct = default)
+    public Task<SubscriptionDto> RenewAsync(Guid memberId, int planId, PaymentRequest? payment, int staffId, CancellationToken ct = default) =>
+        RenewAsync(memberId, planId, payment, staffId, null, ct);
+
+    /// <param name="price">The plan price a station charged offline (kept; otherwise the plan's price now).</param>
+    public async Task<SubscriptionDto> RenewAsync(Guid memberId, int planId, PaymentRequest? payment, int staffId, PinnedPrice? price, CancellationToken ct = default)
     {
         var plan = await FindActivePlanAsync(planId, ct);
-        var due = await rates.GetDueAsync(plan.Price, plan.PriceCurrency, payment, ct);
-        return await AddSubscriptionAsync(memberId, SubscriptionKind.Membership, plan.Months, plan.Price, plan.Id, staffId, check: null, due, ct);
+        var (amount, currency) = Price(price, plan.Price, plan.PriceCurrency);
+        var due = await rates.GetDueAsync(amount, currency, payment, ct);
+        return await AddSubscriptionAsync(memberId, SubscriptionKind.Membership, plan.Months, amount, plan.Id, staffId, check: null, due, ct);
     }
 
     /// <summary>Buys or renews a private trainer's private training service (months × the fixed monthly fee).</summary>
@@ -135,15 +142,24 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
         await AddPrivateServiceAsync(trainerId, months, null, staffId, ct);
 
     /// <summary>The private training service, paid in dollars or pounds (<paramref name="payment"/>; null = dollars).</summary>
-    public async Task<SubscriptionDto> AddPrivateServiceAsync(Guid trainerId, int months, PaymentRequest? payment, int staffId, CancellationToken ct = default)
+    public Task<SubscriptionDto> AddPrivateServiceAsync(Guid trainerId, int months, PaymentRequest? payment, int staffId, CancellationToken ct = default) =>
+        AddPrivateServiceAsync(trainerId, months, payment, staffId, null, ct);
+
+    /// <param name="pinned">The price a station charged offline (kept; otherwise months × the fee now).</param>
+    public async Task<SubscriptionDto> AddPrivateServiceAsync(
+        Guid trainerId, int months, PaymentRequest? payment, int staffId, PinnedPrice? pinned, CancellationToken ct = default)
     {
         Guard.Range(months, "Months", 1, MaxPrivateServiceMonths);
         var current = await settings.GetAsync(ct);
-        var price = PrivateTrainingRules.CalculatePrice(months, current.PrivateTrainingMonthlyFee);
-        var due = await rates.GetDueAsync(price, current.InputCurrency, payment, ct);
+        var (price, currency) = Price(pinned, PrivateTrainingRules.CalculatePrice(months, current.PrivateTrainingMonthlyFee), current.InputCurrency);
+        var due = await rates.GetDueAsync(price, currency, payment, ct);
         return await AddSubscriptionAsync(
             trainerId, SubscriptionKind.PrivateTraining, months, price, null, staffId, PrivateTrainingRules.EnsureCanHaveService, due, ct);
     }
+
+    /// <summary>The price a station charged offline (checked), or the current one.</summary>
+    private static (decimal Amount, Currency Currency) Price(PinnedPrice? pinned, decimal current, Currency currentCurrency) =>
+        pinned is { } p ? (CurrencyRules.CheckAmount(p.Price, p.Currency, "Price"), p.Currency) : (current, currentCurrency);
 
     public async Task<IReadOnlyList<SubscriptionDto>> GetSubscriptionsAsync(Guid memberId, CancellationToken ct = default)
     {

@@ -244,8 +244,9 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(request);
         var id = Guid.CreateVersion7();
+        var price = request.PlanId is { } planId ? await PlanPriceAsync(planId, ct) : null;
         var result = await WriteAsync(
-            SyncOpKinds.MemberCreate, new MemberCreateOp(id, MemberQrCode.Generate(), request),
+            SyncOpKinds.MemberCreate, new MemberCreateOp(id, MemberQrCode.Generate(), request, price),
             Member.JoinNames(request.FirstName, request.FatherName, request.LastName), ct: ct);
         var member = result.Applied ? await GetMemberAsync(id, ct) : (MemberDto)result.Local!;
         Announce(result, () => live?.PublishMemberChanged(id, MemberChangeKind.Created));
@@ -267,7 +268,8 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
     public async Task<SubscriptionDto> RenewMemberAsync(Guid id, int planId, PaymentRequest? payment = null, CancellationToken ct = default)
     {
         var expected = await ExpectedStartAsync(id, SubscriptionKind.Membership, ct);
-        var result = await WriteAsync(SyncOpKinds.MemberRenew, new MemberRenewOp(id, planId, payment, expected), await NameOfAsync(id, ct), ct: ct);
+        var result = await WriteAsync(
+            SyncOpKinds.MemberRenew, new MemberRenewOp(id, planId, payment, expected, await PlanPriceAsync(planId, ct)), await NameOfAsync(id, ct), ct: ct);
         Announce(result, () => live?.PublishMemberChanged(id, MemberChangeKind.Renewed));
         return await ServerSubscriptionAsync(id, result, ct);
     }
@@ -368,8 +370,12 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
     public async Task<SubscriptionDto> AddPrivateServiceAsync(Guid trainerId, int months, PaymentRequest? payment = null, CancellationToken ct = default)
     {
         var expected = await ExpectedStartAsync(trainerId, SubscriptionKind.PrivateTraining, ct);
+        var fee = await GetSettingsAsync(ct);
+        var price = months is >= 1 and <= MemberService.MaxPrivateServiceMonths
+            ? new PinnedPrice(PrivateTrainingRules.CalculatePrice(months, fee.PrivateTrainingMonthlyFee), fee.InputCurrency)
+            : null;
         var result = await WriteAsync(
-            SyncOpKinds.TrainerService, new TrainerServiceOp(trainerId, months, payment, expected), await NameOfAsync(trainerId, ct), ct: ct);
+            SyncOpKinds.TrainerService, new TrainerServiceOp(trainerId, months, payment, expected, price), await NameOfAsync(trainerId, ct), ct: ct);
         Announce(result, () => live?.PublishMemberChanged(trainerId, MemberChangeKind.PrivateServiceChanged));
         return await ServerSubscriptionAsync(trainerId, result, ct);
     }
@@ -490,8 +496,11 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
         }
 
         var items = request.Lines?.Sum(l => l.Quantity) ?? 0;
+        var ids = request.Lines?.Select(l => l.ProductId).Distinct().ToList() ?? [];
+        var prices = await ReadAsync(
+            db => db.Products.AsNoTracking().Where(p => ids.Contains(p.Id)).Select(p => new SaleLinePrice(p.Id, p.Price, p.PriceCurrency)).ToListAsync(ct), ct);
         var result = await WriteAsync(
-            SyncOpKinds.SaleCreate, new SaleCreateOp(request, localNumber),
+            SyncOpKinds.SaleCreate, new SaleCreateOp(request, localNumber, prices),
             string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{localNumber} · {items}"), ct: ct);
         var receipt = (ReceiptDto)result.Local!;
         if (result.Applied && result.Server!.Outcome?.SaleId is { } saleId)
@@ -752,6 +761,10 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
                 .FirstOrDefaultAsync(ct)) is { } m
             ? Member.JoinNames(m.FirstName, m.FatherName, m.LastName)
             : null, ct);
+
+    /// <summary>The plan price this station charges now (kept by the server for a payment made offline).</summary>
+    private Task<PinnedPrice?> PlanPriceAsync(int planId, CancellationToken ct) =>
+        ReadAsync<PinnedPrice?>(db => db.Plans.AsNoTracking().Where(p => p.Id == planId).Select(p => new PinnedPrice(p.Price, p.PriceCurrency)).FirstOrDefaultAsync(ct), ct);
 
     private Task<string?> ProductNameAsync(int productId, CancellationToken ct) =>
         ReadAsync<string?>(db => db.Products.AsNoTracking().Where(p => p.Id == productId).Select(p => p.NameEn).FirstOrDefaultAsync(ct), ct);

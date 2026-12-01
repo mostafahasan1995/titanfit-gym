@@ -66,7 +66,15 @@ public sealed class SalesService(GymDbContext db, GymClock clock, StockService s
         var sale = new Sale { Station = station, CashierId = cashierId, At = now, LocalNumber = localNumber };
         foreach (var (productId, quantity) in wanted)
         {
-            sale.AddLine(products[productId], quantity);
+            if (options.Prices?.FirstOrDefault(p => p.ProductId == productId) is { } pinned)
+            {
+                sale.AddLine(products[productId], quantity, CurrencyRules.CheckAmount(pinned.UnitPrice, pinned.Currency, "Price"), pinned.Currency);
+            }
+            else
+            {
+                sale.AddLine(products[productId], quantity);
+            }
+
             db.StockMovements.Add(new StockMovement
             {
                 ProductId = productId,
@@ -147,8 +155,11 @@ public sealed class SalesService(GymDbContext db, GymClock clock, StockService s
     }
 }
 
-/// <summary>How a sale is applied: online (the stock rule) or made offline on a cafeteria PC; the station's receipt number.</summary>
-public sealed record SaleOptions(bool AllowNegativeStock = false, string? LocalNumber = null)
+/// <summary>
+/// How a sale is applied: online (the stock rule, today's prices) or made offline on a cafeteria PC (the stock may go below
+/// zero; <see cref="Prices"/>: the prices the customer was charged); the station's receipt number.
+/// </summary>
+public sealed record SaleOptions(bool AllowNegativeStock = false, string? LocalNumber = null, IReadOnlyList<SaleLinePrice>? Prices = null)
 {
     public static SaleOptions Online { get; } = new();
 }

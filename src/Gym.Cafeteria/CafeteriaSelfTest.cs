@@ -21,6 +21,9 @@ public static class CafeteriaSelfTest
     [
         new("Receipt drawing (English and Arabic, offscreen)", ReceiptDrawing),
         new("Receipt print document (XPS, no printer)", ReceiptPrintDocument),
+
+        // Local-first: this PC's encrypted database (SQLCipher, the DPAPI key, a wrong key refused, the folder locked).
+        new("Local database (encrypted)", () => Gym.Station.StationApp.SelfTest(Gym.Infrastructure.Persistence.ModelScope.Cafeteria)),
     ];
 
     public static string ReceiptDrawing()

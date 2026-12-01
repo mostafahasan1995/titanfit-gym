@@ -185,7 +185,7 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
 
                 var code = MemberQrCode.Normalize(create.QrCode);
                 var replaced = !MemberQrCode.IsWellFormed(code) || await db.Members.AnyAsync(m => m.QrCode == code, ct);
-                var member = await Members(c.Clock).CreateAsync(create.Member, c.StaffId, create.MemberId, replaced ? null : code, ct);
+                var member = await Members(c.Clock).CreateAsync(create.Member, c.StaffId, create.MemberId, replaced ? null : code, Pinned(c, create.Price), ct);
                 if (replaced)
                 {
                     db.SyncAlerts.Add(Alert(c, AlertKinds.QrCodeReplaced, member.Id));
@@ -210,7 +210,7 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
             case SyncOpKinds.MemberRenew:
             {
                 var renew = Payload<MemberRenewOp>(c.Op);
-                var subscription = await Members(c.Clock).RenewAsync(renew.MemberId, renew.PlanId, renew.Payment, c.StaffId, ct);
+                var subscription = await Members(c.Clock).RenewAsync(renew.MemberId, renew.PlanId, renew.Payment, c.StaffId, Pinned(c, renew.Price), ct);
                 CheckChained(c, renew.MemberId, renew.ExpectedStart, subscription);
                 c.Effects.Members.Add((renew.MemberId, MemberChangeKind.Renewed));
                 return new SyncOpOutcome(MemberId: renew.MemberId, SubscriptionId: subscription.Id, StartDate: subscription.StartDate, EndDate: subscription.EndDate);
@@ -219,7 +219,7 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
             case SyncOpKinds.TrainerService:
             {
                 var service = Payload<TrainerServiceOp>(c.Op);
-                var subscription = await Members(c.Clock).AddPrivateServiceAsync(service.TrainerId, service.Months, service.Payment, c.StaffId, ct);
+                var subscription = await Members(c.Clock).AddPrivateServiceAsync(service.TrainerId, service.Months, service.Payment, c.StaffId, Pinned(c, service.Price), ct);
                 CheckChained(c, service.TrainerId, service.ExpectedStart, subscription);
                 c.Effects.Members.Add((service.TrainerId, MemberChangeKind.PrivateServiceChanged));
                 return new SyncOpOutcome(MemberId: service.TrainerId, SubscriptionId: subscription.Id, StartDate: subscription.StartDate, EndDate: subscription.EndDate);
@@ -294,7 +294,7 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
                 var sale = Payload<SaleCreateOp>(c.Op);
                 var stock = new StockService(db, c.Clock);
                 var receipt = await new SalesService(db, c.Clock, stock, Rates(c.Clock))
-                    .CreateAsync(sale.Sale, c.StaffId, new SaleOptions(c.Op.Offline, sale.LocalNumber), ct);
+                    .CreateAsync(sale.Sale, c.StaffId, new SaleOptions(c.Op.Offline, sale.LocalNumber, c.Op.Offline ? sale.Prices : null), ct);
                 var ids = receipt.Lines.Select(l => l.ProductId).Distinct().ToList();
                 if (c.Op.Offline)
                 {
@@ -340,6 +340,12 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
                 throw new DomainException("invalid_operation", $"Unknown operation '{c.Op.Kind}'.");
         }
     }
+
+    /// <summary>
+    /// An operation made offline keeps the price the station charged (the money taken); an online one has today's price
+    /// (the station had it anyway).
+    /// </summary>
+    private static PinnedPrice? Pinned(OpContext c, PinnedPrice? price) => c.Op.Offline ? price : null;
 
     /// <summary>A renewal that does not start on the day the station showed: another renewal of the same member came first.</summary>
     private void CheckChained(OpContext c, Guid memberId, DateOnly? expected, SubscriptionDto subscription)

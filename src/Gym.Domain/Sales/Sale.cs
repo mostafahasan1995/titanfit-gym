@@ -63,6 +63,16 @@ public class Sale
     public SaleLine AddLine(Product product, int quantity)
     {
         ArgumentNullException.ThrowIfNull(product);
+        return AddLine(product, quantity, product.Price, product.PriceCurrency);
+    }
+
+    /// <summary>
+    /// Adds a line at a given price: a sale made offline on a cafeteria PC keeps the price the customer was charged (the
+    /// station's price at that moment), even when the admin changed it before the sale reached the server.
+    /// </summary>
+    public SaleLine AddLine(Product product, int quantity, decimal unitPrice, Currency priceCurrency)
+    {
+        ArgumentNullException.ThrowIfNull(product);
         if (quantity is < 1 or > MaxLineQuantity)
         {
             throw new DomainException("invalid_quantity", $"The quantity must be 1 to {MaxLineQuantity}.");
@@ -70,9 +80,9 @@ public class Sale
 
         if (Lines.Count == 0)
         {
-            PriceCurrency = product.PriceCurrency;
+            PriceCurrency = priceCurrency;
         }
-        else if (product.PriceCurrency != PriceCurrency)
+        else if (priceCurrency != PriceCurrency)
         {
             throw new ConflictException("prices_changed", "The prices were just converted to another currency: load the items again.");
         }
@@ -82,8 +92,8 @@ public class Sale
             ProductId = product.Id,
             Product = product,
             Quantity = quantity,
-            UnitPrice = product.Price,
-            LineTotal = checked(product.Price * quantity),
+            UnitPrice = unitPrice,
+            LineTotal = checked(unitPrice * quantity),
         };
         Lines.Add(line);
         Total = checked(Total + line.LineTotal);

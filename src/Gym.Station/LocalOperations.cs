@@ -32,7 +32,7 @@ internal static class LocalOperations
             case SyncOpKinds.MemberCreate:
             {
                 var create = Read<MemberCreateOp>(payload);
-                return await members.CreateAsync(create.Member, entry.StaffId, create.MemberId, create.QrCode, ct);
+                return await members.CreateAsync(create.Member, entry.StaffId, create.MemberId, create.QrCode, Pinned(entry, create.Price), ct);
             }
 
             case SyncOpKinds.MemberUpdate:
@@ -44,13 +44,13 @@ internal static class LocalOperations
             case SyncOpKinds.MemberRenew:
             {
                 var renew = Read<MemberRenewOp>(payload);
-                return await members.RenewAsync(renew.MemberId, renew.PlanId, renew.Payment, entry.StaffId, ct);
+                return await members.RenewAsync(renew.MemberId, renew.PlanId, renew.Payment, entry.StaffId, Pinned(entry, renew.Price), ct);
             }
 
             case SyncOpKinds.TrainerService:
             {
                 var service = Read<TrainerServiceOp>(payload);
-                return await members.AddPrivateServiceAsync(service.TrainerId, service.Months, service.Payment, entry.StaffId, ct);
+                return await members.AddPrivateServiceAsync(service.TrainerId, service.Months, service.Payment, entry.StaffId, Pinned(entry, service.Price), ct);
             }
 
             case SyncOpKinds.MemberQr:
@@ -101,7 +101,7 @@ internal static class LocalOperations
             {
                 var sale = Read<SaleCreateOp>(payload);
                 return await new SalesService(db, clock, new StockService(db, clock), rates)
-                    .CreateAsync(sale.Sale, entry.StaffId, new SaleOptions(entry.Offline, sale.LocalNumber), ct);
+                    .CreateAsync(sale.Sale, entry.StaffId, new SaleOptions(entry.Offline, sale.LocalNumber, entry.Offline ? sale.Prices : null), ct);
             }
 
             case SyncOpKinds.StockIn:
@@ -117,6 +117,9 @@ internal static class LocalOperations
                 throw new DomainException("invalid_operation", $"Unknown operation '{entry.Kind}'.");
         }
     }
+
+    /// <summary>The same rule as the server: an operation made offline keeps the price this station charged.</summary>
+    private static PinnedPrice? Pinned(OutboxEntry entry, PinnedPrice? price) => entry.Offline ? price : null;
 
     public static T Read<T>(JsonElement payload) =>
         payload.Deserialize<T>(GymJson.Options) ?? throw new DomainException("invalid_operation", "The operation has no data.");

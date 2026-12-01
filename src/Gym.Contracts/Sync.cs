@@ -99,14 +99,23 @@ public sealed record SyncChangedEvent(long At);
 
 // The operation payloads.
 
+/// <summary>
+/// The price a station charged (its price at that moment). The server keeps it for an operation made offline, so the money
+/// recorded is the money taken, even when the admin changed the price before the operation reached the server.
+/// </summary>
+public sealed record PinnedPrice(decimal Price, Currency Currency);
+
+/// <summary>The price of one item of a sale made on a station (see <see cref="PinnedPrice"/>).</summary>
+public sealed record SaleLinePrice(int ProductId, decimal UnitPrice, Currency Currency);
+
 /// <summary>New member made on a station: the member id and QR code come from the station (the QR works at once).</summary>
-public sealed record MemberCreateOp(Guid MemberId, string QrCode, CreateMemberRequest Member);
+public sealed record MemberCreateOp(Guid MemberId, string QrCode, CreateMemberRequest Member, PinnedPrice? Price = null);
 
 /// <summary>An edit of the member data. <see cref="BaseVersion"/>: the version of the member row the station edited.</summary>
 public sealed record MemberUpdateOp(Guid MemberId, UpdateMemberRequest Member, long? BaseVersion = null);
 
 /// <summary>A renewal. <see cref="ExpectedStart"/>: the start the station showed (another renewal first changes it).</summary>
-public sealed record MemberRenewOp(Guid MemberId, int PlanId, PaymentRequest? Payment = null, DateOnly? ExpectedStart = null);
+public sealed record MemberRenewOp(Guid MemberId, int PlanId, PaymentRequest? Payment = null, DateOnly? ExpectedStart = null, PinnedPrice? Price = null);
 
 /// <summary>A new QR code made on the station.</summary>
 public sealed record MemberQrOp(Guid MemberId, string QrCode);
@@ -116,10 +125,10 @@ public sealed record MemberPhotoOp(Guid MemberId, string ContentType, byte[] Dat
 
 public sealed record TrainerLinkOp(Guid TrainerId, Guid MemberId);
 
-public sealed record TrainerServiceOp(Guid TrainerId, int Months, PaymentRequest? Payment = null, DateOnly? ExpectedStart = null);
+public sealed record TrainerServiceOp(Guid TrainerId, int Months, PaymentRequest? Payment = null, DateOnly? ExpectedStart = null, PinnedPrice? Price = null);
 
 /// <summary>A sale with the station's receipt number (<see cref="LocalNumber"/>, printed at once).</summary>
-public sealed record SaleCreateOp(CreateSaleRequest Sale, string? LocalNumber = null);
+public sealed record SaleCreateOp(CreateSaleRequest Sale, string? LocalNumber = null, IReadOnlyList<SaleLinePrice>? Prices = null);
 
 /// <summary>A stock correction. Offline the station sends the change it computed (<see cref="StockAdjustmentRequest.Delta"/>).</summary>
 public sealed record StockAdjustOp(StockAdjustmentRequest Adjustment);
