@@ -93,6 +93,63 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.ToTable("check_ins", (string)null);
                 });
 
+            modelBuilder.Entity("Gym.Domain.CurrencyChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<int>("ChangedById")
+                        .HasColumnType("integer")
+                        .HasColumnName("changed_by_id");
+
+                    b.Property<string>("FromCurrency")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("from_currency");
+
+                    b.Property<int>("PlansConverted")
+                        .HasColumnType("integer")
+                        .HasColumnName("plans_converted");
+
+                    b.Property<int>("ProductsConverted")
+                        .HasColumnType("integer")
+                        .HasColumnName("products_converted");
+
+                    b.Property<decimal>("SypPerUsd")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("syp_per_usd");
+
+                    b.Property<string>("ToCurrency")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("to_currency");
+
+                    b.HasKey("Id")
+                        .HasName("pk_currency_changes");
+
+                    b.HasIndex("ChangedAt")
+                        .HasDatabaseName("ix_currency_changes_changed_at");
+
+                    b.HasIndex("ChangedById")
+                        .HasDatabaseName("ix_currency_changes_changed_by_id");
+
+                    b.ToTable("currency_changes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_currency_changes_rate", "syp_per_usd > 0");
+                        });
+                });
+
             modelBuilder.Entity("Gym.Domain.ExchangeRate", b =>
                 {
                     b.Property<int>("Id")
@@ -113,6 +170,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.Property<int>("EnteredById")
                         .HasColumnType("integer")
                         .HasColumnName("entered_by_id");
+
+                    b.Property<bool>("Kept")
+                        .HasColumnType("boolean")
+                        .HasColumnName("kept");
 
                     b.Property<decimal>("SypPerUsd")
                         .HasPrecision(14, 2)
@@ -146,6 +207,14 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.Property<int>("ExpiringSoonDays")
                         .HasColumnType("integer")
                         .HasColumnName("expiring_soon_days");
+
+                    b.Property<string>("InputCurrency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasDefaultValue("Usd")
+                        .HasColumnName("input_currency");
 
                     b.Property<decimal>("PrivateTrainingMonthlyFee")
                         .HasPrecision(14, 2)
@@ -181,6 +250,7 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         {
                             Id = 1,
                             ExpiringSoonDays = 3,
+                            InputCurrency = "Usd",
                             PrivateTrainingMonthlyFee = 25m,
                             SypRoundingStep = 1,
                             UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
@@ -329,6 +399,14 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(14,2)")
                         .HasColumnName("price");
 
+                    b.Property<string>("PriceCurrency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasDefaultValue("Usd")
+                        .HasColumnName("price_currency");
+
                     b.HasKey("Id")
                         .HasName("pk_plans");
 
@@ -386,6 +464,14 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasPrecision(14, 2)
                         .HasColumnType("numeric(14,2)")
                         .HasColumnName("price");
+
+                    b.Property<string>("PriceCurrency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasDefaultValue("Usd")
+                        .HasColumnName("price_currency");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -490,6 +576,14 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(14,2)")
                         .HasColumnName("paid_amount");
 
+                    b.Property<string>("PriceCurrency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasDefaultValue("Usd")
+                        .HasColumnName("price_currency");
+
                     b.Property<int?>("ShiftId")
                         .HasColumnType("integer")
                         .HasColumnName("shift_id");
@@ -581,6 +675,14 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CashCurrency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasDefaultValue("Usd")
+                        .HasColumnName("cash_currency");
 
                     b.Property<int>("CashierId")
                         .HasColumnType("integer")
@@ -877,6 +979,14 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("plan_id");
 
+                    b.Property<string>("PriceCurrency")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasDefaultValue("Usd")
+                        .HasColumnName("price_currency");
+
                     b.Property<decimal>("PricePaid")
                         .HasPrecision(14, 2)
                         .HasColumnType("numeric(14,2)")
@@ -928,6 +1038,18 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.Navigation("Member");
 
                     b.Navigation("Staff");
+                });
+
+            modelBuilder.Entity("Gym.Domain.CurrencyChange", b =>
+                {
+                    b.HasOne("Gym.Domain.StaffMember", "ChangedBy")
+                        .WithMany()
+                        .HasForeignKey("ChangedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_currency_changes_staff_changed_by_id");
+
+                    b.Navigation("ChangedBy");
                 });
 
             modelBuilder.Entity("Gym.Domain.ExchangeRate", b =>
