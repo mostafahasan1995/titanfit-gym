@@ -7,6 +7,7 @@ internal sealed class MemberConfiguration : IEntityTypeConfiguration<Member>
     public void Configure(EntityTypeBuilder<Member> b)
     {
         b.ToTable("members");
+        b.HasRowVersion();
         b.HasKey(m => m.Id);
         b.Property(m => m.Id).ValueGeneratedNever();
 
@@ -48,6 +49,7 @@ internal sealed class PlanConfiguration : IEntityTypeConfiguration<Plan>
             t.HasCheckConstraint("ck_plans_months", "months >= 1");
             t.HasCheckConstraint("ck_plans_price", "price >= 0");
         });
+        b.HasRowVersion();
         b.HasKey(p => p.Id);
         b.Property(p => p.PriceCurrency).HasConversion<string>().HasMaxLength(8).HasDefaultValue(Currency.Usd).HasSentinel((Currency)(-1));
     }
@@ -63,6 +65,7 @@ internal sealed class SubscriptionConfiguration : IEntityTypeConfiguration<Subsc
             t.HasCheckConstraint("ck_subscriptions_dates", "end_date > start_date");
             t.HasCheckConstraint("ck_subscriptions_price", "price_paid >= 0");
         });
+        b.HasRowVersion();
         b.HasKey(s => s.Id);
         b.Property(s => s.Kind).HasConversion<string>().HasMaxLength(32);
         b.Property(s => s.Currency).HasConversion<string>().HasMaxLength(8).HasDefaultValue(Currency.Usd).HasSentinel((Currency)(-1));
@@ -82,6 +85,7 @@ internal sealed class CheckInConfiguration : IEntityTypeConfiguration<CheckIn>
     public void Configure(EntityTypeBuilder<CheckIn> b)
     {
         b.ToTable("check_ins");
+        b.HasRowVersion();
         b.HasKey(c => c.Id);
         b.Property(c => c.Station).HasMaxLength(CheckIn.StationMaxLength);
         b.Property(c => c.ScannedValue).HasMaxLength(CheckIn.ScannedValueMaxLength);
@@ -107,6 +111,7 @@ internal sealed class SettingsConfiguration : IEntityTypeConfiguration<GymSettin
             t.HasCheckConstraint("ck_settings_private_training_fee", "private_training_monthly_fee >= 0");
             t.HasCheckConstraint("ck_settings_syp_rounding_step", "syp_rounding_step >= 1");
         });
+        b.HasRowVersion();
         b.Property(s => s.SypRoundingStep).HasDefaultValue(CurrencyRules.DefaultSypRoundingStep).HasSentinel(0);
         b.Property(s => s.InputCurrency).HasConversion<string>().HasMaxLength(8).HasDefaultValue(Currency.Usd).HasSentinel((Currency)(-1));
         b.HasKey(s => s.Id);
@@ -128,6 +133,7 @@ internal sealed class ExchangeRateConfiguration : IEntityTypeConfiguration<Excha
     public void Configure(EntityTypeBuilder<ExchangeRate> b)
     {
         b.ToTable("exchange_rates", t => t.HasCheckConstraint("ck_exchange_rates_rate", "syp_per_usd > 0"));
+        b.HasRowVersion();
         b.HasKey(r => r.Id);
         b.HasOne(r => r.EnteredBy).WithMany().HasForeignKey(r => r.EnteredById).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(r => r.EnteredAt);
@@ -140,6 +146,7 @@ internal sealed class CurrencyChangeConfiguration : IEntityTypeConfiguration<Cur
     public void Configure(EntityTypeBuilder<CurrencyChange> b)
     {
         b.ToTable("currency_changes", t => t.HasCheckConstraint("ck_currency_changes_rate", "syp_per_usd > 0"));
+        b.HasRowVersion();
         b.HasKey(c => c.Id);
         b.Property(c => c.FromCurrency).HasConversion<string>().HasMaxLength(8);
         b.Property(c => c.ToCurrency).HasConversion<string>().HasMaxLength(8);

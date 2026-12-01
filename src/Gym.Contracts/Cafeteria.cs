@@ -75,7 +75,12 @@ public sealed record ReceiptDto(
     Currency Currency = Currency.Usd,
     decimal PaidAmount = 0,
     decimal? ExchangeRate = null,
-    Currency PriceCurrency = Currency.Usd);
+    Currency PriceCurrency = Currency.Usd,
+    string? LocalNumber = null)
+{
+    /// <summary>True while the official receipt number is not known yet (a sale made offline on this station).</summary>
+    public bool IsProvisional => Number <= 0;
+}
 
 public sealed record SaleSummaryDto(
     long Id,
@@ -88,7 +93,12 @@ public sealed record SaleSummaryDto(
     int ItemCount,
     Currency Currency = Currency.Usd,
     decimal PaidAmount = 0,
-    Currency PriceCurrency = Currency.Usd);
+    Currency PriceCurrency = Currency.Usd,
+    string? LocalNumber = null)
+{
+    /// <summary>True while the official receipt number is not known yet (a sale made offline on this station).</summary>
+    public bool IsProvisional => Number <= 0;
+}
 
 public sealed record OpenShiftRequest(string Station, decimal OpeningCash = 0);
 

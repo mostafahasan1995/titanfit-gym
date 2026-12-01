@@ -39,7 +39,9 @@ public sealed class ProductService(GymDbContext db, GymClock clock, SettingsServ
         {
             var term = text.Trim();
             var pattern = "%" + Guard.EscapeLike(term) + "%";
-            query = query.Where(p => EF.Functions.ILike(p.NameEn, pattern) || EF.Functions.ILike(p.NameAr, pattern) || p.Barcode == term);
+            query = db.IsSqlite
+                ? query.Where(p => EF.Functions.Like(p.NameEn, pattern, "\\") || EF.Functions.Like(p.NameAr, pattern, "\\") || p.Barcode == term)
+                : query.Where(p => EF.Functions.ILike(p.NameEn, pattern) || EF.Functions.ILike(p.NameAr, pattern) || p.Barcode == term);
         }
 
         return await ToDtosAsync(query.OrderBy(p => p.Category!.SortOrder).ThenBy(p => p.NameEn), ct);

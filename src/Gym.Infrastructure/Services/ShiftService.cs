@@ -10,7 +10,7 @@ public sealed class ShiftService(GymDbContext db, GymClock clock, SettingsServic
         var station = Guard.Required(request.Station, "Station", CheckIn.StationMaxLength);
         var currency = await settings.GetInputCurrencyAsync(ct);
         var openingCash = CurrencyRules.CheckAmount(request.OpeningCash, currency, "Opening cash");
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await using var transaction = await Transactions.BeginAsync(db, ct);
         await LockCashierAsync(db, cashierId, ct);
         var shift = await db.Shifts.FirstOrDefaultAsync(s => s.CashierId == cashierId && s.ClosedAt == null, ct);
         if (shift is null)
@@ -26,7 +26,9 @@ public sealed class ShiftService(GymDbContext db, GymClock clock, SettingsServic
 
     /// <summary>Locks the cashier's staff row until the transaction ends (serializes his shift opening).</summary>
     internal static Task LockCashierAsync(GymDbContext db, int cashierId, CancellationToken ct) =>
-        db.Database.ExecuteSqlAsync($"SELECT 1 FROM staff WHERE id = {cashierId} FOR UPDATE", ct);
+        Locks.IsPostgres(db)
+            ? db.Database.ExecuteSqlAsync($"SELECT 1 FROM staff WHERE id = {cashierId} FOR UPDATE", ct)
+            : Task.CompletedTask;
 
     public async Task<ShiftDto?> GetCurrentAsync(int cashierId, CancellationToken ct = default) =>
         await Project(db.Shifts.AsNoTracking().Where(s => s.CashierId == cashierId && s.ClosedAt == null)).FirstOrDefaultAsync(ct);

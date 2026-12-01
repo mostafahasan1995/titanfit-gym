@@ -4,11 +4,22 @@ namespace Gym.Domain;
 public class Sale
 {
     public const int MaxLineQuantity = 10_000;
+    public const int LocalNumberMaxLength = 32;
 
     public long Id { get; set; }
 
-    /// <summary>Receipt number from a database sequence.</summary>
+    /// <summary>
+    /// The official receipt number from the server's database sequence. On a station's local database a sale made offline
+    /// has a provisional negative number until the server's copy arrives.
+    /// </summary>
     public long Number { get; set; }
+
+    /// <summary>
+    /// The station's own receipt number (e.g. <c>7KQ2-00042</c>: the station code and its counter), given at once on the
+    /// cafeteria PC, also offline, and printed on an offline receipt. The server keeps it, so the official
+    /// <see cref="Number"/> stays linked to the printed one. Null for a sale made without a station number.
+    /// </summary>
+    public string? LocalNumber { get; set; }
 
     public string Station { get; set; } = "";
 

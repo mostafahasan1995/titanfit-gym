@@ -8,6 +8,15 @@ public sealed class GymClock(TimeProvider time)
 {
     public DateTime UtcNow => time.GetUtcNow().UtcDateTime;
 
+    /// <summary>The gym's time zone (the server's or the station PC's local time zone).</summary>
+    public TimeZoneInfo LocalTimeZone => time.LocalTimeZone;
+
+    /// <summary>
+    /// A clock stopped at <paramref name="utc"/> in the same time zone: an operation made on a station (maybe offline)
+    /// is applied as of the moment it was made ("today" for a renewal, the time of a check-in or sale).
+    /// </summary>
+    public GymClock At(DateTime utc) => new(new PinnedTimeProvider(DateTime.SpecifyKind(utc, DateTimeKind.Utc), time.LocalTimeZone));
+
     public DateTime LocalNow => ToLocal(UtcNow);
 
     public DateOnly Today => DateOnly.FromDateTime(LocalNow);
@@ -53,4 +62,12 @@ public sealed class GymClock(TimeProvider time)
 
         return (StartOfDayUtc(from), StartOfDayUtc(to.AddDays(1)));
     }
+}
+
+/// <summary>A time provider that always says the same instant (see <see cref="GymClock.At"/>).</summary>
+public sealed class PinnedTimeProvider(DateTime utc, TimeZoneInfo zone) : TimeProvider
+{
+    public override TimeZoneInfo LocalTimeZone => zone;
+
+    public override DateTimeOffset GetUtcNow() => new(DateTime.SpecifyKind(utc, DateTimeKind.Utc));
 }

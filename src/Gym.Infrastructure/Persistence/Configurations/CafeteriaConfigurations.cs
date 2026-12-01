@@ -7,6 +7,7 @@ internal sealed class ProductCategoryConfiguration : IEntityTypeConfiguration<Pr
     public void Configure(EntityTypeBuilder<ProductCategory> b)
     {
         b.ToTable("product_categories");
+        b.HasRowVersion();
         b.HasKey(c => c.Id);
         b.Property(c => c.NameEn).HasMaxLength(ProductCategory.NameMaxLength);
         b.Property(c => c.NameAr).HasMaxLength(ProductCategory.NameMaxLength);
@@ -22,6 +23,7 @@ internal sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             t.HasCheckConstraint("ck_products_price", "price >= 0");
             t.HasCheckConstraint("ck_products_min_stock", "min_stock >= 0");
         });
+        b.HasRowVersion();
         b.HasKey(p => p.Id);
         b.Property(p => p.NameEn).HasMaxLength(Product.NameMaxLength);
         b.Property(p => p.NameAr).HasMaxLength(Product.NameMaxLength);
@@ -37,6 +39,7 @@ internal sealed class StockMovementConfiguration : IEntityTypeConfiguration<Stoc
     public void Configure(EntityTypeBuilder<StockMovement> b)
     {
         b.ToTable("stock_movements", t => t.HasCheckConstraint("ck_stock_movements_quantity", "quantity <> 0"));
+        b.HasRowVersion();
         b.HasKey(m => m.Id);
         b.Property(m => m.Type).HasConversion<string>().HasMaxLength(32);
         b.Property(m => m.Note).HasMaxLength(StockMovement.NoteMaxLength);
@@ -52,9 +55,12 @@ internal sealed class SaleConfiguration : IEntityTypeConfiguration<Sale>
     public void Configure(EntityTypeBuilder<Sale> b)
     {
         b.ToTable("sales", t => t.HasCheckConstraint("ck_sales_total", "total >= 0"));
+        b.HasRowVersion();
         b.HasKey(s => s.Id);
         b.Property(s => s.Number).HasDefaultValueSql($"nextval('{GymDbContext.SaleNumberSequence}')");
         b.HasIndex(s => s.Number).IsUnique().HasDatabaseName("ux_sales_number");
+        b.Property(s => s.LocalNumber).HasMaxLength(Sale.LocalNumberMaxLength);
+        b.HasIndex(s => s.LocalNumber);
         b.Property(s => s.Station).HasMaxLength(CheckIn.StationMaxLength);
         b.Property(s => s.Currency).HasConversion<string>().HasMaxLength(8).HasDefaultValue(Currency.Usd).HasSentinel((Currency)(-1));
         b.Property(s => s.PriceCurrency).HasConversion<string>().HasMaxLength(8).HasDefaultValue(Currency.Usd).HasSentinel((Currency)(-1));
@@ -70,6 +76,7 @@ internal sealed class SaleLineConfiguration : IEntityTypeConfiguration<SaleLine>
     public void Configure(EntityTypeBuilder<SaleLine> b)
     {
         b.ToTable("sale_lines", t => t.HasCheckConstraint("ck_sale_lines_quantity", "quantity > 0"));
+        b.HasRowVersion();
         b.HasKey(l => l.Id);
         b.HasOne(l => l.Product).WithMany().HasForeignKey(l => l.ProductId).OnDelete(DeleteBehavior.Restrict);
     }
@@ -80,6 +87,7 @@ internal sealed class ShiftConfiguration : IEntityTypeConfiguration<Shift>
     public void Configure(EntityTypeBuilder<Shift> b)
     {
         b.ToTable("shifts");
+        b.HasRowVersion();
         b.HasKey(s => s.Id);
         b.Property(s => s.Station).HasMaxLength(CheckIn.StationMaxLength);
         b.Property(s => s.Note).HasMaxLength(Shift.NoteMaxLength);

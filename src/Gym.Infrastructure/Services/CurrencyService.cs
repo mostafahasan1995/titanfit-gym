@@ -20,7 +20,7 @@ public sealed class CurrencyService(GymDbContext db, GymClock clock)
     {
         ArgumentNullException.ThrowIfNull(request);
         var to = Guard.Defined(request.InputCurrency, "Currency");
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await using var transaction = await Transactions.BeginAsync(db, ct);
 
         // The settings row stays locked until the end: one change at a time, and the prices are all old or all new.
         var settings = (await db.Settings.FromSql($"SELECT * FROM settings WHERE id = {GymSettings.SingletonId} FOR UPDATE").ToListAsync(ct))

@@ -30,12 +30,19 @@ public sealed class StockService(GymDbContext db, GymClock clock)
     }
 
     /// <summary>Corrects the stock by a change or to a counted quantity. The stock cannot go below zero.</summary>
-    public async Task<StockLevelDto> AdjustAsync(StockAdjustmentRequest request, int staffId, CancellationToken ct = default)
+    public Task<StockLevelDto> AdjustAsync(StockAdjustmentRequest request, int staffId, CancellationToken ct = default) =>
+        AdjustAsync(request, staffId, allowNegative: false, ct);
+
+    /// <summary>
+    /// Corrects the stock. <paramref name="allowNegative"/>: a change made offline on a cafeteria PC (the stock may end
+    /// below zero; the admin gets an alert).
+    /// </summary>
+    public async Task<StockLevelDto> AdjustAsync(StockAdjustmentRequest request, int staffId, bool allowNegative, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         var note = Guard.Optional(request.Note, "Note", StockMovement.NoteMaxLength);
 
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await using var transaction = await Transactions.BeginAsync(db, ct);
         var products = await LockProductsAsync([request.ProductId], ct);
         if (products.Count == 0)
         {
@@ -43,7 +50,7 @@ public sealed class StockService(GymDbContext db, GymClock clock)
         }
 
         var current = (await CurrentStockAsync([request.ProductId], ct)).GetValueOrDefault(request.ProductId);
-        var delta = StockRules.AdjustmentDelta(current, request.Delta, request.CountedQuantity);
+        var delta = StockRules.AdjustmentDelta(current, request.Delta, request.CountedQuantity, allowNegative);
         if (delta != 0)
         {
             db.StockMovements.Add(new StockMovement
@@ -109,7 +116,9 @@ public sealed class StockService(GymDbContext db, GymClock clock)
     /// Stock read after this sees every sale committed before.
     /// </summary>
     internal Task<List<Product>> LockProductsAsync(int[] productIds, CancellationToken ct) =>
-        db.Products.FromSql($"SELECT * FROM products WHERE id = ANY({productIds}) ORDER BY id FOR UPDATE").ToListAsync(ct);
+        Locks.IsPostgres(db)
+            ? db.Products.FromSql($"SELECT * FROM products WHERE id = ANY({productIds}) ORDER BY id FOR UPDATE").ToListAsync(ct)
+            : db.Products.Where(p => productIds.Contains(p.Id)).OrderBy(p => p.Id).ToListAsync(ct);
 
     internal Task<Dictionary<int, int>> CurrentStockAsync(IReadOnlyCollection<int> productIds, CancellationToken ct)
     {

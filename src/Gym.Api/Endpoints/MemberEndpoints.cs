@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Gym.Api.Auth;
 using Gym.Api.Live;
 using Gym.Infrastructure.Storage;
+using Gym.Infrastructure.Sync;
 
 namespace Gym.Api.Endpoints;
 
@@ -24,9 +25,10 @@ internal static class MemberEndpoints
             return Results.Created($"/api/members/{member.Id}", member);
         });
 
-        members.MapPut("/{id:guid}", async (Guid id, UpdateMemberRequest request, MemberService service, LiveUpdates live, CancellationToken ct) =>
+        // An online edit (Admin app or a station's request); it goes into the member's change log.
+        members.MapPut("/{id:guid}", async (Guid id, UpdateMemberRequest request, ClaimsPrincipal user, MemberEditService edits, LiveUpdates live, CancellationToken ct) =>
         {
-            var member = await service.UpdateAsync(id, request, ct);
+            var member = await edits.UpdateOnlineAsync(id, request, user.StaffId(), user.IsAdmin() ? "Admin" : null, ct);
             await live.MemberChangedAsync(id, MemberChangeKind.Updated);
             return member;
         });
@@ -39,6 +41,10 @@ internal static class MemberEndpoints
         });
 
         members.MapGet("/{id:guid}/subscriptions", (Guid id, MemberService service, CancellationToken ct) => service.GetSubscriptionsAsync(id, ct));
+
+        // The member data change log (every edit, also the ones a later edit on another PC replaced). Admin only.
+        members.MapGet("/{id:guid}/changes", (Guid id, AlertService alerts, CancellationToken ct) => alerts.MemberChangesAsync(id, ct))
+            .RequireAuthorization(Policies.Admin);
 
         // A new random code; the old QR stops working at once.
         members.MapPost("/{id:guid}/qr-code", async (Guid id, MemberService service, LiveUpdates live, CancellationToken ct) =>

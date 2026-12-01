@@ -12,7 +12,7 @@ namespace Gym.Client;
 /// Set <see cref="HttpClient.BaseAddress"/> to the server, e.g. <c>http://admin-pc:5080/</c>. After
 /// <see cref="LoginAsync"/> the token is sent with every request. Errors throw <see cref="GymApiException"/>.
 /// </summary>
-public sealed class GymApiClient(HttpClient http) : IGymApi
+public sealed class GymApiClient(HttpClient http) : IGymApi, ISyncTransport
 {
     /// <summary>The bearer token of the logged-in staff member, or null.</summary>
     public string? AccessToken { get; set; }
@@ -294,6 +294,25 @@ public sealed class GymApiClient(HttpClient http) : IGymApi
 
     public Task<BackupSettingsDto> UpdateBackupSettingsAsync(SaveBackupSettingsRequest request, CancellationToken ct = default) =>
         SendAsync<BackupSettingsDto>(HttpMethod.Put, "api/backups/settings", request, ct);
+
+    // Alerts and the member change log
+
+    public Task<IReadOnlyList<AlertDto>> GetAlertsAsync(bool includeResolved = false, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<AlertDto>>("api/alerts" + Query(("all", includeResolved)), ct);
+
+    public Task ResolveAlertAsync(long id, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, FormattableString.Invariant($"api/alerts/{id}/resolve"), null, ct);
+
+    public Task<IReadOnlyList<MemberChangeDto>> GetMemberChangesAsync(Guid memberId, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<MemberChangeDto>>($"api/members/{memberId}/changes", ct);
+
+    // Sync (stations)
+
+    public Task<SyncChangesDto> GetSyncChangesAsync(string scope, long since, int limit, CancellationToken ct = default) =>
+        GetAsync<SyncChangesDto>("api/sync/changes" + Query(("scope", scope), ("since", since), ("limit", limit)), ct);
+
+    public Task<SyncPushResponse> PushSyncAsync(SyncPushRequest request, CancellationToken ct = default) =>
+        PostAsync<SyncPushResponse>("api/sync/push", request, ct);
 
     // Plumbing
 

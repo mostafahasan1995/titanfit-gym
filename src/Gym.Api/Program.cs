@@ -35,6 +35,7 @@ builder.Services.AddExceptionHandler<GymExceptionHandler>();
 builder.Services.AddGymAuth();
 builder.Services.AddSignalR().AddJsonProtocol(options => GymJson.Configure(options.PayloadSerializerOptions));
 builder.Services.AddSingleton<LiveUpdates>();
+builder.Services.AddSingleton<WriteGate>();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -48,6 +49,11 @@ if (app.Environment.IsDevelopment())
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Writes one at a time (the stations' change feed relies on it), then "SyncChanged" to the stations.
+var writeGate = app.Services.GetRequiredService<WriteGate>();
+var liveUpdates = app.Services.GetRequiredService<LiveUpdates>();
+app.Use((context, next) => writeGate.InvokeAsync(context, () => next(context), liveUpdates));
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok", version = AppVersion.Current })).AllowAnonymous();
 app.MapGymApi();

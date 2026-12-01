@@ -22,6 +22,10 @@ public sealed class LiveUpdates(IHubContext<GymHub, IGymHubClient> hub, ILogger<
 
     public Task ExchangeRateChangedAsync(ExchangeRateStatusDto status) => SendAsync(clients => clients.ExchangeRateChanged(status));
 
+    /// <summary>Any write on the server: the stations pull the changes into their local database.</summary>
+    public Task SyncChangedAsync() =>
+        SendAsync(clients => clients.SyncChanged(new SyncChangedEvent(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())));
+
     private async Task SendAsync(Func<IGymHubClient, Task> send)
     {
         try

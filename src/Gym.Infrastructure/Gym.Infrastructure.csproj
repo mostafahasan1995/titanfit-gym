@@ -19,6 +19,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Gym.IntegrationTests" />
+    <InternalsVisibleTo Include="Gym.Station" />
+    <InternalsVisibleTo Include="Gym.Tests" />
   </ItemGroup>
 
 </Project>

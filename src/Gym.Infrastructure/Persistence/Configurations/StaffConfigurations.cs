@@ -7,6 +7,7 @@ internal sealed class StaffMemberConfiguration : IEntityTypeConfiguration<StaffM
     public void Configure(EntityTypeBuilder<StaffMember> b)
     {
         b.ToTable("staff");
+        b.HasRowVersion();
         b.HasKey(s => s.Id);
         b.Property(s => s.FullName).HasMaxLength(StaffMember.NameMaxLength);
         b.Property(s => s.Phone).HasMaxLength(Member.PhoneMaxLength);

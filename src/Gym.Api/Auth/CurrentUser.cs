@@ -11,4 +11,10 @@ internal static class CurrentUser
             : throw new InvalidOperationException("The request has no logged-in staff member.");
 
     public static bool IsAdmin(this ClaimsPrincipal user) => user.IsInRole(GymRoles.Admin);
+
+    /// <summary>The login's role (from the token).</summary>
+    public static StaffRole Role(this ClaimsPrincipal user) =>
+        Enum.TryParse<StaffRole>(user.FindFirstValue(GymClaims.Role), out var role)
+            ? role
+            : throw new InvalidOperationException("The request has no role.");
 }

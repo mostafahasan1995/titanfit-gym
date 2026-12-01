@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore.Infrastructure;
+
 namespace Gym.Infrastructure.Persistence;
 
 public static class GymDbContextOptions
@@ -14,6 +16,7 @@ public static class GymDbContextOptions
             .UseNpgsql(
                 string.IsNullOrWhiteSpace(connectionString) ? PlaceholderConnectionString : connectionString,
                 npgsql => npgsql.MigrationsHistoryTable(MigrationsHistoryTable))
-            .UseSnakeCaseNamingConvention();
+            .UseSnakeCaseNamingConvention()
+            .ReplaceService<IModelCacheKeyFactory, GymModelCacheKeyFactory>();
     }
 }

@@ -70,8 +70,11 @@ public static class StockRules
         }
     }
 
-    /// <summary>Validates an adjustment and returns the quantity delta to store.</summary>
-    public static int AdjustmentDelta(int currentStock, int? delta, int? countedQuantity)
+    /// <summary>
+    /// Validates an adjustment and returns the quantity delta to store. <paramref name="allowNegative"/>: a change made
+    /// offline on a cafeteria PC may leave the stock below zero (the owner's rule for offline work; the admin is alerted).
+    /// </summary>
+    public static int AdjustmentDelta(int currentStock, int? delta, int? countedQuantity, bool allowNegative = false)
     {
         if (delta.HasValue == countedQuantity.HasValue)
         {
@@ -79,7 +82,7 @@ public static class StockRules
         }
 
         var change = countedQuantity.HasValue ? countedQuantity.Value - currentStock : delta.GetValueOrDefault();
-        if ((long)currentStock + change < 0)
+        if (countedQuantity is < 0 || (!allowNegative && (long)currentStock + change < 0))
         {
             throw new DomainException(
                 "negative_stock",

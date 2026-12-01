@@ -217,4 +217,35 @@ public interface IGymApi
 
     /// <summary>The folder must exist and be writable on the server PC (codes <c>backup_folder_missing</c>, <c>backup_folder_not_writable</c>).</summary>
     Task<BackupSettingsDto> UpdateBackupSettingsAsync(SaveBackupSettingsRequest request, CancellationToken ct = default);
+
+    // Alerts and the member change log (Admin)
+
+    /// <summary>The admin's alerts (stations' conflicts and refused operations), newest first; by default only the open ones.</summary>
+    Task<IReadOnlyList<AlertDto>> GetAlertsAsync(bool includeResolved = false, CancellationToken ct = default);
+
+    /// <summary>Marks an alert as seen.</summary>
+    Task ResolveAlertAsync(long id, CancellationToken ct = default);
+
+    /// <summary>The member's data change log, newest first.</summary>
+    Task<IReadOnlyList<MemberChangeDto>> GetMemberChangesAsync(Guid memberId, CancellationToken ct = default);
+}
+
+/// <summary>
+/// The stations' sync with the server (docs/PLAN.md, "Local-first storage and sync"): pull the change feed, push the
+/// outbox. <see cref="GymApiClient"/> implements it.
+/// </summary>
+public interface ISyncTransport
+{
+    string? AccessToken { get; set; }
+
+    Task<SyncChangesDto> GetSyncChangesAsync(string scope, long since, int limit, CancellationToken ct = default);
+
+    Task<SyncPushResponse> PushSyncAsync(SyncPushRequest request, CancellationToken ct = default);
+
+    /// <summary>A member's photo by its server URL, or null when he has none.</summary>
+    Task<byte[]?> GetMemberPhotoAsync(Guid id, CancellationToken ct = default);
+
+    Task<LoginResponse> LoginAsync(string username, string password, CancellationToken ct = default);
+
+    Task<HealthResponse> GetHealthAsync(CancellationToken cancellationToken = default);
 }

@@ -8,9 +8,18 @@ public sealed class SalesService(GymDbContext db, GymClock clock, StockService s
 {
     public const int MaxListSize = 1000;
 
-    public async Task<ReceiptDto> CreateAsync(CreateSaleRequest request, int cashierId, CancellationToken ct = default)
+    public Task<ReceiptDto> CreateAsync(CreateSaleRequest request, int cashierId, CancellationToken ct = default) =>
+        CreateAsync(request, cashierId, SaleOptions.Online, ct);
+
+    /// <summary>
+    /// A sale. <see cref="SaleOptions.AllowNegativeStock"/>: a sale made offline on a cafeteria PC goes through even when
+    /// the other till sold the last items (the stock may go below zero; the admin gets an alert). Online sales keep the
+    /// <c>insufficient_stock</c> rule. <see cref="SaleOptions.LocalNumber"/> is the station's receipt number.
+    /// </summary>
+    public async Task<ReceiptDto> CreateAsync(CreateSaleRequest request, int cashierId, SaleOptions options, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(options);
         var station = Guard.Required(request.Station, "Station", CheckIn.StationMaxLength);
         if (request.Lines is null || request.Lines.Count == 0)
         {
@@ -29,7 +38,7 @@ public sealed class SalesService(GymDbContext db, GymClock clock, StockService s
             .ToList();
         var ids = wanted.Select(w => w.ProductId).ToArray();
 
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await using var transaction = await Transactions.BeginAsync(db, ct);
         var products = (await stock.LockProductsAsync(ids, ct)).ToDictionary(p => p.Id);
         var missing = ids.FirstOrDefault(id => !products.ContainsKey(id));
         if (missing != 0 || products.Count != ids.Length)
@@ -43,14 +52,18 @@ public sealed class SalesService(GymDbContext db, GymClock clock, StockService s
             throw new DomainException("product_inactive", $"{inactive.NameEn} is not for sale.");
         }
 
-        var available = await stock.CurrentStockAsync(ids, ct);
-        StockRules.EnsureAvailable(wanted.Select(w => (products[w.ProductId], available.GetValueOrDefault(w.ProductId), w.Quantity)));
+        if (!options.AllowNegativeStock)
+        {
+            var available = await stock.CurrentStockAsync(ids, ct);
+            StockRules.EnsureAvailable(wanted.Select(w => (products[w.ProductId], available.GetValueOrDefault(w.ProductId), w.Quantity)));
+        }
 
         // One cashier's sales run one after the other, so a first sale on two tills opens only one shift.
         await ShiftService.LockCashierAsync(db, cashierId, ct);
         var now = clock.UtcNow;
         var shift = await db.Shifts.FirstOrDefaultAsync(s => s.CashierId == cashierId && s.ClosedAt == null, ct);
-        var sale = new Sale { Station = station, CashierId = cashierId, At = now };
+        var localNumber = options.LocalNumber is { } typed ? Guard.Optional(typed, "Receipt number", Sale.LocalNumberMaxLength) : null;
+        var sale = new Sale { Station = station, CashierId = cashierId, At = now, LocalNumber = localNumber };
         foreach (var (productId, quantity) in wanted)
         {
             sale.AddLine(products[productId], quantity);
@@ -100,6 +113,7 @@ public sealed class SalesService(GymDbContext db, GymClock clock, StockService s
                 s.PaidAmount,
                 s.ExchangeRate,
                 s.PriceCurrency,
+                s.LocalNumber,
             })
             .SingleOrDefaultAsync(ct) ?? throw new NotFoundException("sale_not_found", $"Sale {id} does not exist.");
 
@@ -111,7 +125,8 @@ public sealed class SalesService(GymDbContext db, GymClock clock, StockService s
 
         return new ReceiptDto(
             sale.Id, sale.Number, sale.At, sale.Station, sale.CashierId, sale.CashierName, sale.ShiftId,
-            lines, sale.Total, sale.CashReceived, sale.CashReceived - sale.PaidAmount, sale.Currency, sale.PaidAmount, sale.ExchangeRate, sale.PriceCurrency);
+            lines, sale.Total, sale.CashReceived, sale.CashReceived - sale.PaidAmount, sale.Currency, sale.PaidAmount, sale.ExchangeRate, sale.PriceCurrency,
+            sale.LocalNumber);
     }
 
     public async Task<IReadOnlyList<SaleSummaryDto>> ListAsync(DateOnly from, DateOnly to, int? cashierId, CancellationToken ct = default)
@@ -126,7 +141,14 @@ public sealed class SalesService(GymDbContext db, GymClock clock, StockService s
         return await query
             .OrderByDescending(s => s.At).ThenByDescending(s => s.Id)
             .Take(MaxListSize)
-            .Select(s => new SaleSummaryDto(s.Id, s.Number, s.At, s.Station, s.CashierId, s.Cashier!.FullName, s.Total, s.Lines.Sum(l => l.Quantity), s.Currency, s.PaidAmount, s.PriceCurrency))
+            .Select(s => new SaleSummaryDto(
+                s.Id, s.Number, s.At, s.Station, s.CashierId, s.Cashier!.FullName, s.Total, s.Lines.Sum(l => l.Quantity), s.Currency, s.PaidAmount, s.PriceCurrency, s.LocalNumber))
             .ToListAsync(ct);
     }
+}
+
+/// <summary>How a sale is applied: online (the stock rule) or made offline on a cafeteria PC; the station's receipt number.</summary>
+public sealed record SaleOptions(bool AllowNegativeStock = false, string? LocalNumber = null)
+{
+    public static SaleOptions Online { get; } = new();
 }

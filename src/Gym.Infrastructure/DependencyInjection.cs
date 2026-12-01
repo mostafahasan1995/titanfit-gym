@@ -1,6 +1,7 @@
 using Gym.Infrastructure.Backups;
 using Gym.Infrastructure.Services;
 using Gym.Infrastructure.Storage;
+using Gym.Infrastructure.Sync;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -36,6 +37,10 @@ public static class DependencyInjection
         services.AddScoped<ShiftService>();
         services.AddScoped<DashboardService>();
         services.AddScoped<ReportService>();
+        services.AddScoped<ChangeFeedService>();
+        services.AddScoped<SyncApplyService>();
+        services.AddScoped<MemberEditService>();
+        services.AddScoped<AlertService>();
         return services;
     }
 

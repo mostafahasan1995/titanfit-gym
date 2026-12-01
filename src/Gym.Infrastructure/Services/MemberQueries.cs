@@ -23,8 +23,12 @@ internal static class MemberQueries
         };
     }
 
-    /// <summary>Matches a QR code exactly, or a name / phone / national number / member number.</summary>
-    public static IQueryable<Member> WhereMatches(this IQueryable<Member> query, string? text)
+    /// <summary>
+    /// Matches a QR code exactly, or a name / phone / national number / member number. The same search on the server
+    /// (PostgreSQL ILIKE) and on a reception PC's local database (SQLite LIKE: the names are normalized to lower case
+    /// first, and the numbers are digits, so both find the same members).
+    /// </summary>
+    public static IQueryable<Member> WhereMatches(this IQueryable<Member> query, string? text, bool sqlite = false)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -44,6 +48,15 @@ internal static class MemberQueries
         var digits = SearchText.DigitsOnly(text);
         var nationalPattern = digits.Length >= 3 ? "%" + digits + "%" : null;
         var hasMemberNo = MemberNumber.TryParse(text, out var memberNo);
+
+        if (sqlite)
+        {
+            return query.Where(m =>
+                EF.Functions.Like(m.SearchName, namePattern, "\\")
+                || (phonePattern != null && m.Phone != null && EF.Functions.Like(m.Phone, phonePattern, "\\"))
+                || (nationalPattern != null && m.NationalNo != null && EF.Functions.Like(m.NationalNo, nationalPattern, "\\"))
+                || (hasMemberNo && m.MemberNo == memberNo));
+        }
 
         return query.Where(m =>
             EF.Functions.ILike(m.SearchName, namePattern)

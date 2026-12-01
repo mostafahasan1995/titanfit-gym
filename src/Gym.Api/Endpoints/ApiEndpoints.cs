@@ -15,5 +15,6 @@ internal static class ApiEndpoints
         api.MapCafeteriaEndpoints();
         api.MapAdminEndpoints();
         api.MapBackupEndpoints();
+        api.MapSyncEndpoints();
     }
 }

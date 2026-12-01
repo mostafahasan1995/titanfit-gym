@@ -22,6 +22,8 @@ public sealed class SampleLiveConnection : ILiveConnection
 
     public event Action<ExchangeRateStatusDto>? ExchangeRateChanged;
 
+    public event Action<SyncChangedEvent>? SyncChanged;
+
     public event Action<LiveStatus>? StatusChanged;
 
     public LiveStatus Status { get; private set; } = LiveStatus.Offline;
@@ -59,4 +61,6 @@ public sealed class SampleLiveConnection : ILiveConnection
     public void PublishSettingsChanged(SettingsDto settings) => SettingsChanged?.Invoke(settings);
 
     public void PublishExchangeRateChanged(ExchangeRateStatusDto status) => ExchangeRateChanged?.Invoke(status);
+
+    public void PublishSyncChanged() => SyncChanged?.Invoke(new SyncChangedEvent(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
 }

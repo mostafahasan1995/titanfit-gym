@@ -20,6 +20,9 @@ public interface IGymHubClient
 
     /// <summary>The manager entered a new exchange rate (or the rounding step changed).</summary>
     Task ExchangeRateChanged(ExchangeRateStatusDto status);
+
+    /// <summary>Data changed on the server (any write): the stations pull the changes into their local database.</summary>
+    Task SyncChanged(SyncChangedEvent change);
 }
 
 public static class GymHubRoute

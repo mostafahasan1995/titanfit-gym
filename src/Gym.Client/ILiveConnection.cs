@@ -39,6 +39,9 @@ public interface ILiveConnection : IAsyncDisposable
     /// <summary>A new exchange rate was entered (or the rounding step changed).</summary>
     event Action<ExchangeRateStatusDto>? ExchangeRateChanged;
 
+    /// <summary>Data changed on the server (any write): a station pulls the changes into its local database.</summary>
+    event Action<SyncChangedEvent>? SyncChanged;
+
     /// <summary>Raised when <see cref="Status"/> changes.</summary>
     event Action<LiveStatus>? StatusChanged;
 

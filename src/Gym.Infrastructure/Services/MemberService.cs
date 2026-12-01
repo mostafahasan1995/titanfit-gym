@@ -5,15 +5,23 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
 {
     public const int MaxPrivateServiceMonths = 36;
 
-    public async Task<MemberDto> CreateAsync(CreateMemberRequest request, int staffId, CancellationToken ct = default)
+    public Task<MemberDto> CreateAsync(CreateMemberRequest request, int staffId, CancellationToken ct = default) =>
+        CreateAsync(request, staffId, null, null, ct);
+
+    /// <summary>
+    /// A new member. A station gives the member's id and QR code itself (<paramref name="id"/>, <paramref name="qrCode"/>):
+    /// the QR works at once, also offline; the member number comes from the server.
+    /// </summary>
+    public async Task<MemberDto> CreateAsync(CreateMemberRequest request, int staffId, Guid? id, string? qrCode, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         var now = clock.UtcNow;
+        var code = MemberQrCode.Normalize(qrCode);
         var member = new Member
         {
-            Id = Guid.CreateVersion7(),
+            Id = id ?? Guid.CreateVersion7(),
             Type = Guard.Defined(request.Type, "Member type"),
-            QrCode = MemberQrCode.Generate(),
+            QrCode = MemberQrCode.IsWellFormed(code) ? code : MemberQrCode.Generate(),
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -91,7 +99,7 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
         var today = clock.Today;
         var threshold = await settings.GetExpiringSoonDaysAsync(ct);
 
-        var query = db.Members.AsNoTracking().WhereMatches(text);
+        var query = db.Members.AsNoTracking().WhereMatches(text, db.IsSqlite);
         if (type is { } memberType)
         {
             query = query.Where(m => m.Type == memberType);
@@ -146,10 +154,22 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
             .ToListAsync(ct);
     }
 
-    public async Task<QrCodeResponse> ReissueQrCodeAsync(Guid id, CancellationToken ct = default)
+    public Task<QrCodeResponse> ReissueQrCodeAsync(Guid id, CancellationToken ct = default) => ReissueQrCodeAsync(id, null, ct);
+
+    /// <summary>A new QR code: the one a station made (<paramref name="code"/>), or a new random one.</summary>
+    public async Task<QrCodeResponse> ReissueQrCodeAsync(Guid id, string? code, CancellationToken ct = default)
     {
         var member = await FindAsync(id, ct);
-        member.ReissueQrCode();
+        var wanted = MemberQrCode.Normalize(code);
+        if (MemberQrCode.IsWellFormed(wanted))
+        {
+            member.QrCode = wanted;
+        }
+        else
+        {
+            member.ReissueQrCode();
+        }
+
         member.UpdatedAt = clock.UtcNow;
         await db.SaveChangesOrConflictAsync(ct);
         return new QrCodeResponse(member.QrCode);
@@ -248,11 +268,13 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
     private async Task<SubscriptionDto> AddSubscriptionAsync(
         Guid memberId, SubscriptionKind kind, int months, decimal price, int? planId, int staffId, Action<Member>? check, PaymentAmount payment, CancellationToken ct)
     {
-        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await using var transaction = await Transactions.BeginAsync(db, ct);
 
         // Lock the member row: two stations renewing at the same moment chain one after the other.
-        var member = (await db.Members.FromSql($"SELECT * FROM members WHERE id = {memberId} FOR UPDATE").ToListAsync(ct))
-            .SingleOrDefault() ?? throw NotFound(memberId);
+        var member = (Locks.IsPostgres(db)
+                ? (await db.Members.FromSql($"SELECT * FROM members WHERE id = {memberId} FOR UPDATE").ToListAsync(ct)).SingleOrDefault()
+                : await db.Members.FirstOrDefaultAsync(m => m.Id == memberId, ct))
+            ?? throw NotFound(memberId);
         check?.Invoke(member);
 
         var currentEnd = await db.Subscriptions
