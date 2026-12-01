@@ -2,6 +2,7 @@ using System.Data.Common;
 using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Gym.Station;
@@ -12,9 +13,15 @@ namespace Gym.Station;
 /// </summary>
 internal static class Replica
 {
-    /// <summary>Writes rows (JSON objects from <see cref="RowCodec"/>) of one table.</summary>
-    public static async Task UpsertAsync(GymDbContext db, SyncTable table, IEnumerable<JsonElement> rows, CancellationToken ct)
+    /// <summary>
+    /// Writes rows (JSON objects from <see cref="RowCodec"/>) of one table. A column the row does not have (a row from an
+    /// older server, or a before-image saved by an older app version) gets the model's default, so a required column is
+    /// never NULL. A row with a value this app version cannot read (an enum value added by a newer server) is skipped and
+    /// counted: the sync goes on with the other rows. Returns the number of skipped rows.
+    /// </summary>
+    public static async Task<int> UpsertAsync(GymDbContext db, SyncTable table, IEnumerable<JsonElement> rows, CancellationToken ct)
     {
+        var skipped = 0;
         var columns = SyncTables.Columns(table.EntityType(db));
         var (connection, transaction) = Connection(db);
         await using var command = connection.CreateCommand();
@@ -24,18 +31,59 @@ internal static class Replica
             $"VALUES ({string.Join(", ", columns.Select((_, i) => "$p" + i.ToString(CultureInfo.InvariantCulture)))});";
         foreach (var row in rows)
         {
+            object?[] values;
+            try
+            {
+                values = columns.Select(c => ValueOf(row, c)).ToArray();
+            }
+            catch (Exception e) when (e is ArgumentException or FormatException or InvalidOperationException or JsonException or OverflowException)
+            {
+                System.Diagnostics.Trace.TraceWarning($"Station sync: a row of {table.Name} was skipped (this app version cannot read it): {e.Message}");
+                skipped++;
+                continue;
+            }
+
             command.Parameters.Clear();
             for (var i = 0; i < columns.Count; i++)
             {
                 var column = columns[i];
-                var element = row.ValueKind == JsonValueKind.Object && row.TryGetProperty(column.Name, out var found) ? found : default;
-                var value = RowCodec.Read(element, column.Property.ClrType);
                 command.Parameters.Add(column.Property.GetRelationalTypeMapping()
-                    .CreateParameter(command, "$p" + i.ToString(CultureInfo.InvariantCulture), value, column.Property.IsNullable));
+                    .CreateParameter(command, "$p" + i.ToString(CultureInfo.InvariantCulture), values[i], column.Property.IsNullable));
             }
 
             await command.ExecuteNonQueryAsync(ct);
         }
+
+        return skipped;
+    }
+
+    /// <summary>A column's value from a row; a missing (or null) value of a required column is the model's default.</summary>
+    internal static object? ValueOf(JsonElement row, SyncColumn column)
+    {
+        if (row.ValueKind == JsonValueKind.Object && row.TryGetProperty(column.Name, out var found) && found.ValueKind != JsonValueKind.Null)
+        {
+            return RowCodec.Read(found, column.Property.ClrType);
+        }
+
+        return column.Property.IsNullable ? null : ModelDefault(column.Property);
+    }
+
+    /// <summary>
+    /// The value a required column gets when it has none: the model's default value (<c>HasDefaultValue</c>), otherwise
+    /// the type's empty value ("" for text, 0, the zero time, the zero id, the first enum value).
+    /// </summary>
+    internal static object? ModelDefault(IReadOnlyProperty property)
+    {
+        if (property.GetDefaultValue() is { } configured)
+        {
+            return configured;
+        }
+
+        var type = Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType;
+        return type == typeof(string) ? ""
+            : type == typeof(byte[]) ? Array.Empty<byte>()
+            : type.IsValueType ? Activator.CreateInstance(type)
+            : null;
     }
 
     /// <summary>Deletes a row by its key (as text: a number, or an id in lower case).</summary>

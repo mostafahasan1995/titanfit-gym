@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using Gym.Client;
 using Gym.Contracts;
+using Gym.Domain;
 using Gym.UI;
 
 namespace Gym.Admin.Logic;
@@ -53,6 +54,13 @@ public static class AlertMessages
     public static LocalText QrReplacedText { get; } = new(
         "The QR code made offline was already in use: the member got a new one. Give him the new QR (Reception > Members).",
         "رمز QR الذي أُنشئ دون اتصال كان مستخدمًا: حصل المشترك على رمز جديد. أعطه الرمز الجديد (الاستقبال > المشتركون).");
+
+    public static LocalText LateSalesTitle { get; } = new(
+        "Offline sales arrived after the shift was closed: {0}", "وصلت مبيعات دون اتصال بعد إغلاق الوردية: {0}");
+
+    public static LocalText LateSalesText { get; } = new(
+        "Till {0}: {1} sales, total {2}, made offline while the shift was open, came in after it was closed. They count in the cashier's next shift; check that shift's cash.",
+        "الصندوق {0}: {1} مبيعات بمجموع {2}، تمّت دون اتصال أثناء الوردية ووصلت بعد إغلاقها. تُحتسب ضمن الوردية التالية للكاشير؛ راجع نقدية تلك الوردية.");
 
     public static LocalText OtherTitle { get; } = new("Alert: {0}", "تنبيه: {0}");
 
@@ -118,6 +126,20 @@ public static class AlertMessages
                 return (NegativeStockTitle.Format(language, product), NegativeStockText.Format(language, details.GetValueOrDefault("stock") ?? "?"));
             case AlertKinds.QrCodeReplaced:
                 return (QrReplacedTitle.Format(language, member), QrReplacedText.For(language));
+            case AlertKinds.SalesAfterShiftClose:
+            {
+                var count = int.TryParse(details.GetValueOrDefault("count"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0;
+                var total = decimal.TryParse(details.GetValueOrDefault("total"), NumberStyles.Number, CultureInfo.InvariantCulture, out var sum) ? sum : 0m;
+                var currency = Enum.TryParse<Currency>(details.GetValueOrDefault("currency"), out var c) ? c : Currency.Usd;
+                var till = alert.Station ?? "?";
+                if (language == AppLanguage.Arabic && !BidiText.HasRtl(till))
+                {
+                    till = BidiText.Ltr(till);
+                }
+
+                return (LateSalesTitle.Format(language, alert.StaffName ?? "?"),
+                    LateSalesText.Format(language, till, count.ToString(CultureInfo.InvariantCulture), Money.Format(currency, total, language)));
+            }
             case AlertKinds.OperationRejected:
                 var what = SyncText.KindLabel(alert.OpKind).For(language);
                 var error = SyncText.Refusal(alert.Code, alert.Detail, language);

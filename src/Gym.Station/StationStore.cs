@@ -228,12 +228,8 @@ public sealed class StationStore : IDisposable
             await ExecuteAsync(connection, null, PhotoSchema, ct);
         }
 
-        string script;
-        using (var db = CreateContext())
-        {
-            script = db.Database.GenerateCreateScript();
-        }
-
+        using var model = CreateContext();
+        var script = model.Database.GenerateCreateScript();
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(script)));
         var stored = await GetMetaAsync(connection, null, MetaKeys.SchemaHash, ct);
         var tables = await ReplicaTablesAsync(connection, ct);
@@ -248,12 +244,19 @@ public sealed class StationStore : IDisposable
         }
         else if (stored != hash)
         {
-            await UpgradeAsync(connection, script, hash, tables, ct);
+            await UpgradeAsync(connection, model, script, hash, tables, ct);
             SchemaAction = "upgraded";
         }
         else
         {
             SchemaAction = "kept";
+        }
+
+        if (await GetLongAsync(connection, null, MetaKeys.SkippedRows, ct) > 0)
+        {
+            // The last version skipped rows it could not read: download everything again (this version may read them).
+            await SetLongAsync(connection, null, MetaKeys.Cursor, 0, ct);
+            await SetMetaAsync(connection, null, MetaKeys.SkippedRows, null, ct);
         }
 
         StationId = await GetMetaAsync(connection, null, MetaKeys.StationId, ct) ?? "";
@@ -275,10 +278,12 @@ public sealed class StationStore : IDisposable
 
     /// <summary>
     /// A new app version changed the model: the server tables are rebuilt from the new model, their rows are copied over
-    /// (the columns both have), and the sync starts again from 0 (a full download fills the new columns). The
-    /// bookkeeping tables (outbox, needs attention, provisional changes, logins, photos) are not touched.
+    /// (the columns both have; a new required column gets the model's default, written through its type mapping so EF
+    /// reads it back), and the sync starts again from 0 (a full download fills the new columns). The bookkeeping tables
+    /// (outbox, needs attention, provisional changes, logins, photos) are not touched.
     /// </summary>
-    private static async Task UpgradeAsync(SqliteConnection connection, string script, string hash, IReadOnlyList<string> oldTables, CancellationToken ct)
+    private static async Task UpgradeAsync(
+        SqliteConnection connection, GymDbContext model, string script, string hash, IReadOnlyList<string> oldTables, CancellationToken ct)
     {
         await using var transaction = await connection.BeginTransactionAsync(ct);
         foreach (var table in oldTables)
@@ -295,6 +300,9 @@ public sealed class StationStore : IDisposable
             if (newColumns.Count > 0)
             {
                 var oldColumns = (await ColumnsAsync(connection, transaction, "tmp_" + table, ct)).Select(c => c.Name).ToHashSet(StringComparer.Ordinal);
+                var properties = ModelColumns(model, table);
+                await using DbCommand copy = connection.CreateCommand();
+                copy.Transaction = transaction;
                 var names = new List<string>();
                 var values = new List<string>();
                 foreach (var column in newColumns)
@@ -306,16 +314,26 @@ public sealed class StationStore : IDisposable
                     }
                     else if (column.NotNull && column.Default is null)
                     {
+                        // A new required column: the model's default as EF writes it (a time or an amount is text here).
+                        var parameter = "$d" + values.Count.ToString(CultureInfo.InvariantCulture);
+                        if (properties.GetValueOrDefault(column.Name) is { } property)
+                        {
+                            copy.Parameters.Add(property.GetRelationalTypeMapping().CreateParameter(copy, parameter, Replica.ModelDefault(property), nullable: false));
+                        }
+                        else
+                        {
+                            copy.Parameters.Add(new SqliteParameter(parameter, column.Type.Contains("TEXT", StringComparison.OrdinalIgnoreCase) ? "" : 0));
+                        }
+
                         names.Add($"\"{column.Name}\"");
-                        values.Add(column.Type.Contains("TEXT", StringComparison.OrdinalIgnoreCase) ? "''" : "0");
+                        values.Add(parameter);
                     }
                 }
 
                 if (names.Count > 0)
                 {
-                    await ExecuteAsync(
-                        connection, transaction,
-                        $"INSERT OR REPLACE INTO \"{table}\" ({string.Join(", ", names)}) SELECT {string.Join(", ", values)} FROM \"tmp_{table}\";", ct);
+                    copy.CommandText = $"INSERT OR REPLACE INTO \"{table}\" ({string.Join(", ", names)}) SELECT {string.Join(", ", values)} FROM \"tmp_{table}\";";
+                    await copy.ExecuteNonQueryAsync(ct);
                 }
             }
 
@@ -327,6 +345,15 @@ public sealed class StationStore : IDisposable
         await SetMetaAsync(connection, transaction, MetaKeys.SchemaHash, hash, ct);
         await SetMetaAsync(connection, transaction, MetaKeys.UpgradedAt, DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture), ct);
         await transaction.CommitAsync(ct);
+    }
+
+    /// <summary>The model's properties of a table by column name.</summary>
+    private static Dictionary<string, Microsoft.EntityFrameworkCore.Metadata.IProperty> ModelColumns(GymDbContext model, string table)
+    {
+        var entityType = model.Model.GetEntityTypes().FirstOrDefault(e => e.GetTableName() == table);
+        return entityType is null
+            ? new Dictionary<string, Microsoft.EntityFrameworkCore.Metadata.IProperty>(StringComparer.Ordinal)
+            : SyncTables.Columns(entityType).ToDictionary(c => c.Name, c => c.Property, StringComparer.Ordinal);
     }
 
     private static async Task<IReadOnlyList<string>> ReplicaTablesAsync(SqliteConnection connection, CancellationToken ct)
@@ -456,4 +483,7 @@ internal static class MetaKeys
     public const string InitialSyncDone = "initial_sync_done";
     public const string LastSyncAt = "last_sync_at";
     public const string UpgradedAt = "upgraded_at";
+
+    /// <summary>Rows from the server this app version could not read (skipped): everything is downloaded again at the next start.</summary>
+    public const string SkippedRows = "skipped_rows";
 }

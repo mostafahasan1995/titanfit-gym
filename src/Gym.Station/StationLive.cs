@@ -6,7 +6,7 @@ namespace Gym.Station;
 /// The live events for a local-first station's pages. A server event starts a pull, and the pages get the event after the
 /// change is in this PC's database (so a page that reloads on it sees the new data). A reconnect starts a pull too. The
 /// changes made on this PC are announced at once (the server's echo of this station's own check-ins is dropped, the page
-/// already shows them).
+/// already shows them; it is known by the station's database id, not its name).
 /// </summary>
 internal sealed class StationLive : ILiveConnection
 {
@@ -14,13 +14,14 @@ internal sealed class StationLive : ILiveConnection
     private readonly SyncEngine engine;
     private readonly ConcurrentQueue<Action> held = new();
 
-    public StationLive(ILiveConnection server, SyncEngine engine, Func<string> stationName)
+    public StationLive(ILiveConnection server, SyncEngine engine)
     {
         this.server = server;
         this.engine = engine;
         server.CheckInRecorded += e =>
         {
-            if (string.Equals(e.Station, stationName(), StringComparison.Ordinal))
+            // This PC's own check-in (by its database id: two PCs may have the same name) is already on its screen.
+            if (!string.IsNullOrEmpty(e.StationId) && string.Equals(e.StationId, engine.Store.StationId, StringComparison.Ordinal))
             {
                 engine.RequestSync();
             }

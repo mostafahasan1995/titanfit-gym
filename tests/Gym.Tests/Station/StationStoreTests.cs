@@ -1,8 +1,13 @@
+using System.Buffers;
 using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using Gym.Contracts;
 using Gym.Domain;
 using Gym.Infrastructure.Persistence;
+using Gym.Infrastructure.Sync;
 using Gym.Station;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
 
 namespace Gym.Tests.Station;
@@ -108,7 +113,9 @@ public sealed class StationStoreTests : IDisposable
         var sara = new StaffDto(2, "Sara", null, StaffType.Reception, true, "sara", StaffRole.Reception, true, DateTime.UtcNow, null);
         Assert.False(await Bookkeeping.HasLoginAsync(connection, "sara", CancellationToken.None));
 
-        await Bookkeeping.RememberLoginAsync(connection, " Sara ", sara, "secret-1", DateTime.UtcNow, CancellationToken.None);
+        var stamp = Guid.NewGuid().ToString("D");
+        await Bookkeeping.RememberLoginAsync(connection, " Sara ", sara, "secret-1", DateTime.UtcNow, stamp, CancellationToken.None);
+        Assert.Equal(stamp, Assert.Single(await Bookkeeping.LoginsAsync(connection, null, CancellationToken.None)).Stamp);
         Assert.True(await Bookkeeping.HasLoginAsync(connection, "SARA", CancellationToken.None));
         var login = await Bookkeeping.VerifyLoginAsync(connection, "sara", "secret-1", CancellationToken.None);
         Assert.Equal((2, "Sara", StaffRole.Reception), (login!.StaffId, login.FullName, login.Role));
@@ -145,5 +152,114 @@ public sealed class StationStoreTests : IDisposable
         Assert.Equal(1, await Bookkeeping.CountAsync(check, null, CancellationToken.None));
         Assert.Equal("1", await StationStore.ScalarAsync(check, null, "SELECT months FROM plans WHERE id = 7", CancellationToken.None));
         Assert.Equal("0", await StationStore.GetMetaAsync(check, null, "cursor", CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_new_required_text_time_or_amount_column_gets_a_default_EF_can_read()
+    {
+        var memberId = Guid.NewGuid();
+        using (var store = await StationStore.OpenAsync(DbPath(), ModelScope.Reception, new FixedStationKey(key)))
+        {
+            await using var db = store.CreateContext();
+            await db.Database.OpenConnectionAsync();
+            var created = new DateTime(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc);
+            await Replica.UpsertAsync(db, SyncTables.Find("members")!, [Row(new { id = memberId, member_no = 7, first_name = "Lina", last_name = "Haddad", qr_code = "TF1-ABCDEFGH", created_at = created, updated_at = created })], CancellationToken.None);
+            await Replica.UpsertAsync(db, SyncTables.Find("plans")!, [Row(new { id = 3, months = 1, price = 20m, price_currency = "Usd", is_active = true })], CancellationToken.None);
+
+            // An older app version's tables: a required text (first_name), time (created_at) and amount (price) column is missing.
+            await StationStore.ExecuteAsync(
+                db.Database.GetDbConnection(), null,
+                "ALTER TABLE members DROP COLUMN first_name; ALTER TABLE members DROP COLUMN created_at; ALTER TABLE plans DROP COLUMN price;" +
+                "UPDATE local_meta SET value = 'OLD' WHERE key = 'schema_hash';",
+                CancellationToken.None);
+        }
+
+        SqliteConnection.ClearAllPools();
+        using var upgraded = await StationStore.OpenAsync(DbPath(), ModelScope.Reception, new FixedStationKey(key));
+        Assert.Equal("upgraded", upgraded.SchemaAction);
+        await using var check = upgraded.CreateContext();
+        var member = await check.Members.AsNoTracking().SingleAsync();
+        Assert.Equal((memberId, "", "Haddad", DateTime.MinValue), (member.Id, member.FirstName, member.LastName, member.CreatedAt));
+        var plan = await check.Plans.AsNoTracking().SingleAsync();
+        Assert.Equal((3, 0m, Currency.Usd), (plan.Id, plan.Price, plan.PriceCurrency));
+    }
+
+    [Fact]
+    public async Task A_row_without_a_required_column_gets_the_model_default_and_an_unknown_value_is_skipped()
+    {
+        using var store = await StationStore.OpenAsync(DbPath(ModelScope.Cafeteria), ModelScope.Cafeteria, new FixedStationKey(key));
+        await using var db = store.CreateContext();
+        await db.Database.OpenConnectionAsync();
+
+        // From an older server (or a before-image saved by an older app): no name_en, price, created_at, price_currency.
+        var skipped = await Replica.UpsertAsync(db, SyncTables.Find("products")!, [Row(new { id = 11, name_ar = "عصير", category_id = 1, is_active = true })], CancellationToken.None);
+        Assert.Equal(0, skipped);
+        var product = await db.Products.AsNoTracking().SingleAsync(p => p.Id == 11);
+        Assert.Equal(("", 0m, DateTime.MinValue, Currency.Usd), (product.NameEn, product.Price, product.CreatedAt, product.PriceCurrency));
+
+        // A value a newer server added (an enum value this version does not know): that row is skipped, the others are written.
+        skipped = await Replica.UpsertAsync(
+            db, SyncTables.Find("stock_movements")!,
+            [Row(new { id = 1, product_id = 11, quantity = 5, type = "Gift", staff_id = 4, at = DateTime.UtcNow }),
+             Row(new { id = 2, product_id = 11, quantity = 3, type = "StockIn", staff_id = 4, at = DateTime.UtcNow })],
+            CancellationToken.None);
+        Assert.Equal(1, skipped);
+        Assert.Equal(new[] { 2L }, await db.StockMovements.AsNoTracking().Select(m => m.Id).ToListAsync());
+    }
+
+    [Fact]
+    public void The_offline_login_takes_the_security_stamp_from_the_login_token()
+    {
+        var stamp = Guid.NewGuid();
+        static string Part(string json) => Convert.ToBase64String(Encoding.UTF8.GetBytes(json)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
+        var token = $"{Part("{\"alg\":\"HS256\"}")}.{Part($"{{\"sub\":\"4\",\"stamp\":\"{stamp}\",\"name\":\"Ahmad ü\"}}")}.signature";
+
+        Assert.Equal(stamp.ToString("D"), TokenClaims.Stamp(token));
+        Assert.Null(TokenClaims.Stamp("not-a-token"));
+        Assert.Null(TokenClaims.Stamp($"{Part("{}")}.{Part("{\"sub\":\"4\"}")}.x"));
+        Assert.Null(TokenClaims.Stamp(null));
+    }
+
+    [Fact]
+    public async Task Reception_and_cafeteria_starting_together_get_the_same_key()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var keyFolder = Path.Combine(folder, "local");
+        var start = new ManualResetEventSlim();
+        var tasks = Enumerable.Range(0, 8).Select(_ => Task.Run(() =>
+        {
+            start.Wait();
+            return new DpapiStationKey(keyFolder).GetOrCreateKey();
+        })).ToList();
+        start.Set();
+        var keys = await Task.WhenAll(tasks);
+
+        Assert.All(keys, k => Assert.Equal(keys[0], k));
+        Assert.Equal(keys[0], new DpapiStationKey(keyFolder).GetOrCreateKey());
+        Assert.Equal(new[] { DpapiStationKey.FileName }, Directory.GetFiles(keyFolder).Select(Path.GetFileName));
+    }
+
+    /// <summary>A row as the server writes it (RowCodec).</summary>
+    private static JsonElement Row(object values)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            foreach (var property in values.GetType().GetProperties())
+            {
+                writer.WritePropertyName(property.Name);
+                RowCodec.Write(writer, property.GetValue(values));
+            }
+
+            writer.WriteEndObject();
+        }
+
+        using var document = JsonDocument.Parse(buffer.WrittenMemory);
+        return document.RootElement.Clone();
     }
 }

@@ -200,6 +200,24 @@ public sealed class LayoutTests
     });
 
     [Fact]
+    public void A_page_title_cut_with_an_ellipsis_is_reported() => Sta.Run(() =>
+    {
+        TextBlock Title(string text)
+        {
+            var title = new TextBlock { Text = text, FontSize = 26, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis };
+            LayoutAudit.SetMustFit(title, true);
+            return title;
+        }
+
+        var cut = LayoutAudit.Check(Root(Title("تسجيل الحضور تسجيل الحضور تسجيل الحضور")));
+        Assert.Contains(cut.Problems, p => p.StartsWith("TextBlock", StringComparison.Ordinal) && p.Contains("text is cut", StringComparison.Ordinal));
+
+        var whole = LayoutAudit.Check(Root(Title("تسجيل الحضور")));
+        Assert.Equal(1, whole.Checked);
+        Assert.Empty(whole.Problems);
+    });
+
+    [Fact]
     public void A_table_whose_columns_do_not_fit_is_reported() => Sta.Run(() =>
     {
         var grid = new DataGrid { AutoGenerateColumns = false, HeadersVisibility = DataGridHeadersVisibility.Column };

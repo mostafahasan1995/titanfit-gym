@@ -18,13 +18,16 @@ internal static class ReceptionDialogs
 
     public static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
-    /// <summary>The member's data as an update request (to change one field and keep the others).</summary>
+    /// <summary>
+    /// The member's data as an update request (to change one field and keep the others), with the version the screen
+    /// loaded: an edit from another PC in between is then seen as a conflict (last edit wins, the admin gets an alert).
+    /// </summary>
     public static UpdateMemberRequest ToUpdate(MemberDto member)
     {
         ArgumentNullException.ThrowIfNull(member);
         return new UpdateMemberRequest(
             member.FirstName, member.LastName, member.FatherName, member.MotherName, member.BirthDate, member.BirthPlace,
-            member.NationalNo, member.Phone, member.Notes, member.Type);
+            member.NationalNo, member.Phone, member.Notes, member.Type, member.Version > 0 ? member.Version : null);
     }
 
     /// <summary>

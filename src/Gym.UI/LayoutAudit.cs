@@ -20,10 +20,27 @@ public sealed record LayoutReport(int Checked, int Primary, IReadOnlyList<string
 /// that scrolls. Primary buttons (<c>Button.Primary</c>, <c>Button.Gold</c>, <c>Button.Danger</c>) that are not part of
 /// a list must be fully in view without scrolling: Save, Pay, Check in and the like always stay visible.
 /// Lists and tables (ListBox, DataGrid) must keep room for at least one row (<see cref="MinListHeight"/>) in view, and
-/// a table's columns must fit its width.
+/// a table's columns must fit its width. A text marked <c>ui:LayoutAudit.MustFit="True"</c> (the page title in the
+/// header) must be shown whole, never cut with "…".
 /// </summary>
 public static class LayoutAudit
 {
+    /// <summary>A text that must be shown whole (not trimmed): the check reports it when it is cut.</summary>
+    public static readonly DependencyProperty MustFitProperty = DependencyProperty.RegisterAttached(
+        "MustFit", typeof(bool), typeof(LayoutAudit), new PropertyMetadata(false));
+
+    public static bool GetMustFit(DependencyObject element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        return (bool)element.GetValue(MustFitProperty);
+    }
+
+    public static void SetMustFit(DependencyObject element, bool value)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        element.SetValue(MustFitProperty, value);
+    }
+
     /// <summary>Rounding slack in logical px.</summary>
     private const double Slack = 1.5;
 
@@ -68,7 +85,34 @@ public static class LayoutAudit
             }
         }
 
+        foreach (var text in Visible(root).OfType<TextBlock>().Where(GetMustFit))
+        {
+            count++;
+            if (TextProblem(text) is { } problem)
+            {
+                problems.Add($"{Describe(text, null)} at {Format(Bounds(text, root))}: {problem}");
+            }
+        }
+
         return new LayoutReport(count, primary, problems);
+    }
+
+    /// <summary>A must-fit text that needs more width than it got (WPF cuts it with "…").</summary>
+    private static string? TextProblem(TextBlock text)
+    {
+        if (string.IsNullOrEmpty(text.Text))
+        {
+            return null;
+        }
+
+        var formatted = new FormattedText(
+            text.Text, CultureInfo.CurrentUICulture, text.FlowDirection,
+            new Typeface(text.FontFamily, text.FontStyle, text.FontWeight, text.FontStretch),
+            text.FontSize, Brushes.Black, VisualTreeHelper.GetDpi(text).PixelsPerDip);
+        var needed = formatted.WidthIncludingTrailingWhitespace + text.Padding.Left + text.Padding.Right;
+        return needed > text.ActualWidth + Slack
+            ? string.Create(CultureInfo.InvariantCulture, $"text is cut ({needed:0} px needed, {text.ActualWidth:0} px shown)")
+            : null;
     }
 
     /// <summary>
@@ -283,6 +327,7 @@ public static class LayoutAudit
                 ContentControl { Content: string s } => s,
                 ContentControl { Content: TextBlock { Text: var t } } => t,
                 TextBox { Text: { Length: > 0 } t } => t,
+                TextBlock { Text: { Length: > 0 } t } => t,
                 _ => null,
             };
         var parts = new List<string> { type };

@@ -14,6 +14,9 @@ public sealed record StationSettings
     public const string DefaultServerUrl = "http://localhost:5080";
     public const int DefaultPort = 5080;
 
+    /// <summary>The longest station name (the server keeps 64 characters; a longer one in station.json is cut).</summary>
+    public const int StationNameMaxLength = 64;
+
     /// <summary>The API server (the admin PC), e.g. <c>http://192.168.1.10:5080</c>.</summary>
     public string ServerUrl { get; init; } = DefaultServerUrl;
 

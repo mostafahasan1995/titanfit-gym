@@ -1201,6 +1201,11 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(64)")
                         .HasColumnName("station");
 
+                    b.Property<string>("StationId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("station_id");
+
                     b.Property<string>("Values")
                         .IsRequired()
                         .HasColumnType("text")

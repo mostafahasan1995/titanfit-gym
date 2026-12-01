@@ -84,7 +84,7 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
 
     public ILiveConnection WrapLive(ILiveConnection server)
     {
-        live = new StationLive(server, engine, () => StationName);
+        live = new StationLive(server, engine);
         return live;
     }
 
@@ -148,7 +148,7 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
             {
                 if (login.Staff.Role is { } role && roles.Contains(role))
                 {
-                    await Bookkeeping.RememberLoginAsync(connection, username, login.Staff, password, engine.UtcNow, ct);
+                    await Bookkeeping.RememberLoginAsync(connection, username, login.Staff, password, engine.UtcNow, TokenClaims.Stamp(login.Token), ct);
                 }
                 else
                 {
@@ -168,8 +168,9 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
 
             throw;
         }
-        catch (Exception e) when (SyncEngine.IsTransportError(e, ct))
+        catch (Exception e) when (SyncEngine.IsServerFailure(e, ct))
         {
+            // No answer, or an error page (a 5xx while the server restarts): the offline login, as when it is unplugged.
             engine.MarkOffline();
             Bookkeeping.OfflineLogin? offline;
             bool known;
@@ -221,8 +222,9 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
         }, ct);
         if (me is not null && currentUsername is not null)
         {
+            // The password change gave the login a new security stamp: it is taken at the next login of the sync.
             await using var connection = store.OpenConnection();
-            await Bookkeeping.RememberLoginAsync(connection, currentUsername, me, newPassword, engine.UtcNow, ct);
+            await Bookkeeping.RememberLoginAsync(connection, currentUsername, me, newPassword, engine.UtcNow, null, ct);
             engine.SetCredentials(currentUsername, newPassword);
         }
     }
@@ -253,13 +255,18 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
         return member;
     }
 
+    /// <summary>
+    /// The edit carries the member's version from when the form loaded him (<see cref="UpdateMemberRequest.BaseVersion"/>,
+    /// <see cref="MemberDto.Version"/>): a change that came from another PC while the form was open is then seen as a
+    /// conflict. Without it, the version on this PC now.
+    /// </summary>
     public async Task<MemberDto> UpdateMemberAsync(Guid id, UpdateMemberRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var baseVersion = await ReadAsync(
+        var baseVersion = request.BaseVersion ?? await ReadAsync(
             db => db.Members.AsNoTracking().Where(m => m.Id == id).Select(m => EF.Property<long>(m, SyncTables.RowVersion)).FirstOrDefaultAsync(ct), ct);
         var result = await WriteAsync(
-            SyncOpKinds.MemberUpdate, new MemberUpdateOp(id, request, baseVersion > 0 ? baseVersion : null),
+            SyncOpKinds.MemberUpdate, new MemberUpdateOp(id, request with { BaseVersion = null }, baseVersion > 0 ? baseVersion : null),
             Member.JoinNames(request.FirstName, request.FatherName, request.LastName), ct: ct);
         Announce(result, () => live?.PublishMemberChanged(id, MemberChangeKind.Updated));
         return await GetMemberAsync(id, ct);
@@ -456,22 +463,21 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
         return level;
     }
 
-    /// <summary>Offline, a counted quantity is sent as the change from this PC's stock (what the person counted against).</summary>
+    /// <summary>
+    /// A counted quantity is sent with the change from this PC's stock (what the person counted against): applied at once
+    /// the server sets the counted quantity; applied later (offline, or the server did not answer) it applies the change,
+    /// so the other till's sales meanwhile still count (<see cref="StockAdjustOp.For"/>).
+    /// </summary>
     public async Task<StockLevelDto> AdjustStockAsync(StockAdjustmentRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var adjustment = request;
-        if (!engine.IsOnline && request.CountedQuantity is { } counted && request.Delta is null)
+        int? countedDelta = null;
+        if (request.CountedQuantity is { } counted && request.Delta is null)
         {
-            var current = (await LevelAsync(request.ProductId, ct)).Stock;
-            adjustment = request with { Delta = counted - current, CountedQuantity = null };
-            if (adjustment.Delta == 0)
-            {
-                return await LevelAsync(request.ProductId, ct);
-            }
+            countedDelta = counted - (await LevelAsync(request.ProductId, ct)).Stock;
         }
 
-        var result = await WriteAsync(SyncOpKinds.StockAdjust, new StockAdjustOp(adjustment), await ProductNameAsync(request.ProductId, ct), ct: ct);
+        var result = await WriteAsync(SyncOpKinds.StockAdjust, new StockAdjustOp(request, countedDelta), await ProductNameAsync(request.ProductId, ct), ct: ct);
         var level = await LevelAsync(request.ProductId, ct);
         Announce(result, () => live?.PublishStock([level]));
         return level;

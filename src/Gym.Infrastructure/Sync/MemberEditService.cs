@@ -10,8 +10,11 @@ namespace Gym.Infrastructure.Sync;
 /// </summary>
 public sealed class MemberEditService(GymDbContext db, GymClock clock)
 {
-    /// <summary>Where an edit comes from: the station, who, when it was made, its operation, the row version it was made on.</summary>
-    public sealed record Source(string? Station, int? StaffId, DateTime EditedAt, Guid? OpId = null, long? BaseVersion = null);
+    /// <summary>
+    /// Where an edit comes from: the station (its name for the admin, its database id to tell two PCs apart: they may have
+    /// the same name), who, when it was made, its operation, the row version it was made on.
+    /// </summary>
+    public sealed record Source(string? Station, int? StaffId, DateTime EditedAt, Guid? OpId = null, long? BaseVersion = null, string? StationId = null);
 
     public sealed record Result(MemberDto Member, bool Applied, bool Conflict);
 
@@ -28,6 +31,7 @@ public sealed class MemberEditService(GymDbContext db, GymClock clock)
         var member = await db.Members.FirstOrDefaultAsync(m => m.Id == id, ct)
             ?? throw new NotFoundException("member_not_found", $"Member {id} does not exist.");
         var now = clock.UtcNow;
+        request = request with { BaseVersion = null };
         var values = JsonSerializer.Serialize(request, GymJson.Options);
         var latest = await db.MemberChanges.AsNoTracking()
             .Where(c => c.MemberId == id && c.Outcome == MemberChangeOutcomes.Applied)
@@ -42,6 +46,7 @@ public sealed class MemberEditService(GymDbContext db, GymClock clock)
                 MemberId = id,
                 OpId = source.OpId,
                 Station = source.Station,
+                StationId = source.StationId,
                 StaffId = source.StaffId,
                 EditedAt = source.EditedAt,
                 RecordedAt = now,
@@ -55,9 +60,13 @@ public sealed class MemberEditService(GymDbContext db, GymClock clock)
         }
 
         var previous = JsonSerializer.Serialize(ToRequest(member), GymJson.Options);
+        // The edits applied after the version this edit was made on, from another PC (by its database id, not its name:
+        // two PCs may both be called "Reception 1"). An edit of the same PC built on its own earlier edit is no conflict.
+        var stationId = source.StationId;
         var overwritten = source.BaseVersion is { } baseVersion
             ? await db.MemberChanges
-                .Where(c => c.MemberId == id && c.Outcome == MemberChangeOutcomes.Applied && c.VersionAfter > baseVersion && c.Station != source.Station)
+                .Where(c => c.MemberId == id && c.Outcome == MemberChangeOutcomes.Applied && c.VersionAfter > baseVersion
+                            && (stationId == null || c.StationId == null || c.StationId != stationId))
                 .ToListAsync(ct)
             : new List<MemberChange>();
 
@@ -76,6 +85,7 @@ public sealed class MemberEditService(GymDbContext db, GymClock clock)
             MemberId = id,
             OpId = source.OpId,
             Station = source.Station,
+            StationId = source.StationId,
             StaffId = source.StaffId,
             EditedAt = source.EditedAt,
             RecordedAt = now,

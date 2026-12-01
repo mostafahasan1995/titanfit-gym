@@ -53,6 +53,22 @@ public sealed class ConflictRulesTests
         Assert.True(((ISyncStatus)sync).CanCloseShift);
     }
 
+    [Fact]
+    public void A_stocktake_applied_late_uses_the_change_counted_against_that_PC()
+    {
+        // Counted 20 where the PC had 30: applied at once the server sets 20; applied later it takes 10 off (the other
+        // till's sales meanwhile still count).
+        var counted = new StockAdjustOp(new StockAdjustmentRequest(10, CountedQuantity: 20, Note: "count"), CountedDelta: -10);
+        Assert.Equal(20, counted.For(offline: false).CountedQuantity);
+        Assert.Null(counted.For(offline: false).Delta);
+        Assert.Equal(-10, counted.For(offline: true).Delta);
+        Assert.Null(counted.For(offline: true).CountedQuantity);
+        Assert.Equal("count", counted.For(offline: true).Note);
+
+        var change = new StockAdjustOp(new StockAdjustmentRequest(10, Delta: 4));
+        Assert.Equal(change.Adjustment, change.For(offline: true));
+    }
+
     [Theory]
     [InlineData(AppLanguage.English)]
     [InlineData(AppLanguage.Arabic)]
@@ -76,6 +92,19 @@ public sealed class ConflictRulesTests
         Assert.Contains(language == AppLanguage.Arabic ? BidiText.Ltr("Reception 2") : "Reception 2", title, StringComparison.Ordinal);
         Assert.Contains(SyncText.KindMemberCreate.For(language), title, StringComparison.Ordinal);
         Assert.Contains(ErrorText.DuplicateNationalNo.For(language), text, StringComparison.Ordinal);
+
+        // Offline sales that came in after the shift was closed: the cashier, the till, how many and their total.
+        var late = renewed with
+        {
+            Kind = AlertKinds.SalesAfterShiftClose, Station = "Cafeteria 2", MemberId = null, MemberName = null, MemberNo = null, StaffName = "Heba",
+            OpKind = SyncOpKinds.SaleCreate, Detail = "shift=12;currency=Usd;count=3;total=7.5",
+        };
+        (title, text) = AlertMessages.Describe(late, language);
+        Assert.Contains("Heba", title, StringComparison.Ordinal);
+        Assert.Equal(AlertMessages.LateSalesTitle.Format(language, "Heba"), title);
+        Assert.Contains(language == AppLanguage.Arabic ? BidiText.Ltr("Cafeteria 2") : "Cafeteria 2", text, StringComparison.Ordinal);
+        Assert.Contains(Money.Format(Currency.Usd, 7.5m, language), text, StringComparison.Ordinal);
+        Assert.Contains(language == AppLanguage.Arabic ? "3 مبيعات" : "3 sales", text, StringComparison.Ordinal);
 
         foreach (var kind in new[] { AlertKinds.MemberEditConflict, AlertKinds.QrCodeReplaced })
         {

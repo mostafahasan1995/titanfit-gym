@@ -127,14 +127,19 @@ internal static class Bookkeeping
     private static readonly PasswordHasher<object> Hasher = new();
     private static readonly object HashUser = new();
 
-    /// <summary>After an online login: remembers who may sign in on this PC while the server cannot be reached.</summary>
-    public static Task RememberLoginAsync(DbConnection connection, string username, StaffDto staff, string password, DateTime now, CancellationToken ct) =>
+    /// <summary>
+    /// After an online login: remembers who may sign in on this PC while the server cannot be reached, with the security
+    /// stamp of that login (from the token): when the server's stamp differs at a later sync (password, username, role or
+    /// state changed, also between this login and the next sync) the offline login is removed. Null: taken at the next sync.
+    /// </summary>
+    public static Task RememberLoginAsync(
+        DbConnection connection, string username, StaffDto staff, string password, DateTime now, string? stamp, CancellationToken ct) =>
         StationStore.ExecuteAsync(
             connection, null,
-            "INSERT OR REPLACE INTO local_logins (username, staff_id, full_name, role, verifier, stamp, signed_in_at) VALUES ($user, $staff, $name, $role, $verifier, NULL, $at);",
+            "INSERT OR REPLACE INTO local_logins (username, staff_id, full_name, role, verifier, stamp, signed_in_at) VALUES ($user, $staff, $name, $role, $verifier, $stamp, $at);",
             ct,
             ("$user", Normalize(username)), ("$staff", staff.Id), ("$name", staff.FullName), ("$role", staff.Role?.ToString() ?? ""),
-            ("$verifier", Hasher.HashPassword(HashUser, password)), ("$at", Time(now)));
+            ("$verifier", Hasher.HashPassword(HashUser, password)), ("$stamp", stamp), ("$at", Time(now)));
 
     public static async Task<bool> HasLoginAsync(DbConnection connection, string username, CancellationToken ct) =>
         await StationStore.ScalarAsync(connection, null, "SELECT 1 FROM local_logins WHERE username = $user;", ct, ("$user", Normalize(username))) is not null;

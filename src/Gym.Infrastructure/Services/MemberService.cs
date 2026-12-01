@@ -77,6 +77,7 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
                 Trainer = m.PrivateTrainer,
                 MembershipEnd = m.Subscriptions.Where(s => s.Kind == SubscriptionKind.Membership).Max(s => (DateOnly?)s.EndDate),
                 ServiceEnd = m.Subscriptions.Where(s => s.Kind == SubscriptionKind.PrivateTraining).Max(s => (DateOnly?)s.EndDate),
+                Version = EF.Property<long>(m, Gym.Infrastructure.Sync.SyncTables.RowVersion),
             })
             .FirstOrDefaultAsync(ct) ?? throw NotFound(id);
 
@@ -91,7 +92,8 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
             m.PrivateTrainerId, row.Trainer?.FullName,
             Dto.Status(row.MembershipEnd, today, threshold),
             Dto.Status(row.ServiceEnd, today, threshold),
-            m.CreatedAt);
+            m.CreatedAt,
+            row.Version);
     }
 
     public async Task<PagedResult<MemberSummary>> SearchAsync(

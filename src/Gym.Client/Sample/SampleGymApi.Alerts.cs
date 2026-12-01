@@ -6,7 +6,8 @@ namespace Gym.Client.Sample;
 
 /// <summary>
 /// The admin's alerts and the member change log in the sample data (Admin app, Dashboard and Members): two receptions
-/// renewed the same member offline, a member edited on two PCs, stock below zero after offline sales, a refused new member.
+/// renewed the same member offline, a member edited on two PCs, stock below zero after offline sales, a refused new member,
+/// offline sales that came in after the shift was closed.
 /// </summary>
 public sealed partial class SampleGymApi
 {
@@ -74,6 +75,9 @@ public sealed partial class SampleGymApi
         alerts.Add(new AlertDto(
             4, AlertKinds.OperationRejected, morning, "Reception 2", null, null, null, null, null, null,
             "رنا يوسف", SyncOpKinds.MemberCreate, "duplicate_national_no", "Another member already has this national number.", null));
+        alerts.Add(new AlertDto(
+            5, AlertKinds.SalesAfterShiftClose, morning.AddMinutes(-25), "Cafeteria 2", null, null, null, null, null, null,
+            "هبة ناصر", SyncOpKinds.SaleCreate, null, "shift=12;currency=Usd;count=3;total=7.5", null));
 
         memberChanges[edited.Id] = SampleChanges(edited);
     }

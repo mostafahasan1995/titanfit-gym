@@ -6,15 +6,34 @@ using Gym.Station;
 
 namespace Gym.IntegrationTests.Sync;
 
-/// <summary>Takes a station off the network (every request fails like an unplugged cable) and back.</summary>
+/// <summary>
+/// Takes a station off the network (every request fails like an unplugged cable) and back, or puts an error page in front
+/// of the server (every request gets a 500 with an HTML body, like a server that is restarting).
+/// </summary>
 public sealed class NetworkSwitch(HttpMessageHandler inner) : DelegatingHandler(inner)
 {
     public bool Offline { get; set; }
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-        Offline
-            ? Task.FromException<HttpResponseMessage>(new HttpRequestException("The network is down (test)."))
-            : base.SendAsync(request, cancellationToken);
+    public bool ServerError { get; set; }
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (Offline)
+        {
+            return Task.FromException<HttpResponseMessage>(new HttpRequestException("The network is down (test)."));
+        }
+
+        if (ServerError)
+        {
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.InternalServerError)
+            {
+                Content = new StringContent("<html><body>Internal Server Error (test)</body></html>", System.Text.Encoding.UTF8, "text/html"),
+                RequestMessage = request,
+            });
+        }
+
+        return base.SendAsync(request, cancellationToken);
+    }
 }
 
 /// <summary>A real station (encrypted SQLite file, outbox, sync engine, local API) talking to the in-memory API.</summary>

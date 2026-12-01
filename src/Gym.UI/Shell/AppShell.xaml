@@ -101,12 +101,50 @@
                                            Foreground="{DynamicResource Brush.TextTertiary}" />
                             </StackPanel>
                         </Border>
-                        <Border x:Name="LiveBorder" Height="40" Padding="14,0" CornerRadius="12" VerticalAlignment="Center"
+                        <!-- The status chip. On a narrow window (1366 x 768 at 125 %) it is compact: the light and the number of
+                             changes waiting (the full text is in its tooltip and the offline banner), so the page title fits. -->
+                        <Border x:Name="LiveBorder" Height="40" CornerRadius="12" VerticalAlignment="Center"
                                 Background="{DynamicResource Brush.Panel}" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Padding" Value="14,0" />
+                                    <Style.Triggers>
+                                        <Trigger Property="ui:Responsive.IsNarrow" Value="True">
+                                            <Setter Property="Padding" Value="13,0" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Ellipse x:Name="LiveDot" Width="9" Height="9" VerticalAlignment="Center" />
                                 <TextBlock x:Name="LiveText" Margin="8,0,0,0" FontSize="13" VerticalAlignment="Center"
-                                           Foreground="{DynamicResource Brush.TextTertiary}" />
+                                           Foreground="{DynamicResource Brush.TextTertiary}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <Trigger Property="ui:Responsive.IsNarrow" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock x:Name="LiveShortText" Margin="8,0,0,0" FontSize="13" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Brush.TextTertiary}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <Trigger Property="ui:Responsive.IsNarrow" Value="True">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </Trigger>
+                                                <Trigger Property="Text" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </StackPanel>
                         </Border>
                         <Button x:Name="ServerButton" Style="{DynamicResource Button.Icon}" Margin="12,0,0,0" Height="40" Width="40" MinHeight="40" MinWidth="40"
@@ -123,7 +161,7 @@
                         </Border>
                     </StackPanel>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock x:Name="TitleText" Style="{DynamicResource Text.H1}" />
+                        <TextBlock x:Name="TitleText" Style="{DynamicResource Text.H1}" ui:LayoutAudit.MustFit="True" />
                         <TextBlock x:Name="SubtitleText" Style="{DynamicResource Text.Caption}" Margin="0,2,0,0" />
                     </StackPanel>
                 </DockPanel>

@@ -202,6 +202,7 @@ public partial class AppShell : UserControl
         };
         LiveDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, brush);
         LiveText.Text = text.For(UiLanguage.Current);
+        LiveShortText.Text = LiveText.Text;
     }
 
     /// <summary>
@@ -228,8 +229,10 @@ public partial class AppShell : UserControl
         };
         LiveDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, brush);
         LiveText.Text = BidiText.FixNumbers(text, language);
+        // Compact (narrow window): only the number of changes waiting next to the light.
+        LiveShortText.Text = pending > 0 ? pending.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
         var lastSync = sync.LastSyncAt is { } at ? SyncText.LastSync.Format(language, DateText.DateAndTime(at, language)) : SyncText.NeverSynced.For(language);
-        LiveBorder.ToolTip = BidiText.FixNumbers(lastSync, language);
+        LiveBorder.ToolTip = LiveText.Text + Environment.NewLine + BidiText.FixNumbers(lastSync, language);
         AutomationProperties.SetName(LiveBorder, SyncText.SyncStatus.For(language));
 
         var attention = sync.Attention.Count;

@@ -124,7 +124,7 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
         await gate.WaitAsync(ct);
         try
         {
-            await SyncCoreAsync(null, ct);
+            await SyncCoreAsync(null, new Dictionary<Guid, SyncOpResultDto>(), ct);
             return online;
         }
         finally
@@ -177,7 +177,27 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
             SyncOpResultDto? server = null;
             if (online && waitForServer)
             {
-                var round = await SyncCoreAsync(entry, ct);
+                // The change is saved on this PC now: from here nothing may fail the screen (the staff would do it again).
+                // Whatever the server does (no answer, an error page), the change waits here and is sent later.
+                var round = new Dictionary<Guid, SyncOpResultDto>();
+                try
+                {
+                    await SyncCoreAsync(entry, round, ct);
+                }
+#pragma warning disable CA1031 // After the local commit any failure of the round only means "sent later".
+                catch (Exception e) when (!ct.IsCancellationRequested)
+#pragma warning restore CA1031
+                {
+                    System.Diagnostics.Trace.TraceWarning($"Station sync after a change failed (the change waits on this PC): {e}");
+                    SetOnline(false);
+                    if (!round.ContainsKey(entry.OpId))
+                    {
+                        await MarkForegroundOfflineAsync(entry, CancellationToken.None);
+                    }
+
+                    await RefreshStatusAsync(CancellationToken.None);
+                }
+
                 server = round.GetValueOrDefault(entry.OpId);
             }
             else
@@ -248,23 +268,29 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
     {
         HttpRequestException or SocketException or IOException => true,
         TaskCanceledException or TimeoutException => !ct.IsCancellationRequested,
-        GymApiException api => api.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout
-                               || (api.StatusCode == HttpStatusCode.ServiceUnavailable && api.Code == "offline"),
+        GymApiException api => api.StatusCode is HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout,
         _ => false,
     };
 
+    /// <summary>
+    /// The server cannot be reached or did not do its part (any 5xx answer, e.g. an error page while it restarts): for the
+    /// sync, the login and a change already saved on this PC this is the same as offline (the work waits here, the staff
+    /// work on). An online-only action shows the server's error instead (<see cref="OnlineAsync{T}"/>).
+    /// </summary>
+    public static bool IsServerFailure(Exception error, CancellationToken ct = default) =>
+        IsTransportError(error, ct) || error is GymApiException { StatusCode: >= HttpStatusCode.InternalServerError };
+
     // The sync round (the caller holds the gate).
 
-    private async Task<Dictionary<Guid, SyncOpResultDto>> SyncCoreAsync(OutboxEntry? foreground, CancellationToken ct)
+    private async Task SyncCoreAsync(OutboxEntry? foreground, Dictionary<Guid, SyncOpResultDto> results, CancellationToken ct)
     {
-        var results = new Dictionary<Guid, SyncOpResultDto>();
         SetSyncing(true);
         try
         {
             if (!await EnsureTokenAsync(ct))
             {
                 await MarkForegroundOfflineAsync(foreground, ct);
-                return results;
+                return;
             }
 
             var pushed = await PushAsync(foreground, results, ct);
@@ -276,14 +302,14 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
                     await RebaseAsync(null, pulled: false, ct);
                 }
 
-                return results;
+                return;
             }
 
             var pull = await PullAsync(ct);
             if (pull is null)
             {
                 await RebaseAsync(null, pulled: false, ct);
-                return results;
+                return;
             }
 
             await RebaseAsync(pull, pulled: true, ct);
@@ -296,7 +322,6 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
             await store.SetMetaAsync(MetaKeys.LastSyncAt, Bookkeeping.Time(lastSyncAt.Value), ct);
             OnPropertyChanged(nameof(LastSyncAt));
             Applied?.Invoke(this, EventArgs.Empty);
-            return results;
         }
         finally
         {
@@ -331,15 +356,14 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
             catch (GymApiException e) when (e.StatusCode == HttpStatusCode.Unauthorized && !renewed)
             {
                 renewed = true;
-                transport.AccessToken = null;
-                if (!await EnsureTokenAsync(ct))
+                if (!await RenewTokenAsync(ct))
                 {
                     return false;
                 }
 
                 continue;
             }
-            catch (Exception e) when (IsTransportError(e, ct))
+            catch (Exception e) when (IsServerFailure(e, ct) || e is GymApiException { StatusCode: HttpStatusCode.Unauthorized })
             {
                 SetOnline(false);
                 return false;
@@ -399,20 +423,41 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
 
         var pages = new List<SyncChangesDto>();
         var reset = false;
+        var renewed = false;
         var since = cursor;
         try
         {
             while (true)
             {
-                var page = await transport.GetSyncChangesAsync(store.ScopeName, since, PageSize, ct);
-                var restored = (epoch is not null && !string.Equals(epoch, page.Epoch.ToString("D"), StringComparison.Ordinal)) || since > page.MaxVersion;
-                if (restored && !reset && since > 0)
+                SyncChangesDto page;
+                try
                 {
-                    // The server's database was restored (or replaced): load everything again.
+                    page = await transport.GetSyncChangesAsync(store.ScopeName, since, PageSize, ct);
+                }
+                catch (GymApiException e) when (e.StatusCode == HttpStatusCode.Unauthorized && !renewed)
+                {
+                    // The token ran out (an idle PC sends nothing, so only the pull sees it): log in again, once.
+                    renewed = true;
+                    if (!await RenewTokenAsync(ct))
+                    {
+                        return null;
+                    }
+
+                    continue;
+                }
+
+                var epochChanged = epoch is not null && !string.Equals(epoch, page.Epoch.ToString("D"), StringComparison.Ordinal);
+                if ((epochChanged || since > page.MaxVersion) && !reset)
+                {
+                    // The server's database was restored (or replaced): the rows here are cleared and everything is loaded
+                    // again, also when this PC starts from 0 anyway (after an app upgrade it keeps its rows until then).
                     reset = true;
                     pages.Clear();
-                    since = 0;
-                    continue;
+                    if (since > 0)
+                    {
+                        since = 0;
+                        continue;
+                    }
                 }
 
                 pages.Add(page);
@@ -423,7 +468,7 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
                 }
             }
         }
-        catch (Exception e) when (IsTransportError(e, ct))
+        catch (Exception e) when (IsServerFailure(e, ct) || e is GymApiException { StatusCode: HttpStatusCode.Unauthorized })
         {
             SetOnline(false);
             return null;
@@ -453,9 +498,19 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
                 await Replica.ClearAsync(db, tables, ct);
             }
 
+            var skipped = 0;
             foreach (var page in pull.Pages)
             {
-                await ApplyPageAsync(db, page, ct);
+                skipped += await ApplyPageAsync(db, page, ct);
+            }
+
+            if (skipped > 0)
+            {
+                // Rows this app version cannot read (e.g. a value a newer server added): kept out, and everything is
+                // downloaded again when the app starts next (after the PC is updated they come in).
+                System.Diagnostics.Trace.TraceWarning($"Station sync: {skipped} rows from the server could not be read by this version of the app (update this PC).");
+                var before = await StationStore.GetLongAsync(connection, tx, MetaKeys.SkippedRows, ct);
+                await StationStore.SetLongAsync(connection, tx, MetaKeys.SkippedRows, before + skipped, ct);
             }
 
             await StationStore.SetLongAsync(connection, tx, MetaKeys.Cursor, pull.Cursor, ct);
@@ -518,8 +573,10 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
         }
     }
 
-    private static async Task ApplyPageAsync(GymDbContext db, SyncChangesDto page, CancellationToken ct)
+    /// <summary>Writes a page of the server's changes; returns the number of rows this app version could not read (skipped).</summary>
+    private static async Task<int> ApplyPageAsync(GymDbContext db, SyncChangesDto page, CancellationToken ct)
     {
+        var skipped = 0;
         // In version order; consecutive rows of one table go through one prepared command.
         var items = page.Rows.Select(r => (r.Version, Table: r.Table, Row: (JsonElement?)r.Data, Key: (string?)null))
             .Concat(page.Tombstones.Select(t => (t.Version, Table: t.Table, Row: (JsonElement?)null, Key: (string?)t.Key)))
@@ -549,8 +606,10 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
                 index++;
             }
 
-            await Replica.UpsertAsync(db, table, run, ct);
+            skipped += await Replica.UpsertAsync(db, table, run, ct);
         }
+
+        return skipped;
     }
 
     /// <summary>
@@ -592,6 +651,7 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
         }
 
         var done = 0;
+        var renewed = false;
         foreach (var (memberId, file) in missing)
         {
             byte[]? bytes;
@@ -599,7 +659,25 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
             {
                 bytes = await transport.GetMemberPhotoAsync(memberId, ct);
             }
-            catch (Exception e) when (IsTransportError(e, ct))
+            catch (GymApiException e) when (e.StatusCode == HttpStatusCode.Unauthorized && !renewed)
+            {
+                renewed = true;
+                if (!await RenewTokenAsync(ct))
+                {
+                    break;
+                }
+
+                try
+                {
+                    bytes = await transport.GetMemberPhotoAsync(memberId, ct);
+                }
+                catch (Exception again) when (IsServerFailure(again, ct) || again is GymApiException { StatusCode: HttpStatusCode.Unauthorized })
+                {
+                    SetOnline(false);
+                    break;
+                }
+            }
+            catch (Exception e) when (IsServerFailure(e, ct) || e is GymApiException { StatusCode: HttpStatusCode.Unauthorized })
             {
                 SetOnline(false);
                 break;
@@ -628,8 +706,23 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
 
         try
         {
-            await transport.LoginAsync(username, password, ct);
+            var login = await transport.LoginAsync(username, password, ct);
             SetOnline(true);
+
+            // An online login again (a new token): the offline login gets the staff member's role, name and security stamp
+            // as of now, like at the login screen.
+            await using (var connection = store.OpenConnection())
+            {
+                if (login.Staff.Role is { } role && AllowedRoles.Contains(role))
+                {
+                    await Bookkeeping.RememberLoginAsync(connection, username, login.Staff, password, UtcNow, TokenClaims.Stamp(login.Token), ct);
+                }
+                else
+                {
+                    await Bookkeeping.ForgetLoginAsync(connection, username, ct);
+                }
+            }
+
             return true;
         }
         catch (GymApiException e) when (e.StatusCode == HttpStatusCode.Unauthorized)
@@ -645,11 +738,18 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
             SessionRevoked?.Invoke(this, EventArgs.Empty);
             return false;
         }
-        catch (Exception e) when (IsTransportError(e, ct))
+        catch (Exception e) when (IsServerFailure(e, ct))
         {
             SetOnline(false);
             return false;
         }
+    }
+
+    /// <summary>The server refused the token (it ran out after 12 hours, or the server restarted with a new key): a new login.</summary>
+    private Task<bool> RenewTokenAsync(CancellationToken ct)
+    {
+        transport.AccessToken = null;
+        return EnsureTokenAsync(ct);
     }
 
     private async Task MarkForegroundOfflineAsync(OutboxEntry? foreground, CancellationToken ct)

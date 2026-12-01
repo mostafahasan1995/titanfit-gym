@@ -16,7 +16,11 @@ namespace Gym.Infrastructure.Sync;
 /// <item>Member data edits: the last edit wins, the other is kept in the change log (<see cref="MemberEditService"/>).</item>
 /// <item>Sales made offline go through even below zero stock (an alert); online sales keep <c>insufficient_stock</c>.</item>
 /// <item>A refused operation is answered with its error code; the station lists it as "needs attention" and the admin
-/// gets an alert. Nothing is dropped silently.</item>
+/// gets an alert. Nothing is dropped silently. Any error of one operation (not only a rule) refuses that operation only:
+/// the others are still applied, so one bad operation never blocks a station. Only a database that cannot be reached
+/// now (a transient error) fails the whole push: the station sends it again later.</item>
+/// <item>Sales made offline that arrive after the cashier closed the shift (on another till) are kept and alert the
+/// admin (<see cref="AlertKinds.SalesAfterShiftClose"/>).</item>
 /// </list>
 /// </summary>
 public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore photos)
@@ -39,6 +43,12 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
             throw new DomainException("validation", $"Send 1 to {MaxBatch} operations at a time.");
         }
 
+        // A station name or id longer than the columns is cut (it is free text from station.json).
+        request = request with
+        {
+            StationId = Truncate(request.StationId?.Trim(), SyncOperationRecord.StationMaxLength) ?? "",
+            StationName = Truncate(request.StationName?.Trim(), SyncOperationRecord.StationMaxLength) ?? "",
+        };
         var effects = new LiveEffects();
         var results = new List<SyncOpResultDto>(request.Operations.Count);
         foreach (var op in request.Operations)
@@ -124,9 +134,9 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
             oldPhotos.ForEach(photos.Delete);
             return new SyncOpResultDto(op.OpId, SyncOpStatus.Applied, Outcome: outcome);
         }
-        catch (Exception ex) when (ex is DomainException or JsonException or NotSupportedException or FormatException
-                                   || (ex is DbUpdateException dbError && DbErrors.IsUniqueViolation(dbError, out _)))
+        catch (Exception ex) when (ex is not OperationCanceledException && !IsTransient(ex))
         {
+            // Rolled back (the transaction is disposed); the refusal is recorded and the next operation goes on.
             db.ChangeTracker.Clear();
             var (code, message) = ex switch
             {
@@ -171,7 +181,7 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
             {
                 var request = Payload<CheckInRequest>(c.Op);
                 var result = await new CheckInService(db, c.Clock, new SettingsService(db, c.Clock)).CheckInAsync(request, c.StaffId, ct);
-                c.Effects.CheckIns.Add(result);
+                c.Effects.CheckIns.Add(result with { StationId = c.Request.StationId });
                 return new SyncOpOutcome(MemberId: result.MemberId, CheckInId: result.Id);
             }
 
@@ -201,7 +211,8 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
                 var edit = await new MemberEditService(db, clock).ApplyAsync(
                     update.MemberId,
                     update.Member,
-                    new MemberEditService.Source(c.Request.StationName, c.StaffId, c.At, c.Op.OpId, update.BaseVersion),
+                    new MemberEditService.Source(
+                        c.Request.StationName, c.StaffId, c.At, c.Op.OpId, update.BaseVersion, string.IsNullOrEmpty(c.Request.StationId) ? null : c.Request.StationId),
                     ct);
                 c.Effects.Members.Add((update.MemberId, MemberChangeKind.Updated));
                 return new SyncOpOutcome(MemberId: update.MemberId, Changed: edit.Applied);
@@ -299,6 +310,7 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
                 if (c.Op.Offline)
                 {
                     await AlertNegativeStockAsync(c, stock, ids, ct);
+                    await AlertSaleAfterShiftCloseAsync(c, receipt, ct);
                 }
 
                 c.Effects.Receipts.Add(receipt);
@@ -318,7 +330,7 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
             {
                 var adjust = Payload<StockAdjustOp>(c.Op);
                 var stock = new StockService(db, c.Clock);
-                await stock.AdjustAsync(adjust.Adjustment, c.StaffId, allowNegative: c.Op.Offline, ct);
+                await stock.AdjustAsync(adjust.For(c.Op.Offline), c.StaffId, allowNegative: c.Op.Offline, ct);
                 if (c.Op.Offline)
                 {
                     await AlertNegativeStockAsync(c, stock, [adjust.Adjustment.ProductId], ct);
@@ -370,6 +382,65 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
             alert.Detail = string.Create(CultureInfo.InvariantCulture, $"stock={quantity}");
             db.SyncAlerts.Add(alert);
         }
+    }
+
+    /// <summary>
+    /// A sale made offline during a shift that the cashier closed (on another till) before the sale arrived: it is kept
+    /// (in the cashier's open or next shift) and the admin gets one alert per closed shift, till and currency with the
+    /// number of such sales and their total.
+    /// </summary>
+    private async Task AlertSaleAfterShiftCloseAsync(OpContext c, ReceiptDto receipt, CancellationToken ct)
+    {
+        var closed = await db.Shifts.AsNoTracking()
+            .Where(s => s.CashierId == c.StaffId && s.Id != receipt.ShiftId && s.OpenedAt <= c.At && s.ClosedAt != null && s.ClosedAt > c.At)
+            .OrderByDescending(s => s.ClosedAt)
+            .Select(s => (int?)s.Id)
+            .FirstOrDefaultAsync(ct);
+        if (closed is not { } shiftId)
+        {
+            return;
+        }
+
+        var station = Truncate(c.Request.StationName, SyncOperationRecord.StationMaxLength);
+        var prefix = string.Create(CultureInfo.InvariantCulture, $"shift={shiftId};currency={receipt.PriceCurrency};");
+        var alert = await db.SyncAlerts
+            .Where(a => a.Kind == AlertKinds.SalesAfterShiftClose && a.ResolvedAt == null && a.StaffId == c.StaffId && a.Station == station
+                        && a.Detail != null && a.Detail.StartsWith(prefix))
+            .FirstOrDefaultAsync(ct);
+        if (alert is null)
+        {
+            alert = Alert(c, AlertKinds.SalesAfterShiftClose, null);
+            db.SyncAlerts.Add(alert);
+        }
+
+        var (count, total) = LateSales(alert.Detail);
+        alert.At = clock.UtcNow;
+        alert.Detail = string.Create(CultureInfo.InvariantCulture, $"{prefix}count={count + 1};total={RowCodec.Normalize(total + receipt.Total)}");
+    }
+
+    private static (int Count, decimal Total) LateSales(string? detail)
+    {
+        var parts = (detail ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => p.Split('=', 2))
+            .Where(p => p.Length == 2)
+            .ToDictionary(p => p[0], p => p[1], StringComparer.Ordinal);
+        var count = parts.TryGetValue("count", out var c) && int.TryParse(c, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0;
+        var total = parts.TryGetValue("total", out var t) && decimal.TryParse(t, NumberStyles.Number, CultureInfo.InvariantCulture, out var sum) ? sum : 0m;
+        return (count, total);
+    }
+
+    /// <summary>A database that cannot be reached right now (the push fails; the station sends it again later).</summary>
+    private static bool IsTransient(Exception error)
+    {
+        for (var e = error; e is not null; e = e.InnerException)
+        {
+            if (e is TimeoutException or System.Data.Common.DbException { IsTransient: true })
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private SyncAlert Alert(OpContext c, string kind, Guid? memberId) => new()

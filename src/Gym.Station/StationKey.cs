@@ -17,6 +17,8 @@ public interface IStationKeySource
 /// <summary>
 /// The key is 32 random bytes made once per PC, kept in <c>%ProgramData%\TitanFit\local\station.key</c> protected with
 /// Windows DPAPI for the local machine: the file is useless on another PC, and the database cannot be read there.
+/// Reception and Cafeteria may start at the same moment (the setup starts both): each writes its new key to its own
+/// temporary file and moves it in place only if there is no key yet; the one that comes second uses the stored key.
 /// </summary>
 public sealed class DpapiStationKey(string folder) : IStationKeySource
 {
@@ -35,14 +37,43 @@ public sealed class DpapiStationKey(string folder) : IStationKeySource
         StationFolder.Ensure(folder);
         if (File.Exists(KeyPath))
         {
-            return ProtectedData.Unprotect(File.ReadAllBytes(KeyPath), Entropy, DataProtectionScope.LocalMachine);
+            return ReadStored();
         }
 
         var key = RandomNumberGenerator.GetBytes(32);
-        var temp = KeyPath + ".tmp";
-        File.WriteAllBytes(temp, ProtectedData.Protect(key, Entropy, DataProtectionScope.LocalMachine));
-        File.Move(temp, KeyPath, overwrite: false);
-        return key;
+        var temp = $"{KeyPath}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllBytes(temp, ProtectedData.Protect(key, Entropy, DataProtectionScope.LocalMachine));
+            File.Move(temp, KeyPath, overwrite: false);
+            return key;
+        }
+        catch (IOException) when (File.Exists(KeyPath))
+        {
+            // The other app made the key first: use that one (the same key for both databases' folder).
+            return ReadStored();
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private byte[] ReadStored()
+    {
+        // The file is moved in place whole; a moment of sharing (the other app reading it too) is tried again.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return ProtectedData.Unprotect(File.ReadAllBytes(KeyPath), Entropy, DataProtectionScope.LocalMachine);
+            }
+            catch (IOException) when (attempt < 5)
+            {
+                Thread.Sleep(50 * attempt);
+            }
+        }
     }
 
     public string Describe() => $"DPAPI LocalMachine key in {KeyPath}";

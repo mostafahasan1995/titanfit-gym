@@ -66,8 +66,20 @@ public sealed class PageContext
     /// <summary>Set by the window: applies a change to its settings and writes the file.</summary>
     internal Func<Func<StationSettings, StationSettings>, bool>? StationSaver { get; set; }
 
-    /// <summary>The station name to send with check-ins, sales and shifts.</summary>
-    public string StationName => string.IsNullOrWhiteSpace(Station.StationName) ? App.DefaultStationName : Station.StationName.Trim();
+    /// <summary>The station name to send with check-ins, sales and shifts (at most <see cref="StationSettings.StationNameMaxLength"/> characters).</summary>
+    public string StationName
+    {
+        get
+        {
+            var name = Station.StationName?.Trim();
+            if (string.IsNullOrEmpty(name))
+            {
+                return App.DefaultStationName;
+            }
+
+            return name.Length > StationSettings.StationNameMaxLength ? name[..StationSettings.StationNameMaxLength].TrimEnd() : name;
+        }
+    }
 
     /// <summary>Toasts, dialogs, busy overlay, error messages.</summary>
     public IShellUi Ui { get; }
