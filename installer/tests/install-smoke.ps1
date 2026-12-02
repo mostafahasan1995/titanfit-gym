@@ -26,6 +26,7 @@
        database epoch for the stations, default backup settings); the pre-wipe backup restores (the old login works).
    10. The Station uninstall dialog in Arabic: tick, Uninstall, the warning, Yes: the uninstaller runs again silently
        with /WIPEDATA and shows the result; local\ deleted, station.json kept, the server untouched.
+   11. The Station uninstall dialog in English, unticked: Uninstall (no warning) runs the plain uninstall; the data kept.
     Never prints a password.
 #>
 param(
@@ -691,7 +692,7 @@ try {
     Copy-Item (Join-Path $dataRoot 'pgdata\log\*') (Join-Path $before 'pgdata-log') -ErrorAction SilentlyContinue
 
     Invoke-Uninstall $serverAppId 'server-uninstall-wipe.log' @('/WIPEDATA')
-    Show-LogLines (Join-Path $LogDir 'server-uninstall-wipe.log') 'WIPEDATA|Wipe|Uninstall:|Kept|deleted|Deleting|PowerShell exit code'
+    Show-LogLines (Join-Path $LogDir 'server-uninstall-wipe.log') '/WIPEDATA|  \| |PowerShell exit code'
     Assert-ServicesGone
     Assert-True (-not (Get-NetFirewallRule -Name 'TitanFit-Server-TCP-5080' -ErrorAction SilentlyContinue)) 'firewall rule removed'
     Assert-True (-not (Test-Path "$appDir\Server\Gym.Api.exe") -and -not (Test-Path "$pgBin\postgres.exe")) 'server and PostgreSQL program files removed'
@@ -781,7 +782,7 @@ try {
     [void][UninstallUi]::Click((Find-Control $result '' @('OK', 'حسنا') @(1, 2)))
     Wait-UninstallerGone 60
     Show-LogLines $dialogLog 'Chosen in the dialog|Starting the uninstaller again'
-    Show-LogLines ([IO.Path]::ChangeExtension($dialogLog, '.run.log')) 'WIPEDATA|Wipe|Closing|Deleting|PowerShell exit code'
+    Show-LogLines ([IO.Path]::ChangeExtension($dialogLog, '.run.log')) '/WIPEDATA|  \| |PowerShell exit code'
     Assert-True (@(Get-Content $dialogLog | Where-Object { $_ -match 'Starting the uninstaller again: .+ /SILENT /SHOWRESULT /WIPEDATA' }).Count -eq 1) 'the dialog started the uninstaller again with /SILENT /SHOWRESULT /WIPEDATA'
     Assert-True (-not (Test-Path "$uninstallKey\$stationAppId")) 'the station is uninstalled'
     Assert-True (-not (Test-Path "$appDir\Reception\Gym.Reception.exe") -and -not (Test-Path "$appDir\Cafeteria\Gym.Cafeteria.exe")) 'the station apps are removed'
@@ -792,6 +793,35 @@ try {
     Assert-True ((@(Get-ChildItem $backupDir -File | Sort-Object Name | ForEach-Object { "$($_.Name) $($_.Length)" }) -join '|') -eq ($backupsBefore -join '|')) 'the backups untouched'
     Assert-ServerRunning 'after the station wipe'
     Assert-Login 'after the station wipe'
+
+    # 11. Station uninstall dialog, unticked: the plain uninstall through the dialog -------------------------------
+    Write-Step '11. Station uninstall dialog (English), unticked: Uninstall shows no warning and keeps the station data'
+    $code = Invoke-Setup $stationSetup 'station-install-plain.log' @('/COMPONENTS="reception,cafeteria"', '/SERVERURL=http://gym-server:5080')
+    Assert-True ($code -eq 0 -and (Test-Path $localDir)) 'station setup again (English): exit code 0, the local folder made again'
+    $marker = Join-Path $localDir 'smoke-marker.txt'
+    Set-Content -Path $marker -Value 'station data' -Encoding ascii
+    $stationJsonHash = (Get-FileHash $stationJson).Hash
+    $stationUninstaller = (Get-ItemProperty "$uninstallKey\$stationAppId").UninstallString.Trim('"')
+    $dialogLog = Join-Path $LogDir 'station-uninstall-plain-dialog.log'
+    Start-Process -FilePath $stationUninstaller -ArgumentList "/LOG=`"$dialogLog`"" | Out-Null
+    $form = Wait-UninstallerWindow @('TSetupForm')
+    Save-WindowImage $form 'station-en-1-dialog.png'
+    $option = Find-Control $form 'TNewCheckBox'
+    Assert-True ([UninstallUi]::CheckState($option) -eq 0) 'the option is unchecked by default (Station, English)'
+    [void][UninstallUi]::Click((Find-Control $form 'TNewButton' @('Uninstall')))
+    # Unticked there is no warning: the next box is the result of the silent second run.
+    $result = Wait-UninstallerWindow @('#32770', 'TTaskDialogForm') @() 180
+    Save-WindowImage $result 'station-en-2-result.png'
+    Show-WindowText $result
+    $text = Get-WindowText $result
+    Assert-True ($text.Contains("TitanFit Station was removed. The station's data and settings were kept in $dataRoot.")) 'no warning; the result: removed, the data kept'
+    [void][UninstallUi]::Click((Find-Control $result '' @('OK') @(1, 2)))
+    Wait-UninstallerGone 60
+    Show-LogLines $dialogLog 'Chosen in the dialog|Starting the uninstaller again'
+    Assert-True (@(Get-Content $dialogLog | Where-Object { $_ -match 'Starting the uninstaller again: .+ /SILENT /SHOWRESULT' -and $_ -notmatch '/WIPEDATA' }).Count -eq 1) 'the dialog started the uninstaller again with /SILENT /SHOWRESULT, without /WIPEDATA'
+    Assert-True (-not (Test-Path "$uninstallKey\$stationAppId") -and -not (Test-Path "$appDir\Reception\Gym.Reception.exe")) 'the station is uninstalled'
+    Assert-True ((Test-Path $marker) -and (Get-FileHash $stationJson).Hash -eq $stationJsonHash) 'kept: local\ (with its files) and station.json'
+    Assert-ServerRunning 'after the plain station uninstall'
 
     Write-Host "`nInstall smoke test passed: $script:checks checks."
 } catch {
