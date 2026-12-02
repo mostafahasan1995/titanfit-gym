@@ -36,12 +36,17 @@ public sealed class StationServices
             : new GymApiClient(new HttpClient { BaseAddress = settings.ServerUri, Timeout = TimeSpan.FromSeconds(20) }),
         CreateLive = api =>
         {
-            var server = new GymLiveConnection(api.BaseAddress ?? new Uri(StationSettings.DefaultServerUrl + "/"), () => Task.FromResult(api.AccessToken));
-            return api is ILocalFirstApi local ? local.WrapLive(server) : server;
+            var address = api.BaseAddress ?? new Uri(StationSettings.DefaultServerUrl + "/");
+            Func<Task<string?>> token = () => Task.FromResult(api.AccessToken);
+
+            // Reception / Cafeteria: the live connection's connect step also gives up after 3 s (StationHttp).
+            return api is ILocalFirstApi local
+                ? local.WrapLive(new GymLiveConnection(address, token, StationHttp.ConfigureLive))
+                : new GymLiveConnection(address, token);
         },
         TestServerAsync = async (server, ct) =>
         {
-            using var http = new HttpClient { BaseAddress = server, Timeout = TimeSpan.FromSeconds(6) };
+            using var http = StationHttp.CreateClient(server, TimeSpan.FromSeconds(6));
             return await new GymApiClient(http).GetHealthAsync(ct).ConfigureAwait(false);
         },
     };

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -184,6 +185,34 @@ public sealed class SyncEngineTests : IAsyncLifetime
         Assert.Equal(0, engine.PendingCount);
         Assert.Equal(new[] { write.Entry.OpId, second.Entry.OpId }, server.Pushed.Select(o => o.OpId));
         Assert.True(server.Pushed[0].Offline, "a change the server did not take at once is sent with the offline rules");
+    }
+
+    [Fact]
+    public async Task An_unreachable_server_fails_in_about_3_seconds_and_counts_as_offline()
+    {
+        // 10.255.255.1 is not routable: nothing ever answers the connection (the system alone waits about 21 s).
+        using var http = StationHttp.CreateClient(new Uri("http://10.255.255.1:5080/"));
+        var unreachable = new GymApiClient(http);
+        var watch = Stopwatch.StartNew();
+        var error = await Record.ExceptionAsync(() => unreachable.GetHealthAsync());
+        watch.Stop();
+        Assert.NotNull(error);
+        Assert.True(SyncEngine.IsTransportError(error), $"not counted as offline: {error}");
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(7), $"the failed connection took {watch.Elapsed}");
+
+        // A sale on a PC that still counts as online: saved here, the screen waits about 3 s, then the PC is offline.
+        Assert.True(await engine.SyncNowAsync());
+        await using var station = await SyncEngine.CreateAsync(store, unreachable);
+        station.SetCredentials("ahmad", FakeServer.Password);
+        station.MarkOnline();
+        watch.Restart();
+        var write = await station.WriteAsync(SyncOpKinds.SaleCreate, Sale(10, 1), "sale", 4, "Ahmad");
+        watch.Stop();
+        Assert.Null(write.Server);
+        Assert.False(station.IsOnline);
+        Assert.Equal(1, station.PendingCount);
+        Assert.Equal(4, await StockAsync(10));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(7), $"the sale waited {watch.Elapsed}");
     }
 
     [Fact]

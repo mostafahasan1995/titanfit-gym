@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Net.Http;
 
 namespace Gym.Station;
 
@@ -16,7 +15,8 @@ public static class StationApp
     public static LocalFirstGymApi Open(Uri server, ModelScope scope, IReadOnlyList<StaffRole> roles)
     {
         ArgumentNullException.ThrowIfNull(server);
-        var remote = new GymApiClient(new HttpClient { BaseAddress = server, Timeout = TimeSpan.FromSeconds(10) });
+        // An unreachable server fails the connection in 3 s (the PC works offline at once); a slow answer gets 10 s.
+        var remote = new GymApiClient(StationHttp.CreateClient(server));
 
         // The app starts on the UI thread before its window exists: the file is opened on a pool thread (no UI context).
         var options = new LocalFirstOptions(DatabasePath(scope), scope, new DpapiStationKey(StationFolder.DefaultPath), remote, roles);
