@@ -1,6 +1,7 @@
 using Gym.Contracts;
 using Gym.Domain;
 using Gym.UI;
+using Gym.UI.Controls;
 
 namespace Gym.Reception.Logic;
 
@@ -13,7 +14,7 @@ public enum CardTone
     /// <summary>Green: active.</summary>
     Good,
 
-    /// <summary>Amber: admitted, expires within the threshold from the settings.</summary>
+    /// <summary>Amber (orange): admitted, expires within the threshold from the settings, or a repeat entry.</summary>
     Warning,
 
     /// <summary>Red: expired, never paid or unknown code.</summary>
@@ -34,7 +35,19 @@ public sealed record CheckInCardModel(
     string DaysNumber,
     string DaysCaption,
     string Note,
-    bool ShowRenew);
+    bool ShowRenew)
+{
+    /// <summary>The colour of the subscription status (the pill and the days): <see cref="Tone"/> unless a repeat entry.</summary>
+    public CardTone StatusTone { get; init; } = Tone;
+
+    /// <summary>
+    /// A repeat entry (the card is orange, the member is let in): "Came in earlier today at 9:15, 2 h 10 min ago", numbers
+    /// already in order for Arabic (<see cref="BidiText.FixNumbers"/>). Empty for a first entry.
+    /// </summary>
+    public string RepeatText { get; init; } = "";
+
+    public bool IsRepeat => RepeatText.Length > 0;
+}
 
 /// <summary>Turns a check-in result into the card text (green / amber / red, docs/PLAN.md "Check-in").</summary>
 public static class CheckInCard
@@ -45,6 +58,34 @@ public static class CheckInCard
         CheckInResult.ExpiringSoon => CardTone.Warning,
         _ => CardTone.Bad,
     };
+
+    /// <summary>The colour of a check-in: orange for a repeat entry, otherwise its status colour.</summary>
+    public static CardTone ToneOf(CheckInResultDto checkIn)
+    {
+        ArgumentNullException.ThrowIfNull(checkIn);
+        return IsRepeat(checkIn) ? CardTone.Warning : ToneOf(checkIn.Result);
+    }
+
+    /// <summary>A repeat entry: let in, after an earlier entry the same day (a warning only).</summary>
+    public static bool IsRepeat(CheckInResultDto checkIn) => checkIn is { Admitted: true, IsRepeat: true };
+
+    /// <summary>
+    /// "Came in earlier today at 9:15, 2 h 10 min ago", or with several earlier entries "… at 9:15 · 12:40, last time
+    /// 1 h 5 min ago" (the time since the last one, counted to this entry). Arabic numbers stay in reading order.
+    /// </summary>
+    public static string RepeatText(CheckInResultDto checkIn, AppLanguage language)
+    {
+        ArgumentNullException.ThrowIfNull(checkIn);
+        if (!IsRepeat(checkIn))
+        {
+            return "";
+        }
+
+        var times = string.Join(" · ", checkIn.EarlierToday.Select(DateText.Time));
+        var ago = ReceptionFormat.Duration(checkIn.At - checkIn.EarlierToday[^1], language);
+        var text = (checkIn.EarlierToday.Count == 1 ? ReceptionText.RepeatOnce : ReceptionText.RepeatMany).Format(language, times, ago);
+        return BidiText.FixNumbers(text, language);
+    }
 
     /// <summary>The status line: "Active · 25 days left", "Expires in 2 days", "Expires today", "Expired 6 days ago".</summary>
     public static string StatusText(CheckInResult result, int daysLeft, int daysOverdue, AppLanguage language) => result switch
@@ -76,6 +117,25 @@ public static class CheckInCard
     public static CheckInCardModel For(CheckInResultDto result, string localTime, AppLanguage language)
     {
         ArgumentNullException.ThrowIfNull(result);
+        var card = ForStatus(result, localTime, language);
+        if (!IsRepeat(result))
+        {
+            return card;
+        }
+
+        // A repeat entry: orange, still "access granted", with today's earlier times; the status keeps its colour.
+        return card with
+        {
+            Tone = CardTone.Warning,
+            StatusTone = card.Tone,
+            Headline = ReceptionText.HeadlineRepeat.For(language),
+            Note = result.Result == CheckInResult.Active ? ReceptionText.NoteRepeat.Format(language, localTime) : card.Note,
+            RepeatText = RepeatText(result, language),
+        };
+    }
+
+    private static CheckInCardModel ForStatus(CheckInResultDto result, string localTime, AppLanguage language)
+    {
         var status = StatusText(result.Result, result.DaysLeft, result.DaysOverdue, language);
         return result.Result switch
         {
@@ -121,6 +181,21 @@ public static class CheckInCard
                 false),
         };
     }
+
+    /// <summary>The short pill label of a check-in in a list: Repeat for a repeat entry, otherwise its status.</summary>
+    public static LocalText ShortLabel(CheckInResultDto checkIn)
+    {
+        ArgumentNullException.ThrowIfNull(checkIn);
+        return IsRepeat(checkIn) ? ReceptionText.ShortRepeat : ShortLabel(checkIn.Result);
+    }
+
+    /// <summary>The pill colour of a check-in in a list: orange for a repeat entry, otherwise its status colour.</summary>
+    public static PillTone PillToneOf(CheckInResultDto checkIn) => ToneOf(checkIn) switch
+    {
+        CardTone.Good => PillTone.Good,
+        CardTone.Warning => PillTone.Warning,
+        _ => PillTone.Bad,
+    };
 
     /// <summary>The short pill label of a recent check-in: Active / Expiring / Expired / Unknown.</summary>
     public static LocalText ShortLabel(CheckInResult result) => result switch

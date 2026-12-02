@@ -161,7 +161,13 @@ public sealed class SampleGymApiTests
         Assert.Equal(members.Count(m => m.Membership?.Status == SubscriptionStatus.Expired), dashboard.ExpiredMembers);
         Assert.Equal(24, dashboard.CheckInsByHour.Count);
         Assert.True(dashboard.CheckInsToday > 0);
-        Assert.Equal(dashboard.CheckInsToday, dashboard.CheckInsByHour.Sum(h => h.Count));
+
+        // People, not entries: today's admitted entries are the people plus the repeat entries; per hour a member counts once.
+        var today = await api.GetCheckInsAsync(api.Today, api.Today);
+        Assert.Equal(today.Where(c => c.Admitted).Select(c => c.MemberId).Distinct().Count(), dashboard.CheckInsToday);
+        Assert.Equal(today.Count(c => c.Admitted) - dashboard.CheckInsToday, dashboard.RepeatEntriesToday);
+        Assert.Equal(dashboard.RepeatEntriesToday, today.Count(c => c.IsRepeat));
+        Assert.InRange(dashboard.CheckInsByHour.Sum(h => h.Count), dashboard.CheckInsToday, dashboard.CheckInsToday + dashboard.RepeatEntriesToday);
         Assert.Equal(todaysSales.Sum(s => s.Total), dashboard.RevenueCafeteria);
         Assert.True(dashboard.RevenueSubscriptions > 0);
         Assert.Equal(dashboard.RevenueSubscriptions + dashboard.RevenuePrivateTraining + dashboard.RevenueCafeteria, dashboard.RevenueTotal);
@@ -333,6 +339,45 @@ public sealed class SampleGymApiTests
         Assert.Equal((CheckInResult.Expired, false, expired.Id), (byNumber.Result, byNumber.Admitted, byNumber.MemberId!.Value));
         Assert.Equal(CheckInResult.UnknownMember, unknown.Result);
         Assert.Equal(unknown.Id, published?.Id);
+    }
+
+    [Fact]
+    public async Task A_member_let_in_again_the_same_day_is_a_repeat_and_a_double_scan_is_the_same_entry()
+    {
+        var member = (await AllMembersAsync()).First(m => m.Membership?.Status == SubscriptionStatus.Active);
+        var morning = api.Today.ToDateTime(new TimeOnly(9, 15), DateTimeKind.Local).ToUniversalTime();
+        var request = new CheckInRequest("Reception 1", MemberNo: member.MemberNo);
+        var before = (await api.GetCheckInsAsync(api.Today, api.Today, member.Id)).Count;
+        CheckInResultDto? published = null;
+        api.Live.CheckInRecorded += e => published = e;
+
+        // A seeded entry of this member today may be near: use times far from all of them.
+        var first = await api.CheckInAtAsync(request, morning.AddMinutes(-5 * 60 - 7));
+        var twice = await api.CheckInAtAsync(request, first.At.AddSeconds(90));
+        Assert.True(twice.SameEntry);
+        Assert.Equal(first.Id, twice.Id);
+        Assert.Equal(first.Id, published?.Id); // the double scan published nothing new
+
+        var noon = await api.CheckInAtAsync(request, first.At.AddMinutes(3));
+        Assert.True(noon.IsRepeat);
+        Assert.Contains(first.At, noon.EarlierToday);
+        var list = await api.GetCheckInsAsync(api.Today, api.Today, member.Id);
+        Assert.Equal(before + 2, list.Count);
+        Assert.Equal(list.Count(c => c.Admitted) - 1, list.Count(c => c.IsRepeat));
+    }
+
+    [Fact]
+    public async Task A_refused_scan_is_not_an_entry()
+    {
+        var expired = (await AllMembersAsync()).First(m => m.Membership?.Status == SubscriptionStatus.Expired);
+        var refused = await api.CheckInAsync(new CheckInRequest("Reception 1", MemberNo: expired.MemberNo));
+        var again = await api.CheckInAsync(new CheckInRequest("Reception 1", MemberNo: expired.MemberNo));
+
+        Assert.False(refused.Admitted);
+        Assert.False(again.SameEntry); // every refused scan is logged
+        Assert.NotEqual(refused.Id, again.Id);
+        Assert.False(again.IsRepeat);
+        Assert.Empty(again.EarlierToday);
     }
 
     private async Task<List<MemberDto>> AllMembersAsync()

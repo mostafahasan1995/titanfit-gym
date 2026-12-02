@@ -6,6 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Gym.Client;
+using Gym.Client.Sample;
 using Gym.Contracts;
 using Gym.Domain;
 using Gym.Reception.Hardware;
@@ -34,7 +35,9 @@ public partial class CheckInPage : PageView
     private MemberDto? shownMember;
     private SubscriptionDto? shownSubscription;
     private int shownVersion;
-    private int admittedToday;
+
+    // Today's check-ins count people: the different members let in today (owner, 2026-12-02), not entries.
+    private readonly HashSet<Guid> membersToday = [];
     private bool sampleShown;
     private bool cameraOwned;
     private bool pickerReady;
@@ -92,21 +95,62 @@ public partial class CheckInPage : PageView
 
     /// <summary>
     /// Sample data (smoke screenshots): checks in a sample member with this status, so the card shows a real result.
+    /// A member not let in yet today, so the card shows the plain result, not a repeat entry.
     /// </summary>
     internal async Task ShowSampleAsync(SubscriptionStatus status)
     {
         var page = await Context.Api.SearchMembersAsync(status: status, pageSize: 50).ConfigureAwait(true);
-        var member = page.Items.FirstOrDefault(m => m.PhotoUrl is not null) ?? page.Items.FirstOrDefault();
+        var inToday = await MembersInTodayAsync().ConfigureAwait(true);
+        var fresh = page.Items.Where(m => !inToday.Contains(m.Id)).ToList();
+        var member = fresh.FirstOrDefault(m => m.PhotoUrl is not null) ?? fresh.FirstOrDefault()
+            ?? page.Items.FirstOrDefault(m => m.PhotoUrl is not null) ?? page.Items.FirstOrDefault();
         if (member is not null)
         {
             await CheckInAsync(null, member.MemberNo, CheckInSource.Typed, debounce: false).ConfigureAwait(true);
         }
     }
 
+    /// <summary>
+    /// Sample data (smoke screenshots): a member let in at 9:15 and 12:40 comes back later the same day. The card turns
+    /// orange with both earlier times, and the recent check-ins show the entry with the Repeat mark.
+    /// </summary>
+    internal async Task ShowRepeatSampleAsync()
+    {
+        if (Context.Api is not SampleGymApi sample)
+        {
+            return;
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var list = await sample.GetCheckInsAsync(today, today).ConfigureAwait(true);
+        var inToday = list.Where(c => c.MemberId is not null).Select(c => c.MemberId!.Value).ToHashSet();
+        var page = await sample.SearchMembersAsync(status: SubscriptionStatus.Active, pageSize: 50).ConfigureAwait(true);
+        var member = page.Items.FirstOrDefault(m => m.PhotoUrl is not null && !inToday.Contains(m.Id))
+            ?? page.Items.FirstOrDefault(m => !inToday.Contains(m.Id)) ?? page.Items[0];
+
+        // Back after the day's last check-in (the newest tile), and not before 14:50.
+        DateTime Local(int hour, int minute) => today.ToDateTime(new TimeOnly(hour, minute), DateTimeKind.Local).ToUniversalTime();
+        var back = list.Count == 0 ? Local(14, 50) : list.Max(c => c.At).AddMinutes(7);
+        back = back < Local(14, 50) ? Local(14, 50) : back > Local(23, 50) ? Local(23, 50) : back;
+        var request = new CheckInRequest(Context.StationName, MemberNo: member.MemberNo);
+        await sample.CheckInAtAsync(request, Local(9, 15)).ConfigureAwait(true);
+        await sample.CheckInAtAsync(request, Local(12, 40)).ConfigureAwait(true);
+        var result = await sample.CheckInAtAsync(request, back).ConfigureAwait(true);
+        await LoadRecentAsync(CancellationToken.None).ConfigureAwait(true);
+        await ShowResultAsync(result).ConfigureAwait(true);
+    }
+
+    private async Task<HashSet<Guid>> MembersInTodayAsync()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var list = await Context.Api.GetCheckInsAsync(today, today).ConfigureAwait(true);
+        return list.Where(c => c.Admitted && c.MemberId is not null).Select(c => c.MemberId!.Value).ToHashSet();
+    }
+
     private void ApplyTexts()
     {
         var language = Context.Language;
-        TodayCountText.Text = BidiText.FixNumbers(ReceptionText.TodayCount.Format(language, admittedToday), language);
+        TodayCountText.Text = BidiText.FixNumbers(ReceptionText.TodayCount.Format(language, membersToday.Count), language);
         RenderCard();
     }
 
@@ -307,7 +351,7 @@ public partial class CheckInPage : PageView
             AddRecent(result);
             if (!Context.IsSample)
             {
-                Sounds.Play(CheckInCard.ToneOf(result.Result));
+                Sounds.Play(CheckInCard.ToneOf(result));
             }
 
             await ShowResultAsync(result).ConfigureAwait(true);
@@ -377,29 +421,38 @@ public partial class CheckInPage : PageView
         ResultPanel.Visibility = Visibility.Visible;
         WaitingState.Visibility = Visibility.Collapsed;
 
-        // Text in the status colour; the round badge is the bright fill under the dark icon (the same in both themes).
+        // Text in the card's colour (orange for a repeat entry); the round badge is the bright fill under the dark icon
+        // (the same in both themes). The status pill and the days keep the status colour.
         var (color, fill, soft, line, icon) = card.Tone switch
         {
             CardTone.Good => ("Brush.Good", "Brush.GoodFill", "Brush.GoodSoft", "Brush.GoodLine", UiIcons.Check),
             CardTone.Warning => ("Brush.Warning", "Brush.WarningFill", "Brush.WarningSoft", "Brush.WarningLine", UiIcons.Clock),
             _ => ("Brush.Bad", "Brush.BadFill", "Brush.BadSoft", "Brush.BadLine", UiIcons.Close),
         };
+        var statusColor = card.StatusTone switch
+        {
+            CardTone.Good => "Brush.Good",
+            CardTone.Warning => "Brush.Warning",
+            _ => "Brush.Bad",
+        };
         ResultCard.SetResourceReference(Border.BorderBrushProperty, line);
         ResultStrip.SetResourceReference(Border.BackgroundProperty, soft);
         ResultBadge.SetResourceReference(Border.BackgroundProperty, fill);
         ResultHeadline.SetResourceReference(TextBlock.ForegroundProperty, color);
-        DaysNumber.SetResourceReference(TextBlock.ForegroundProperty, color);
-        UsedBar.SetResourceReference(Border.BackgroundProperty, color);
+        DaysNumber.SetResourceReference(TextBlock.ForegroundProperty, statusColor);
+        UsedBar.SetResourceReference(Border.BackgroundProperty, statusColor);
         ResultIcon.Data = icon;
 
         ResultHeadline.Text = card.Headline;
+        RepeatText.Text = card.RepeatText;
+        RepeatText.Visibility = card.IsRepeat ? Visibility.Visible : Visibility.Collapsed;
         ResultTime.Text = DateText.Time(result.At);
         BidiText.SetText(ResultName, result.FullName ?? ReceptionText.UnknownMemberName.For(language));
         var phone = shownMember?.Phone;
         ResultIdLine.Text = result.MemberNoText is { } number
             ? Parts.IdLine(number, phone, language)
             : BidiText.FixNumbers(ReceptionText.ScannedCodeLine.Format(language, result.Station), language);
-        ResultPill.Tone = card.Tone switch
+        ResultPill.Tone = card.StatusTone switch
         {
             CardTone.Good => PillTone.Good,
             CardTone.Warning => PillTone.Warning,
@@ -457,7 +510,8 @@ public partial class CheckInPage : PageView
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
         var list = await Context.Api.GetCheckInsAsync(today, today, ct: ct).ConfigureAwait(true);
-        admittedToday = list.Count(c => c.Admitted);
+        membersToday.Clear();
+        membersToday.UnionWith(list.Where(c => c.Admitted && c.MemberId is not null).Select(c => c.MemberId!.Value));
         recent.Clear();
         foreach (var checkIn in list.OrderByDescending(c => c.At).Take(RecentCount))
         {
@@ -471,25 +525,38 @@ public partial class CheckInPage : PageView
 
     private void AddRecent(CheckInResultDto checkIn)
     {
+        if (checkIn.Admitted && checkIn.MemberId is { } memberId && DateOnly.FromDateTime(checkIn.At.ToLocalTime()) == DateOnly.FromDateTime(DateTime.Today))
+        {
+            membersToday.Add(memberId);
+        }
+
+        TodayCountText.Text = BidiText.FixNumbers(ReceptionText.TodayCount.Format(Context.Language, membersToday.Count), Context.Language);
+
+        // A second scan within 2 minutes is the same entry (already listed); the list stays newest first.
         if (recent.Any(r => r.CheckIn.Id == checkIn.Id))
         {
             return;
         }
 
-        if (checkIn.Admitted && DateOnly.FromDateTime(checkIn.At.ToLocalTime()) == DateOnly.FromDateTime(DateTime.Today))
+        var index = 0;
+        while (index < recent.Count && recent[index].CheckIn.At > checkIn.At)
         {
-            admittedToday++;
+            index++;
+        }
+
+        if (index >= RecentCount)
+        {
+            return;
         }
 
         var item = new RecentCheckIn(checkIn);
-        recent.Insert(0, item);
+        recent.Insert(index, item);
         while (recent.Count > RecentCount)
         {
             recent.RemoveAt(recent.Count - 1);
         }
 
         _ = item.LoadPhotoAsync(Context.Api);
-        TodayCountText.Text = BidiText.FixNumbers(ReceptionText.TodayCount.Format(Context.Language, admittedToday), Context.Language);
     }
 
     private void OnMemberChanged(MemberChangedEvent change)
@@ -528,16 +595,12 @@ public partial class CheckInPage : PageView
             private set => SetProperty(ref time, value);
         }
 
-        public PillTone Tone { get; } = CheckInCard.ToneOf(checkIn.Result) switch
-        {
-            CardTone.Good => PillTone.Good,
-            CardTone.Warning => PillTone.Warning,
-            _ => PillTone.Bad,
-        };
+        /// <summary>The status colour, or orange with the label Repeat for a repeat entry.</summary>
+        public PillTone Tone { get; } = CheckInCard.PillToneOf(checkIn);
 
         public string Label
         {
-            get => label.Length > 0 ? label : CheckInCard.ShortLabel(CheckIn.Result).Current;
+            get => label.Length > 0 ? label : CheckInCard.ShortLabel(CheckIn).Current;
             private set => SetProperty(ref label, value);
         }
 
@@ -549,7 +612,7 @@ public partial class CheckInPage : PageView
 
         public void ApplyLanguage()
         {
-            Label = CheckInCard.ShortLabel(CheckIn.Result).Current;
+            Label = CheckInCard.ShortLabel(CheckIn).Current;
             OnPropertyChanged(nameof(NameDirection));
             Time = DateText.Time(CheckIn.At);
         }

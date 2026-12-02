@@ -2,7 +2,12 @@ using System.Globalization;
 
 namespace Gym.Infrastructure.Services;
 
-/// <summary>Check-in at reception by QR code or member number. Every scan is logged.</summary>
+/// <summary>
+/// Check-in at reception by QR code or member number. Every scan is logged, except a second admitted scan of the same
+/// member within <see cref="CheckInRules.SameEntryWindow"/> of an admitted entry (the same entry). An admitted entry after
+/// an earlier one the same day is a repeat (<see cref="CheckInRules.EarlierSameDay"/>): recorded, a warning only. The
+/// same service runs on the server and, offline, on the Reception PCs, at the time the scan was made.
+/// </summary>
 public sealed class CheckInService(GymDbContext db, GymClock clock, SettingsService settings)
 {
     public const int MaxListSize = 1000;
@@ -58,10 +63,31 @@ public sealed class CheckInService(GymDbContext db, GymClock clock, SettingsServ
 
         SubscriptionState? state = membershipEnd is { } end ? SubscriptionRules.GetStatus(end, today, threshold) : null;
         var result = member is null ? CheckInResult.UnknownMember : CheckInRules.ResultFor(state);
+        var privateService = member?.Type == MemberType.PrivateTrainer ? Dto.Status(serviceEnd, today, threshold) : null;
+        var at = clock.UtcNow;
+        IReadOnlyList<DateTime> earlier = [];
+        if (member is not null && CheckInRules.IsAdmitted(result))
+        {
+            // The member's admitted entries of today, and any within the window around this scan (also after it: an
+            // offline station's scan is applied as of the time it was made, maybe after a later one arrived).
+            var entries = await AdmittedEntriesAroundAsync(member.Id, at, ct);
+            var same = entries.Where(e => CheckInRules.IsSameEntry(e.At, at)).MinBy(e => (e.At - at).Duration());
+            if (same is not null)
+            {
+                return ToDto(same, member, membershipEnd, privateService) with
+                {
+                    EarlierToday = EarlierOf(same, entries),
+                    SameEntry = true,
+                };
+            }
+
+            earlier = entries.Where(e => e.At < at && clock.ToLocalDate(e.At) == clock.ToLocalDate(at)).Select(e => e.At).ToList();
+        }
+
         var checkIn = new CheckIn
         {
             MemberId = member?.Id,
-            At = clock.UtcNow,
+            At = at,
             Station = station,
             Method = method,
             ScannedValue = scanned,
@@ -73,8 +99,7 @@ public sealed class CheckInService(GymDbContext db, GymClock clock, SettingsServ
         db.CheckIns.Add(checkIn);
         await db.SaveChangesAsync(ct);
 
-        var privateService = member?.Type == MemberType.PrivateTrainer ? Dto.Status(serviceEnd, today, threshold) : null;
-        return ToDto(checkIn, member, membershipEnd, privateService);
+        return ToDto(checkIn, member, membershipEnd, privateService) with { EarlierToday = earlier };
     }
 
     public async Task<IReadOnlyList<CheckInResultDto>> ListAsync(DateOnly from, DateOnly to, Guid? memberId, CancellationToken ct = default)
@@ -91,8 +116,48 @@ public sealed class CheckInService(GymDbContext db, GymClock clock, SettingsServ
             .Take(MaxListSize)
             .Select(c => new { CheckIn = c, c.Member })
             .ToListAsync(ct);
-        return rows.Select(r => ToDto(r.CheckIn, r.Member, null, null)).ToList();
+        if (rows.Count == 0)
+        {
+            return [];
+        }
+
+        // The repeat marks, from all admitted entries of the days listed (also those beyond the list size).
+        var first = clock.StartOfDayUtc(clock.ToLocalDate(rows[^1].CheckIn.At));
+        var entries = db.CheckIns.AsNoTracking()
+            .Where(c => c.At >= first && c.At < end && c.MemberId != null)
+            .Where(c => c.Result == CheckInResult.Active || c.Result == CheckInResult.ExpiringSoon);
+        if (memberId is { } member)
+        {
+            entries = entries.Where(c => c.MemberId == member);
+        }
+
+        var earlier = CheckInRules.EarlierSameDay(
+            await entries.Select(c => new CheckInEntry(c.Id, c.MemberId, c.At, c.Result)).ToListAsync(ct),
+            clock.ToLocalDate);
+        return rows.Select(r => ToDto(r.CheckIn, r.Member, null, null) with
+        {
+            EarlierToday = earlier.TryGetValue(r.CheckIn.Id, out var times) ? times : [],
+        }).ToList();
     }
+
+    /// <summary>
+    /// The member's admitted entries, by time, of the whole local days the window around <paramref name="at"/> touches
+    /// (normally just that day).
+    /// </summary>
+    private async Task<List<CheckIn>> AdmittedEntriesAroundAsync(Guid memberId, DateTime at, CancellationToken ct)
+    {
+        var (from, to) = clock.UtcRange(clock.ToLocalDate(at - CheckInRules.SameEntryWindow), clock.ToLocalDate(at + CheckInRules.SameEntryWindow));
+        return await db.CheckIns.AsNoTracking()
+            .Where(c => c.MemberId == memberId && c.At >= from && c.At < to)
+            .Where(c => c.Result == CheckInResult.Active || c.Result == CheckInResult.ExpiringSoon)
+            .OrderBy(c => c.At).ThenBy(c => c.Id)
+            .ToListAsync(ct);
+    }
+
+    /// <summary>The earlier entries the same local day of <paramref name="entry"/>, among the member's <paramref name="entries"/>.</summary>
+    private IReadOnlyList<DateTime> EarlierOf(CheckIn entry, IEnumerable<CheckIn> entries) =>
+        CheckInRules.EarlierSameDay(entries.Select(c => new CheckInEntry(c.Id, c.MemberId, c.At, c.Result)), clock.ToLocalDate)
+            .TryGetValue(entry.Id, out var times) ? times : [];
 
     private static CheckInResultDto ToDto(CheckIn c, Member? member, DateOnly? endDate, SubscriptionStatusDto? privateService) => new(
         c.Id,

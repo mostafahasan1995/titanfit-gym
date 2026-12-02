@@ -39,9 +39,13 @@ public sealed class MemberFlowTests(ApiFactory fx) : IClassFixture<ApiFactory>
         Assert.Equal(fx.Today.AddMonths(1).DayNumber - fx.Today.DayNumber, byQr.DaysLeft);
         Assert.Equal(CheckInMethod.QrCode, byQr.Method);
 
+        // Back 3 hours later at the other desk: let in again, a repeat entry (a scan within 2 minutes would be the same entry).
+        fx.Time.Advance(TimeSpan.FromHours(3));
         var byNumber = await reception.CheckInAsync(new CheckInRequest("Reception 2", MemberNo: member.MemberNo));
         Assert.Equal(CheckInResult.Active, byNumber.Result);
         Assert.Equal(CheckInMethod.MemberNo, byNumber.Method);
+        Assert.True(byNumber.IsRepeat);
+        Assert.Equal(new[] { byQr.At }, byNumber.EarlierToday);
 
         var log = await reception.GetCheckInsAsync(memberId: member.Id);
         Assert.Equal(new[] { "Reception 2", "Reception 1" }, log.Select(c => c.Station));

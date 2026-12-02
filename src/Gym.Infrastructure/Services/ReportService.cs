@@ -66,10 +66,17 @@ public sealed class ReportService(GymDbContext db, GymClock clock, SettingsServi
         var (start, end) = clock.UtcRange(from, to);
         var rows = await db.CheckIns.AsNoTracking()
             .Where(c => c.At >= start && c.At < end)
-            .Select(c => new { c.MemberId, c.At, c.Result })
+            .Select(c => new CheckInEntry(c.Id, c.MemberId, c.At, c.Result))
             .ToListAsync(ct);
         var admitted = rows.Where(r => CheckInRules.IsAdmitted(r.Result)).ToList();
-        var perHour = admitted.GroupBy(r => clock.ToLocal(r.At).Hour).ToDictionary(g => g.Key, g => g.Count());
+
+        // People per day (different members) and per hour (a member once in an hour of a day); the rest are repeats.
+        var byDay = admitted.GroupBy(r => clock.ToLocalDate(r.At))
+            .OrderBy(g => g.Key)
+            .Select(g => new DayCount(g.Key, CheckInRules.People(g), g.Count() - CheckInRules.People(g)))
+            .ToList();
+        var perHour = admitted.GroupBy(r => clock.ToLocal(r.At).Hour)
+            .ToDictionary(g => g.Key, g => g.Select(r => (r.MemberId, clock.ToLocalDate(r.At))).Distinct().Count());
 
         return new AttendanceReportDto(
             from,
@@ -77,12 +84,10 @@ public sealed class ReportService(GymDbContext db, GymClock clock, SettingsServi
             rows.Count,
             admitted.Count,
             rows.Count - admitted.Count,
-            admitted.Select(r => r.MemberId).Distinct().Count(),
-            admitted.GroupBy(r => clock.ToLocalDate(r.At))
-                .OrderBy(g => g.Key)
-                .Select(g => new DayCount(g.Key, g.Count()))
-                .ToList(),
-            Enumerable.Range(0, 24).Select(h => new HourCount(h, perHour.GetValueOrDefault(h))).ToList());
+            CheckInRules.People(admitted),
+            byDay,
+            Enumerable.Range(0, 24).Select(h => new HourCount(h, perHour.GetValueOrDefault(h))).ToList(),
+            byDay.Sum(d => d.Repeats));
     }
 
     public async Task<SalesReportDto> SalesAsync(DateOnly from, DateOnly to, CancellationToken ct = default)

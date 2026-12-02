@@ -16,13 +16,15 @@ public sealed class DashboardService(GymDbContext db, GymClock clock, SettingsSe
         var money = await currencies.ConverterAsync(current.InputCurrency, ct);
         var (start, end) = clock.UtcRange(today, today);
 
+        // Today's check-ins count people (different members let in), not entries; per hour too.
         var checkIns = await db.CheckIns.AsNoTracking()
             .Where(c => c.At >= start && c.At < end)
-            .Select(c => new { c.At, c.Result })
+            .Select(c => new CheckInEntry(c.Id, c.MemberId, c.At, c.Result))
             .ToListAsync(ct);
         var admitted = checkIns.Where(c => CheckInRules.IsAdmitted(c.Result)).ToList();
-        var perHour = admitted.GroupBy(c => clock.ToLocal(c.At).Hour).ToDictionary(g => g.Key, g => g.Count());
+        var perHour = admitted.GroupBy(c => clock.ToLocal(c.At).Hour).ToDictionary(g => g.Key, g => CheckInRules.People(g));
         var byHour = Enumerable.Range(0, 24).Select(h => new HourCount(h, perHour.GetValueOrDefault(h))).ToList();
+        var people = CheckInRules.People(admitted);
 
         var members = db.Members.AsNoTracking();
         var active = await members.WhereMembershipStatus(SubscriptionStatus.Active, today, threshold).CountAsync(ct);
@@ -53,7 +55,7 @@ public sealed class DashboardService(GymDbContext db, GymClock clock, SettingsSe
 
         return new DashboardDto(
             today,
-            admitted.Count,
+            people,
             checkIns.Count - admitted.Count,
             byHour,
             active,
@@ -65,6 +67,7 @@ public sealed class DashboardService(GymDbContext db, GymClock clock, SettingsSe
             revenueSubscriptions + revenuePrivateTraining + revenueCafeteria,
             lowStock,
             expiringList,
-            money.Target);
+            money.Target,
+            admitted.Count - people);
     }
 }

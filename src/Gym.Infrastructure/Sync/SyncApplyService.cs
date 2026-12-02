@@ -181,7 +181,12 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
             {
                 var request = Payload<CheckInRequest>(c.Op);
                 var result = await new CheckInService(db, c.Clock, new SettingsService(db, c.Clock)).CheckInAsync(request, c.StaffId, ct);
-                c.Effects.CheckIns.Add(result with { StationId = c.Request.StationId });
+                if (!result.SameEntry)
+                {
+                    c.Effects.CheckIns.Add(result with { StationId = c.Request.StationId });
+                }
+
+                // A scan within 2 minutes of an entry (maybe another station's) is that entry: nothing new is recorded.
                 return new SyncOpOutcome(MemberId: result.MemberId, CheckInId: result.Id);
             }
 

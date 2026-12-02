@@ -61,7 +61,7 @@
                 Background="{DynamicResource Brush.Panel}" BorderBrush="{DynamicResource Brush.Line}">
             <Grid>
                 <DockPanel x:Name="ResultPanel" Visibility="Collapsed">
-                    <!-- Strip: icon, headline, time -->
+                    <!-- Strip: icon, headline, time; for a repeat entry (orange) also today's earlier entries, always in view. -->
                     <Border x:Name="ResultStrip" DockPanel.Dock="Top" Padding="22,14" CornerRadius="18,18,0,0">
                         <DockPanel>
                             <Border x:Name="ResultBadge" DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="16" VerticalAlignment="Center">
@@ -70,8 +70,12 @@
                             </Border>
                             <TextBlock x:Name="ResultTime" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="14"
                                        Foreground="{DynamicResource Brush.TextTertiary}" FlowDirection="LeftToRight" />
-                            <TextBlock x:Name="ResultHeadline" Margin="12,0" VerticalAlignment="Center" FontFamily="{DynamicResource Font.Heading}"
-                                       FontSize="18" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                            <StackPanel Margin="12,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="ResultHeadline" FontFamily="{DynamicResource Font.Heading}"
+                                           FontSize="18" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="RepeatText" Visibility="Collapsed" Margin="0,4,0,0" FontSize="15" FontWeight="SemiBold"
+                                           TextWrapping="Wrap" Foreground="{DynamicResource Brush.Warning}" />
+                            </StackPanel>
                         </DockPanel>
                     </Border>
 

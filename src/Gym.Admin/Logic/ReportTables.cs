@@ -80,14 +80,19 @@ public static class ReportTables
     public static ReportDocument Attendance(AttendanceReportDto report, AppLanguage language)
     {
         ArgumentNullException.ThrowIfNull(report);
-        var checkIns = ReportsText.ColumnCheckIns.For(language);
+        // People (different members let in) per day and hour; a member let in again the same day is a repeat entry.
+        var people = ReportsText.ColumnPeople.For(language);
         var byDay = new ReportTable(
             ReportsText.ByDay.For(language),
-            [new(ReportsText.ColumnDate.For(language), ReportColumnKind.Text), new(checkIns, ReportColumnKind.Number)],
-            report.ByDay.Select(d => Row(DateCell(d.Date, language), NumberCell(d.Count))).ToList());
+            [
+                new(ReportsText.ColumnDate.For(language), ReportColumnKind.Text),
+                new(people, ReportColumnKind.Number),
+                new(ReportsText.ColumnRepeats.For(language), ReportColumnKind.Number),
+            ],
+            report.ByDay.Select(d => Row(DateCell(d.Date, language), NumberCell(d.Count), NumberCell(d.Repeats))).ToList());
         var byHour = new ReportTable(
             ReportsText.ByHour.For(language),
-            [new(ReportsText.ColumnHour.For(language), ReportColumnKind.Text), new(checkIns, ReportColumnKind.Number)],
+            [new(ReportsText.ColumnHour.For(language), ReportColumnKind.Text), new(people, ReportColumnKind.Number)],
             report.ByHour.Where(h => h.Count > 0).OrderBy(h => h.Hour)
                 .Select(h => Row(TextCell(HourText(h.Hour)), NumberCell(h.Count))).ToList());
 
@@ -100,6 +105,7 @@ public static class ReportTables
             [
                 NumberTotal(ReportsText.TotalScans, report.TotalScans, language),
                 NumberTotal(ReportsText.TotalAdmitted, report.Admitted, language),
+                NumberTotal(ReportsText.TotalRepeats, report.RepeatEntries, language),
                 NumberTotal(ReportsText.TotalDenied, report.Denied, language),
                 NumberTotal(ReportsText.TotalUniqueMembers, report.UniqueMembers, language),
             ],

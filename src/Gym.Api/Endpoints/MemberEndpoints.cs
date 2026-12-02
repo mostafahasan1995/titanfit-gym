@@ -82,11 +82,16 @@ internal static class MemberEndpoints
     {
         var checkIns = api.MapGroup("/check-ins").WithTags("Check-in").RequireAuthorization(Policies.Reception);
 
-        // Give either the scanned QR code or the typed member number. Every scan is logged.
+        // Give either the scanned QR code or the typed member number. Every scan is logged, except a second scan within
+        // 2 minutes of the member's entry (the same entry, nothing new to announce).
         checkIns.MapPost("/", async (CheckInRequest request, ClaimsPrincipal user, CheckInService service, LiveUpdates live, CancellationToken ct) =>
         {
             var result = await service.CheckInAsync(request, user.StaffId(), ct);
-            await live.CheckInAsync(result);
+            if (!result.SameEntry)
+            {
+                await live.CheckInAsync(result);
+            }
+
             return result;
         });
 

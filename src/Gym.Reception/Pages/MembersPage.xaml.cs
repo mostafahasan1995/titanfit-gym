@@ -312,13 +312,8 @@ public partial class MembersPage : PageView
             .Select(c => new VisitRow(
                 BidiText.FixNumbers(DateText.ShortDate(DateOnly.FromDateTime(c.At.ToLocalTime()), language), language),
                 BidiText.FixNumbers($"{DateText.Time(c.At)} · {c.Station}", language),
-                CheckInCard.ShortLabel(c.Result).For(language),
-                CheckInCard.ToneOf(c.Result) switch
-                {
-                    CardTone.Good => PillTone.Good,
-                    CardTone.Warning => PillTone.Warning,
-                    _ => PillTone.Bad,
-                }))
+                CheckInCard.ShortLabel(c).For(language),
+                CheckInCard.PillToneOf(c)))
             .ToList();
     }
 

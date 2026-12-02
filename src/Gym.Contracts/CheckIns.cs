@@ -26,4 +26,22 @@ public sealed record CheckInResultDto(
     /// (two PCs may have the same name). Null for a check-in made online.
     /// </summary>
     public string? StationId { get; init; }
+
+    /// <summary>
+    /// The UTC times of the member's earlier admitted entries on the same local day, before this one, oldest first
+    /// (docs/PLAN.md "Business rules", check-in). Empty for the first entry of the day and for a refused scan.
+    /// </summary>
+    public IReadOnlyList<DateTime> EarlierToday { get; init; } = [];
+
+    /// <summary>
+    /// A repeat entry: the member was let in earlier the same day. A warning only (orange card, "Repeat" mark): the member
+    /// is let in and the entry is recorded.
+    /// </summary>
+    public bool IsRepeat => EarlierToday.Count > 0;
+
+    /// <summary>
+    /// A second scan within <see cref="CheckInRules.SameEntryWindow"/> of the member's admitted entry (the camera read the
+    /// QR twice): nothing new was recorded; this result is that entry (its id, time and station).
+    /// </summary>
+    public bool SameEntry { get; init; }
 }

@@ -68,4 +68,53 @@ public static class CheckInRules
     /// <summary>Green or amber at the door. Expired, no subscription and unknown are red.</summary>
     public static bool IsAdmitted(CheckInResult result) =>
         result is CheckInResult.Active or CheckInResult.ExpiringSoon;
+
+    /// <summary>
+    /// A second admitted scan of the same member this close to one of his admitted entries (before or after it: an
+    /// offline station's scan may arrive late) is the same entry, e.g. the camera read the QR twice: nothing new is
+    /// recorded and no repeat warning is given (owner, 2026-12-02).
+    /// </summary>
+    public static readonly TimeSpan SameEntryWindow = TimeSpan.FromMinutes(2);
+
+    /// <summary>True when a scan at <paramref name="at"/> is the same entry as the admitted entry at <paramref name="entryAt"/>.</summary>
+    public static bool IsSameEntry(DateTime entryAt, DateTime at) => (at - entryAt).Duration() <= SameEntryWindow;
+
+    /// <summary>
+    /// The repeat rule (owner, 2026-12-02): an admitted entry is a <b>repeat</b> when the same member was let in earlier on
+    /// the same local day. Only admitted entries count; a refused scan is never an entry. It is a warning only: the member
+    /// is always let in and the entry is recorded. Computed from the recorded rows (never stored), so a station and the
+    /// server, which hold the same rows after a sync, mark the same entries, also when an offline station's earlier entry
+    /// arrives after a later one.
+    /// </summary>
+    /// <param name="checkIns">Any check-ins; refused scans and unknown codes are skipped.</param>
+    /// <param name="localDay">The gym's local day of a UTC time.</param>
+    /// <returns>For each admitted entry, by id, the UTC times of the member's earlier entries that day, oldest first
+    /// (empty for the first entry of the day). Entries are ordered by time, then id.</returns>
+    public static IReadOnlyDictionary<long, IReadOnlyList<DateTime>> EarlierSameDay(IEnumerable<CheckInEntry> checkIns, Func<DateTime, DateOnly> localDay)
+    {
+        ArgumentNullException.ThrowIfNull(checkIns);
+        ArgumentNullException.ThrowIfNull(localDay);
+        var result = new Dictionary<long, IReadOnlyList<DateTime>>();
+        var visits = checkIns
+            .Where(c => c.MemberId is not null && IsAdmitted(c.Result))
+            .GroupBy(c => (Member: c.MemberId!.Value, Day: localDay(c.At)));
+        foreach (var visit in visits)
+        {
+            var times = new List<DateTime>();
+            foreach (var entry in visit.OrderBy(c => c.At).ThenBy(c => c.Id))
+            {
+                result[entry.Id] = times.ToArray();
+                times.Add(entry.At);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>The people let in: different members with an admitted entry (per day: give one day's check-ins).</summary>
+    public static int People(IEnumerable<CheckInEntry> checkIns) =>
+        checkIns.Where(c => c.MemberId is not null && IsAdmitted(c.Result)).Select(c => c.MemberId).Distinct().Count();
 }
+
+/// <summary>What the repeat rule needs of a check-in (<see cref="CheckInRules.EarlierSameDay"/>).</summary>
+public readonly record struct CheckInEntry(long Id, Guid? MemberId, DateTime At, CheckInResult Result);

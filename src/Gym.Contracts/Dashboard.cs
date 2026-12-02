@@ -4,8 +4,13 @@ public sealed record HourCount(int Hour, int Count);
 
 public sealed record DayAmount(DateOnly Date, int Count, decimal Total);
 
-public sealed record DayCount(DateOnly Date, int Count);
+/// <param name="Count">For attendance: the people (different members let in that day).</param>
+/// <param name="Repeats">For attendance: the repeat entries that day (a member let in again the same day).</param>
+public sealed record DayCount(DateOnly Date, int Count, int Repeats = 0);
 
+/// <param name="CheckInsToday">The people let in today: different members, not entries (owner, 2026-12-02).</param>
+/// <param name="CheckInsByHour">The people let in per hour (a member counts once in an hour).</param>
+/// <param name="RepeatEntriesToday">Today's repeat entries (a member let in again the same day).</param>
 public sealed record DashboardDto(
     DateOnly Date,
     int CheckInsToday,
@@ -20,7 +25,8 @@ public sealed record DashboardDto(
     decimal RevenueTotal,
     IReadOnlyList<StockLevelDto> LowStock,
     IReadOnlyList<MemberSummary> ExpiringSoon,
-    Currency Currency = Currency.Usd);
+    Currency Currency = Currency.Usd,
+    int RepeatEntriesToday = 0);
 
 public sealed record SubscriptionReportRow(SubscriptionKind Kind, int Months, int Count, decimal Total);
 
@@ -37,6 +43,10 @@ public sealed record SubscriptionReportDto(
     CurrencyTotals? Paid = null,
     Currency Currency = Currency.Usd);
 
+/// <param name="Admitted">Admitted entries (every entry, repeats too).</param>
+/// <param name="ByDay">The people per day (different members) and the repeat entries.</param>
+/// <param name="ByHour">The people per hour (a member counts once in an hour of a day).</param>
+/// <param name="RepeatEntries">Entries of a member let in again the same day.</param>
 public sealed record AttendanceReportDto(
     DateOnly From,
     DateOnly To,
@@ -45,7 +55,8 @@ public sealed record AttendanceReportDto(
     int Denied,
     int UniqueMembers,
     IReadOnlyList<DayCount> ByDay,
-    IReadOnlyList<HourCount> ByHour);
+    IReadOnlyList<HourCount> ByHour,
+    int RepeatEntries = 0);
 
 public sealed record SalesReportDto(
     DateOnly From,

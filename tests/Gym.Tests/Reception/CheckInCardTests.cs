@@ -64,6 +64,95 @@ public sealed class CheckInCardTests
         Assert.Equal("Not recognised", unknown.Headline);
     }
 
+    [Fact]
+    public void A_repeat_entry_is_orange_lets_the_member_in_and_says_when_he_came_in_earlier()
+    {
+        var earlier = At.AddMinutes(-130);
+        var card = CheckInCard.For(Result(CheckInResult.Active, daysLeft: 25) with { EarlierToday = [earlier] }, "18:42", AppLanguage.English);
+
+        Assert.Equal(CardTone.Warning, card.Tone);
+        Assert.Equal(CardTone.Good, card.StatusTone); // the subscription is still shown green
+        Assert.True(card.IsRepeat);
+        Assert.Equal("Access granted · came in before", card.Headline);
+        Assert.Equal($"Came in earlier today at {DateText.Time(earlier)}, 2 h 10 min ago", card.RepeatText);
+        Assert.Equal("Active · 25 days left", card.StatusText);
+        Assert.Equal("Entry logged at 18:42 as a repeat entry.", card.Note);
+        Assert.False(card.ShowRenew);
+    }
+
+    [Fact]
+    public void Several_earlier_entries_are_all_listed_with_the_time_since_the_last_one()
+    {
+        var (first, second) = (At.AddMinutes(-447), At.AddMinutes(-65));
+        var checkIn = Result(CheckInResult.Active, daysLeft: 25) with { EarlierToday = [first, second] };
+
+        var english = CheckInCard.For(checkIn, "18:42", AppLanguage.English);
+        var arabic = CheckInCard.For(checkIn, "18:42", AppLanguage.Arabic);
+
+        Assert.Equal($"Came in earlier today at {DateText.Time(first)} · {DateText.Time(second)}, last time 1 h 5 min ago", english.RepeatText);
+        Assert.Equal("مسموح بالدخول · دخل من قبل", arabic.Headline);
+        Assert.Equal(
+            BidiText.FixNumbers($"دخل في وقت سابق اليوم الساعة {DateText.Time(first)} · {DateText.Time(second)}، آخر مرة قبل ساعة و5 دقائق", AppLanguage.Arabic),
+            arabic.RepeatText);
+
+        // Arabic: each time is one left-to-right run, the earlier one first (read right to left), so none comes out reversed.
+        var firstRun = arabic.RepeatText.IndexOf(BidiText.Ltr(DateText.Time(first)), StringComparison.Ordinal);
+        var secondRun = arabic.RepeatText.IndexOf(BidiText.Ltr(DateText.Time(second)), StringComparison.Ordinal);
+        Assert.True(firstRun > 0 && secondRun > firstRun, arabic.RepeatText);
+        Assert.Equal("سُجّل الدخول الساعة 18:42 كدخول متكرر.", arabic.Note);
+    }
+
+    [Fact]
+    public void A_repeat_of_an_expiring_member_stays_orange_with_the_renew_reminder()
+    {
+        var card = CheckInCard.For(Result(CheckInResult.ExpiringSoon, daysLeft: 2) with { EarlierToday = [At.AddHours(-3)] }, "18:42", AppLanguage.English);
+
+        Assert.Equal((CardTone.Warning, CardTone.Warning), (card.Tone, card.StatusTone));
+        Assert.Equal("Access granted · came in before", card.Headline);
+        Assert.Equal("Entry logged. Remind the member to renew.", card.Note);
+        Assert.Equal($"Came in earlier today at {DateText.Time(At.AddHours(-3))}, 3 h ago", card.RepeatText);
+    }
+
+    [Fact]
+    public void A_first_entry_and_a_refused_scan_are_never_marked_repeat()
+    {
+        var first = Result(CheckInResult.Active, daysLeft: 25);
+        var refused = Result(CheckInResult.Expired, daysOverdue: 6) with { EarlierToday = [At.AddHours(-3)] };
+
+        Assert.False(CheckInCard.For(first, "18:42", AppLanguage.English).IsRepeat);
+        Assert.Equal(CardTone.Good, CheckInCard.ToneOf(first));
+        Assert.Equal(CardTone.Bad, CheckInCard.ToneOf(refused));
+        Assert.False(CheckInCard.For(refused, "18:42", AppLanguage.English).IsRepeat);
+        Assert.Equal("Active", CheckInCard.ShortLabel(first).En);
+    }
+
+    [Fact]
+    public void A_repeat_in_a_list_carries_the_orange_Repeat_mark()
+    {
+        var repeat = Result(CheckInResult.Active, daysLeft: 25) with { EarlierToday = [At.AddHours(-3)] };
+
+        Assert.Equal(("Repeat", "متكرر"), (CheckInCard.ShortLabel(repeat).En, CheckInCard.ShortLabel(repeat).Ar));
+        Assert.Equal(Gym.UI.Controls.PillTone.Warning, CheckInCard.PillToneOf(repeat));
+        Assert.Equal(CardTone.Warning, CheckInCard.ToneOf(repeat));
+        Assert.Equal(Gym.UI.Controls.PillTone.Good, CheckInCard.PillToneOf(Result(CheckInResult.Active, daysLeft: 25)));
+    }
+
+    [Theory]
+    [InlineData(0.5, "1 min", "دقيقة")]
+    [InlineData(1, "1 min", "دقيقة")]
+    [InlineData(2, "2 min", "دقيقتين")]
+    [InlineData(10, "10 min", "10 دقائق")]
+    [InlineData(45, "45 min", "45 دقيقة")]
+    [InlineData(60, "1 h", "ساعة")]
+    [InlineData(130, "2 h 10 min", "ساعتين و10 دقائق")]
+    [InlineData(185, "3 h 5 min", "3 ساعات و5 دقائق")]
+    [InlineData(720, "12 h", "12 ساعة")]
+    public void Time_since_the_earlier_entry_is_counted_in_both_languages(double minutes, string english, string arabic)
+    {
+        Assert.Equal(english, ReceptionFormat.Duration(TimeSpan.FromMinutes(minutes), AppLanguage.English));
+        Assert.Equal(arabic, ReceptionFormat.Duration(TimeSpan.FromMinutes(minutes), AppLanguage.Arabic));
+    }
+
     [Theory]
     [InlineData(CheckInResult.ExpiringSoon, 0, 0, "Expires today", "ينتهي اليوم")]
     [InlineData(CheckInResult.ExpiringSoon, 1, 0, "Expires tomorrow", "ينتهي غدًا")]

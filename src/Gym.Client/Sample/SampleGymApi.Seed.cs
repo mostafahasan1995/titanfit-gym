@@ -149,7 +149,13 @@ public sealed partial class SampleGymApi
                 var at = At(day, hour, random.Next(60));
                 var member = random.Next(30) == 0 ? null : members[random.Next(members.Count)];
                 var method = random.Next(6) == 0 ? CheckInMethod.MemberNo : CheckInMethod.QrCode;
-                checkIns.Add(NewCheckIn(member, at, stations[random.Next(stations.Length)], method));
+                var checkIn = NewCheckIn(member, at, stations[random.Next(stations.Length)], method);
+
+                // The server's rule: a second scan within 2 minutes of an entry is that entry (not recorded).
+                if (!checkIn.Admitted || !checkIns.Any(c => c.MemberId == checkIn.MemberId && c.Admitted && CheckInRules.IsSameEntry(c.At, checkIn.At)))
+                {
+                    checkIns.Add(checkIn);
+                }
             }
         }
 

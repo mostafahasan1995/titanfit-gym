@@ -51,6 +51,30 @@ public static class ReceptionText
 
     public static LocalText MonthsHundred { get; } = new("{0} months", "{0} شهر");
 
+    // Counted hours and minutes (ReceptionFormat.Duration: "2 h 10 min" / "ساعتين و10 دقائق")
+
+    public static LocalText HourOne { get; } = new("1 h", "ساعة");
+
+    public static LocalText HourTwo { get; } = new("2 h", "ساعتان");
+
+    public static LocalText HourTwoGenitive { get; } = new("2 h", "ساعتين");
+
+    public static LocalText HoursFew { get; } = new("{0} h", "{0} ساعات");
+
+    public static LocalText HoursMany { get; } = new("{0} h", "{0} ساعة");
+
+    public static LocalText MinuteOne { get; } = new("1 min", "دقيقة");
+
+    public static LocalText MinuteTwo { get; } = new("2 min", "دقيقتان");
+
+    public static LocalText MinuteTwoGenitive { get; } = new("2 min", "دقيقتين");
+
+    public static LocalText MinutesFew { get; } = new("{0} min", "{0} دقائق");
+
+    public static LocalText MinutesMany { get; } = new("{0} min", "{0} دقيقة");
+
+    public static LocalText HoursAndMinutes { get; } = new("{0} {1}", "{0} و{1}");
+
     // Check-in: the result card
 
     public static LocalText HeadlineGranted { get; } = new("Access granted", "مسموح بالدخول");
@@ -60,6 +84,16 @@ public static class ReceptionText
     public static LocalText HeadlineDenied { get; } = new("Access denied", "الدخول مرفوض");
 
     public static LocalText HeadlineUnknown { get; } = new("Not recognised", "رمز غير معروف");
+
+    public static LocalText HeadlineRepeat { get; } = new("Access granted · came in before", "مسموح بالدخول · دخل من قبل");
+
+    public static LocalText RepeatOnce { get; } = new("Came in earlier today at {0}, {1} ago", "دخل في وقت سابق اليوم الساعة {0}، قبل {1}");
+
+    public static LocalText RepeatMany { get; } = new("Came in earlier today at {0}, last time {1} ago", "دخل في وقت سابق اليوم الساعة {0}، آخر مرة قبل {1}");
+
+    public static LocalText NoteRepeat { get; } = new("Entry logged at {0} as a repeat entry.", "سُجّل الدخول الساعة {0} كدخول متكرر.");
+
+    public static LocalText ShortRepeat { get; } = new("Repeat", "متكرر");
 
     public static LocalText StatusActiveDays { get; } = new("Active · {0} left", "فعّال · متبقٍ {0}");
 
@@ -125,7 +159,7 @@ public static class ReceptionText
 
     public static LocalText RecentTitle { get; } = new("Recent check-ins", "آخر عمليات الدخول");
 
-    public static LocalText TodayCount { get; } = new("{0} entries today", "عدد الدخول اليوم: {0}");
+    public static LocalText TodayCount { get; } = new("Members today: {0}", "عدد المشتركين اليوم: {0}");
 
     // Check-in: typed member number and camera
 

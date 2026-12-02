@@ -272,15 +272,34 @@ public sealed partial class SampleGymApi : IGymApi
 
     // Check-in
 
-    public Task<CheckInResultDto> CheckInAsync(CheckInRequest request, CancellationToken ct = default)
+    public Task<CheckInResultDto> CheckInAsync(CheckInRequest request, CancellationToken ct = default) => CheckInAtAsync(request, DateTime.UtcNow);
+
+    /// <summary>
+    /// A check-in made at <paramref name="utc"/> (smoke screenshots: a member's earlier visits today). The server's rules:
+    /// a second admitted scan within 2 minutes of an admitted entry is that entry (nothing new); an admitted entry after
+    /// an earlier one the same day is a repeat.
+    /// </summary>
+    public Task<CheckInResultDto> CheckInAtAsync(CheckInRequest request, DateTime utc)
     {
         ArgumentNullException.ThrowIfNull(request);
         var row = request.Code is { Length: > 0 } code
             ? members.FirstOrDefault(m => m.QrCode == code)
             : members.FirstOrDefault(m => m.MemberNo == request.MemberNo);
         var method = request.Code is { Length: > 0 } ? CheckInMethod.QrCode : CheckInMethod.MemberNo;
-        var result = NewCheckIn(row, DateTime.UtcNow, request.Station, method);
+        var result = NewCheckIn(row, DateTime.SpecifyKind(utc, DateTimeKind.Utc), request.Station, method);
+        if (result.Admitted)
+        {
+            var same = checkIns
+                .Where(c => c.MemberId == result.MemberId && c.Admitted && CheckInRules.IsSameEntry(c.At, result.At))
+                .MinBy(c => (c.At - result.At).Duration());
+            if (same is not null)
+            {
+                return Task.FromResult(WithRepeat(same) with { SameEntry = true });
+            }
+        }
+
         checkIns.Add(result);
+        result = WithRepeat(result);
         Live.PublishCheckIn(result);
         return Task.FromResult(result);
     }
@@ -288,7 +307,8 @@ public sealed partial class SampleGymApi : IGymApi
     public Task<IReadOnlyList<CheckInResultDto>> GetCheckInsAsync(DateOnly? from = null, DateOnly? to = null, Guid? memberId = null, CancellationToken ct = default) =>
         ListOf(checkIns
             .Where(c => InRange(c.At, from, to) && (memberId is null || c.MemberId == memberId))
-            .OrderByDescending(c => c.At));
+            .OrderByDescending(c => c.At)
+            .Select(WithRepeat));
 
     // Plans
 
@@ -680,7 +700,8 @@ public sealed partial class SampleGymApi : IGymApi
     {
         var today = checkIns.Where(c => LocalDay(c.At) == Today).ToList();
         var admitted = today.Where(c => c.Admitted).ToList();
-        var perHour = admitted.GroupBy(c => c.At.ToLocalTime().Hour).ToDictionary(g => g.Key, g => g.Count());
+        var people = admitted.Select(c => c.MemberId).Distinct().Count();
+        var perHour = admitted.GroupBy(c => c.At.ToLocalTime().Hour).ToDictionary(g => g.Key, g => g.Select(c => c.MemberId).Distinct().Count());
         var statuses = members.Select(m => StatusOf(m.Id, SubscriptionKind.Membership)).ToList();
         var money = Converter(settings.InputCurrency);
         var paidToday = subscriptions.Where(s => LocalDay(s.CreatedAt) == Today).ToList();
@@ -696,7 +717,7 @@ public sealed partial class SampleGymApi : IGymApi
 
         return Task.FromResult(new DashboardDto(
             Today,
-            admitted.Count,
+            people,
             today.Count - admitted.Count,
             Enumerable.Range(0, 24).Select(h => new HourCount(h, perHour.GetValueOrDefault(h))).ToList(),
             statuses.Count(s => s?.Status == SubscriptionStatus.Active),
@@ -708,7 +729,8 @@ public sealed partial class SampleGymApi : IGymApi
             revenueSubscriptions + revenuePrivate + revenueCafeteria,
             products.Where(p => p.IsActive).Select(ToLevel).Where(l => l.IsLow).OrderBy(l => l.NameEn, StringComparer.OrdinalIgnoreCase).ToList(),
             expiring,
-            money.Target));
+            money.Target,
+            admitted.Count - people));
     }
 
     public Task<SubscriptionReportDto> GetSubscriptionReportAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
@@ -735,7 +757,12 @@ public sealed partial class SampleGymApi : IGymApi
     {
         var rows = checkIns.Where(c => InRange(c.At, from, to)).ToList();
         var admitted = rows.Where(c => c.Admitted).ToList();
-        var perHour = admitted.GroupBy(c => c.At.ToLocalTime().Hour).ToDictionary(g => g.Key, g => g.Count());
+        var perHour = admitted.GroupBy(c => c.At.ToLocalTime().Hour)
+            .ToDictionary(g => g.Key, g => g.Select(c => (c.MemberId, LocalDay(c.At))).Distinct().Count());
+        var byDay = Days(from, to)
+            .Select(d => admitted.Where(c => LocalDay(c.At) == d).ToList())
+            .Select((list, i) => new DayCount(from.AddDays(i), list.Select(c => c.MemberId).Distinct().Count(), list.Count - list.Select(c => c.MemberId).Distinct().Count()))
+            .ToList();
         return Task.FromResult(new AttendanceReportDto(
             from,
             to,
@@ -743,8 +770,9 @@ public sealed partial class SampleGymApi : IGymApi
             admitted.Count,
             rows.Count - admitted.Count,
             admitted.Where(c => c.MemberId is not null).Select(c => c.MemberId).Distinct().Count(),
-            Days(from, to).Select(d => new DayCount(d, admitted.Count(c => LocalDay(c.At) == d))).ToList(),
-            Enumerable.Range(0, 24).Select(h => new HourCount(h, perHour.GetValueOrDefault(h))).ToList()));
+            byDay,
+            Enumerable.Range(0, 24).Select(h => new HourCount(h, perHour.GetValueOrDefault(h))).ToList(),
+            byDay.Sum(d => d.Repeats)));
     }
 
     public Task<SalesReportDto> GetSalesReportAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
@@ -964,6 +992,21 @@ public sealed partial class SampleGymApi : IGymApi
     {
         var stock = StockOf(p.Id);
         return new StockLevelDto(p.Id, p.NameEn, p.NameAr, stock, p.MinStock, stock < p.MinStock);
+    }
+
+    /// <summary>The check-in with its repeat mark: the member's earlier admitted entries the same local day.</summary>
+    private CheckInResultDto WithRepeat(CheckInResultDto checkIn)
+    {
+        if (!checkIn.Admitted || checkIn.MemberId is null)
+        {
+            return checkIn;
+        }
+
+        var day = LocalDay(checkIn.At);
+        var earlier = CheckInRules.EarlierSameDay(
+            checkIns.Where(c => c.MemberId == checkIn.MemberId && LocalDay(c.At) == day).Select(c => new CheckInEntry(c.Id, c.MemberId, c.At, c.Result)),
+            LocalDay);
+        return checkIn with { EarlierToday = earlier.TryGetValue(checkIn.Id, out var times) ? times : [] };
     }
 
     private CheckInResultDto NewCheckIn(MemberRow? row, DateTime at, string station, CheckInMethod method)

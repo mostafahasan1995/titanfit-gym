@@ -101,6 +101,8 @@ public static class MembersText
 
     public static LocalText Refused { get; } = new("Refused", "مرفوض");
 
+    public static LocalText Repeat { get; } = new("Repeat", "متكرر");
+
     public static LocalText EditMember { get; } = new("Edit member", "تعديل بيانات المشترك");
 
     public static LocalText FirstName { get; } = new("First name", "الاسم");
@@ -353,10 +355,11 @@ public partial class MembersPage : PageView
         NoPayments.Visibility = d.Payments.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         CheckInsTitle.Text = MembersText.CheckInsTitle.Format(language, NumberText.Format(d.CheckIns.Count(c => c.Admitted)));
+        // A repeat entry (let in again the same day) carries the orange Repeat mark.
         CheckInList.ItemsSource = d.CheckIns.OrderByDescending(c => c.At).Take(12).Select(c => new CheckInRow(
             DateText.DateAndTime(c.At, language),
-            (c.Admitted ? MembersText.Admitted : MembersText.Refused).For(language),
-            c.Admitted ? PillTone.Good : PillTone.Bad)).ToList();
+            (c.Admitted ? c.IsRepeat ? MembersText.Repeat : MembersText.Admitted : MembersText.Refused).For(language),
+            c.Admitted ? c.IsRepeat ? PillTone.Warning : PillTone.Good : PillTone.Bad)).ToList();
         NoCheckIns.Visibility = d.CheckIns.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 

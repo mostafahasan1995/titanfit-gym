@@ -336,7 +336,11 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
         var summary = request.Code ?? (request.MemberNo is { } number ? MemberNumber.Format(number) : null);
         var result = await WriteAsync(SyncOpKinds.CheckIn, request, summary, waitForServer: false, ct: ct);
         var checkIn = (CheckInResultDto)result.Local!;
-        live?.PublishCheckIn(checkIn);
+        if (!checkIn.SameEntry)
+        {
+            live?.PublishCheckIn(checkIn);
+        }
+
         return checkIn;
     }
 

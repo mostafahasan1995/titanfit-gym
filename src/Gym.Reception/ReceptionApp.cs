@@ -36,6 +36,9 @@ internal static class ReceptionApp
         [
             new("check-in-expiring", "check-in", view => ((CheckInPage)view).ShowSampleAsync(SubscriptionStatus.ExpiringSoon)),
             new("check-in-expired", "check-in", view => ((CheckInPage)view).ShowSampleAsync(SubscriptionStatus.Expired)),
+
+            // A member let in earlier today comes back: the orange repeat card, the Repeat mark in the recent check-ins.
+            new("check-in-repeat", "check-in", view => ((CheckInPage)view).ShowRepeatSampleAsync()),
             new("new-member-filled-syp", "new-member", view => ((NewMemberPage)view).FillSampleSypAsync()),
             new("new-member-filled", "new-member", view => ((NewMemberPage)view).FillSampleAsync()),
             new("new-member-saved", "new-member", view => ((NewMemberPage)view).SaveSampleAsync()),

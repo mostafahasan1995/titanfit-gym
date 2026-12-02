@@ -26,6 +26,8 @@ public static class DashboardText
 
     public static LocalText NoCheckInsYet { get; } = new("No check-ins yet", "لا يوجد دخول بعد");
 
+    public static LocalText RepeatEntries { get; } = new("Repeat entries: {0}", "دخول متكرر: {0}");
+
     public static LocalText ActiveMembers { get; } = new("Active members", "المشتركون الفعّالون");
 
     public static LocalText OfWithSubscription { get; } = new("of {0} with a subscription", "من أصل {0} لديهم اشتراك");
@@ -344,9 +346,14 @@ public partial class DashboardPage : PageView
         var threshold = settings?.ExpiringSoonDays ?? 3;
 
         // Tiles
+        // People let in today (a member who came back counts once); the repeat entries on a second line.
         CheckInsValue.Text = NumberText.Format(d.CheckInsToday);
         var peak = d.CheckInsByHour.Where(h => h.Count > 0).OrderByDescending(h => h.Count).ThenBy(h => h.Hour).FirstOrDefault();
         CheckInsSub.Text = peak is null ? DashboardText.NoCheckInsYet.For(language) : DashboardText.BusiestHour.Format(language, HourText(peak.Hour));
+        if (d.RepeatEntriesToday > 0)
+        {
+            CheckInsSub.Text += "\n" + DashboardText.RepeatEntries.Format(language, NumberText.Format(d.RepeatEntriesToday));
+        }
         ActiveValue.Text = NumberText.Format(d.ActiveMembers);
         ActiveSub.Text = DashboardText.OfWithSubscription.Format(language, NumberText.Format(d.ActiveMembers + d.ExpiringSoonMembers + d.ExpiredMembers));
         ExpiringValue.Text = NumberText.Format(d.ExpiringSoonMembers);

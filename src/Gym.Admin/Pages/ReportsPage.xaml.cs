@@ -68,6 +68,8 @@ public static class ReportsText
 
     public static LocalText TotalUniqueMembers { get; } = new("Different members", "مشتركون مختلفون");
 
+    public static LocalText TotalRepeats { get; } = new("Repeat entries", "دخول متكرر");
+
     public static LocalText TotalSales { get; } = new("Sales", "عدد المبيعات");
 
     public static LocalText TotalAverageSale { get; } = new("Average sale", "متوسط الفاتورة");
@@ -111,6 +113,10 @@ public static class ReportsText
     public static LocalText ColumnStaff { get; } = new("Staff member", "الموظف");
 
     public static LocalText ColumnCheckIns { get; } = new("Check-ins", "الدخول");
+
+    public static LocalText ColumnPeople { get; } = new("Members", "المشتركون");
+
+    public static LocalText ColumnRepeats { get; } = new("Repeat entries", "دخول متكرر");
 
     public static LocalText ColumnHour { get; } = new("Hour", "الساعة");
 

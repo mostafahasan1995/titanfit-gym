@@ -88,8 +88,22 @@ public sealed class LocalFirstScenarioTests(ApiFactory fx, ITestOutputHelper out
             var adminEdited = members[2];
             await Step(() => EditPhoneAsync(r1, adminEdited.Id, "0944000003"));
 
+            // Repeat check-ins (owner, 2026-12-02): a double scan, the same member at both desks within 2 minutes, a
+            // refused scan before the first payment, a member back later the same day, and an earlier entry (Reception 2)
+            // that reaches the server after a later one (Reception 1 syncs first).
+            var repeater = members[3];
+            var neverPaid = members[4];
+            var lateComer = members[6];
+            await Step(() => CheckInAsync(r1, repeater));
+            await Step(() => CheckInAsync(r1, repeater)); // 30 s later: the same entry
+            await Step(() => CheckInAsync(r2, repeater)); // 60 s later at the other desk: the server keeps one
+            await Step(() => CheckInAsync(r2, neverPaid)); // refused: no subscription
+            await Step(() => r2.Api.RenewMemberAsync(neverPaid.Id, plans[1]));
+            await Step(() => CheckInAsync(r2, neverPaid)); // a minute after the refused scan: his first entry
+            await Step(() => CheckInAsync(r2, lateComer));
+
             // Many mixed operations (a fixed seed, so every run is the same).
-            var reserved = new HashSet<Guid> { editedTwice.Id, adminEdited.Id };
+            var reserved = new HashSet<Guid> { editedTwice.Id, adminEdited.Id, repeater.Id, neverPaid.Id, lateComer.Id };
             for (var i = 0; i < 120; i++)
             {
                 var reception = random.Next(2) == 0 ? r1 : r2;
@@ -97,7 +111,14 @@ public sealed class LocalFirstScenarioTests(ApiFactory fx, ITestOutputHelper out
                 await Step(() => RandomReceptionAsync(reception, random, trainers, planId, reserved));
                 var cafeteria = random.Next(2) == 0 ? c1 : c2;
                 await Step(() => RandomCafeteriaAsync(cafeteria, random, products.Skip(1).ToList()));
+                if (i == 60)
+                {
+                    await Step(() => CheckInAsync(r2, repeater)); // an hour later: back at Reception 2
+                }
             }
+
+            await Step(() => CheckInAsync(r1, lateComer)); // two hours after his entry at Reception 2
+            await Step(() => CheckInAsync(r1, repeater)); // and once more at Reception 1
 
             // Meanwhile the admin works online: a price, the rate, the fee, a member edit after the station's offline one.
             await admin.UpdateProductAsync(products[1].Id, new SaveProductRequest(products[1].NameEn, products[1].NameAr, products[1].CategoryId, 9.75m, products[1].Barcode, 5));
@@ -179,6 +200,36 @@ public sealed class LocalFirstScenarioTests(ApiFactory fx, ITestOutputHelper out
                 Assert.Contains(await db.MemberChanges.Where(c => c.MemberId == adminEdited.Id).ToListAsync(), c => c.Outcome == MemberChangeOutcomes.Overridden);
                 output.WriteLine($"Alerts: {string.Join(", ", alerts.GroupBy(a => a.Kind).Select(g => $"{g.Key} {g.Count()}"))}");
             }
+
+            // Repeat check-ins: the server's entries and marks, the same on both Reception PCs.
+            var day = fx.Today;
+            var repeats = await admin.GetCheckInsAsync(day, day, repeater.Id);
+            Assert.Equal(3, repeats.Count); // the double scan and the other desk's scan 60 s later were the same entry
+            Assert.Equal(new[] { true, true, false }, repeats.Select(c => c.IsRepeat));
+            Assert.Equal(new[] { repeats[2].At, repeats[1].At }, repeats[0].EarlierToday);
+            Assert.Equal(new[] { "Reception 1", "Reception 2", "Reception 1" }, repeats.Select(c => c.Station));
+            var paidLate = await admin.GetCheckInsAsync(day, day, neverPaid.Id);
+            Assert.Equal(new[] { (true, false), (false, false) }, paidLate.Select(c => (c.Admitted, c.IsRepeat)));
+            var lateEntries = await admin.GetCheckInsAsync(day, day, lateComer.Id);
+            Assert.Equal(new[] { "Reception 1", "Reception 2" }, lateEntries.Select(c => c.Station));
+            Assert.Equal(new[] { true, false }, lateEntries.Select(c => c.IsRepeat)); // the later entry arrived first
+            var allToday = await admin.GetCheckInsAsync(day, day);
+            foreach (var station in new[] { r1, r2 })
+            {
+                foreach (var memberId in new[] { repeater.Id, neverPaid.Id, lateComer.Id })
+                {
+                    RepeatCheckInTests.AssertSameMarks(await admin.GetCheckInsAsync(day, day, memberId), await station.Api.GetCheckInsAsync(day, day, memberId));
+                }
+
+                RepeatCheckInTests.AssertSameMarks(allToday, await station.Api.GetCheckInsAsync(day, day));
+            }
+
+            var dashboard = await admin.GetDashboardAsync();
+            Assert.Equal(allToday.Where(c => c.Admitted).Select(c => c.MemberId).Distinct().Count(), dashboard.CheckInsToday);
+            Assert.Equal(allToday.Count(c => c.IsRepeat), dashboard.RepeatEntriesToday);
+            output.WriteLine(
+                $"Check-ins today: {allToday.Count} entries ({allToday.Count(c => c.Admitted)} admitted, {allToday.Count(c => c.IsRepeat)} repeats) of " +
+                $"{dashboard.CheckInsToday} people; repeat marks identical on the server and both Reception PCs.");
 
             // Sending Reception 1's whole outbox again, twice: nothing changes on the server.
             var before = await SnapshotAsync();
@@ -383,6 +434,9 @@ public sealed class LocalFirstScenarioTests(ApiFactory fx, ITestOutputHelper out
         var member = await station.Api.GetMemberAsync(memberId);
         await station.Api.UpdateMemberAsync(memberId, ToUpdate(member) with { Phone = phone });
     }
+
+    private static Task CheckInAsync(StationHarness station, MemberDto member) =>
+        station.Api.CheckInAsync(new CheckInRequest(station.Name, Code: member.QrCode));
 
     private static UpdateMemberRequest ToUpdate(MemberDto m) =>
         new(m.FirstName, m.LastName, m.FatherName, m.MotherName, m.BirthDate, m.BirthPlace, m.NationalNo, m.Phone, m.Notes, m.Type);
