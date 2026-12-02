@@ -72,7 +72,7 @@
                                        Foreground="{DynamicResource Brush.TextTertiary}" FlowDirection="LeftToRight" />
                             <StackPanel Margin="12,0" VerticalAlignment="Center">
                                 <TextBlock x:Name="ResultHeadline" FontFamily="{DynamicResource Font.Heading}"
-                                           FontSize="18" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                                           FontSize="18" FontWeight="Bold" TextWrapping="Wrap" />
                                 <TextBlock x:Name="RepeatText" Visibility="Collapsed" Margin="0,4,0,0" FontSize="15" FontWeight="SemiBold"
                                            TextWrapping="Wrap" Foreground="{DynamicResource Brush.Warning}" />
                             </StackPanel>

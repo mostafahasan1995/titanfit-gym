@@ -73,7 +73,7 @@ public sealed class CheckInCardTests
         Assert.Equal(CardTone.Warning, card.Tone);
         Assert.Equal(CardTone.Good, card.StatusTone); // the subscription is still shown green
         Assert.True(card.IsRepeat);
-        Assert.Equal("Access granted · came in before", card.Headline);
+        Assert.Equal("Access granted again", card.Headline);
         Assert.Equal($"Came in earlier today at {DateText.Time(earlier)}, 2 h 10 min ago", card.RepeatText);
         Assert.Equal("Active · 25 days left", card.StatusText);
         Assert.Equal("Entry logged at 18:42 as a repeat entry.", card.Note);
@@ -90,7 +90,7 @@ public sealed class CheckInCardTests
         var arabic = CheckInCard.For(checkIn, "18:42", AppLanguage.Arabic);
 
         Assert.Equal($"Came in earlier today at {DateText.Time(first)} · {DateText.Time(second)}, last time 1 h 5 min ago", english.RepeatText);
-        Assert.Equal("مسموح بالدخول · دخل من قبل", arabic.Headline);
+        Assert.Equal("مسموح بالدخول مجددًا", arabic.Headline);
         Assert.Equal(
             BidiText.FixNumbers($"دخل في وقت سابق اليوم الساعة {DateText.Time(first)} · {DateText.Time(second)}، آخر مرة قبل ساعة و5 دقائق", AppLanguage.Arabic),
             arabic.RepeatText);
@@ -108,7 +108,7 @@ public sealed class CheckInCardTests
         var card = CheckInCard.For(Result(CheckInResult.ExpiringSoon, daysLeft: 2) with { EarlierToday = [At.AddHours(-3)] }, "18:42", AppLanguage.English);
 
         Assert.Equal((CardTone.Warning, CardTone.Warning), (card.Tone, card.StatusTone));
-        Assert.Equal("Access granted · came in before", card.Headline);
+        Assert.Equal("Access granted again", card.Headline);
         Assert.Equal("Entry logged. Remind the member to renew.", card.Note);
         Assert.Equal($"Came in earlier today at {DateText.Time(At.AddHours(-3))}, 3 h ago", card.RepeatText);
     }

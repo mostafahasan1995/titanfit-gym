@@ -85,7 +85,7 @@ public static class ReceptionText
 
     public static LocalText HeadlineUnknown { get; } = new("Not recognised", "رمز غير معروف");
 
-    public static LocalText HeadlineRepeat { get; } = new("Access granted · came in before", "مسموح بالدخول · دخل من قبل");
+    public static LocalText HeadlineRepeat { get; } = new("Access granted again", "مسموح بالدخول مجددًا");
 
     public static LocalText RepeatOnce { get; } = new("Came in earlier today at {0}, {1} ago", "دخل في وقت سابق اليوم الساعة {0}، قبل {1}");
 
