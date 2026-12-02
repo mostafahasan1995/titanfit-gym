@@ -245,6 +245,17 @@ public sealed class SampleGymApiTests
     }
 
     [Fact]
+    public async Task No_seeded_rate_is_entered_in_the_future_so_a_new_rate_is_the_newest_at_any_time_of_day()
+    {
+        var now = DateTime.UtcNow;
+        Assert.All(await api.GetExchangeRatesAsync(), r => Assert.True(r.EnteredAt <= now, $"rate {r.Id} entered at {r.EnteredAt:O}, now {now:O}"));
+
+        await api.LoginAsync(SampleGymApi.UsernameFor(StaffRole.Admin), SampleGymApi.SamplePassword);
+        var entered = await api.SetExchangeRateAsync(new SetExchangeRateRequest(11_480m));
+        Assert.Equal(entered, (await api.GetExchangeRateAsync()).Rate);
+    }
+
+    [Fact]
     public async Task Entering_a_rate_publishes_it_and_rounds_with_the_step()
     {
         ExchangeRateStatusDto? published = null;

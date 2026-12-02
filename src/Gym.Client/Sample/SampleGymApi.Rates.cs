@@ -200,7 +200,19 @@ public sealed partial class SampleGymApi
     private void AddRate(DateOnly day, decimal sypPerUsd)
     {
         var admin = staff.First(s => s.Role == StaffRole.Admin);
-        rates.Add(new ExchangeRateDto(rates.Count == 0 ? 1 : rates.Max(r => r.Id) + 1, day, sypPerUsd, admin.Id, admin.FullName, At(day, 8, 15)));
+        rates.Add(new ExchangeRateDto(rates.Count == 0 ? 1 : rates.Max(r => r.Id) + 1, day, sypPerUsd, admin.Id, admin.FullName, EnteredAt(day)));
+    }
+
+    /// <summary>
+    /// When a seeded rate was entered: 08:15 that day, but never later than a minute ago. The newest rate is the one
+    /// entered last (like the server: by entry time, then id), so a rate entered now (before 08:15) must come after
+    /// today's seeded one.
+    /// </summary>
+    private static DateTime EnteredAt(DateOnly day)
+    {
+        var at = At(day, 8, 15);
+        var past = DateTime.UtcNow.AddMinutes(-1);
+        return at <= past ? at : new DateTime(Math.Max(past.Ticks, At(day, 0, 0).Ticks), DateTimeKind.Utc);
     }
 
     /// <summary>The rate of a past day (the one entered that day or before), for the seeded payments.</summary>
