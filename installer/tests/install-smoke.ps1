@@ -16,6 +16,16 @@
     4. Uninstall both: services, firewall rule, the reminder's logon start and program files are gone;
        %ProgramData%\TitanFit is kept.
     5. Server setup once more (server only): the kept database is used again (same admin login works); no reminder start.
+    6. Station setup again, in Arabic, on the kept station data.
+    7. The Server uninstall dialog (English, driven through Win32 messages, screenshots in uninstall-dialog\): "Also
+       delete all gym data" is unchecked; ticked, Uninstall shows the one warning; No goes back; Cancel removes nothing.
+    8. Server uninstall with /WIPEDATA (silent): services gone; pgdata, photos, keys, server.json, database-admin.json,
+       the backup settings and state and the server's logs deleted; the backups folder, a backup folder chosen outside
+       the data folder, station.json and the station's local\ kept.
+    9. Server setup after the wipe: a first install (new cluster, first admin needed again, the old login refused, a new
+       database epoch for the stations, default backup settings); the pre-wipe backup restores (the old login works).
+   10. The Station uninstall dialog in Arabic: tick, Uninstall, the warning, Yes: the uninstaller runs again silently
+       with /WIPEDATA and shows the result; local\ deleted, station.json kept, the server untouched.
     Never prints a password.
 #>
 param(
@@ -67,10 +77,10 @@ function Invoke-Setup([string]$Exe, [string]$LogName, [string[]]$Arguments = @()
     return $process.ExitCode
 }
 
-function Invoke-Uninstall([string]$AppId, [string]$LogName) {
+function Invoke-Uninstall([string]$AppId, [string]$LogName, [string[]]$Arguments = @()) {
     $key = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$AppId"
     $uninstaller = (Get-ItemProperty $key).UninstallString.Trim('"')
-    $code = Invoke-Setup $uninstaller $LogName
+    $code = Invoke-Setup $uninstaller $LogName $Arguments
     $deadline = (Get-Date).AddMinutes(3)
     while ((Test-Path $key) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }   # the uninstaller runs a temp copy
     Assert-True ($code -eq 0) "uninstaller exit code 0 ($LogName)"
@@ -192,6 +202,182 @@ function Assert-ServicesGone {
     while ((Get-Service TitanFitServer, TitanFitDatabase -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep 1 }
     Assert-True (-not (Get-Service TitanFitServer -ErrorAction SilentlyContinue)) 'service TitanFitServer removed'
     Assert-True (-not (Get-Service TitanFitDatabase -ErrorAction SilentlyContinue)) 'service TitanFitDatabase removed'
+}
+
+# --- The uninstall dialog: Win32 helpers -------------------------------------------------------------------------
+# Finds the uninstaller's visible windows (unins00N.exe and its temporary copy _unins.tmp), reads their texts, clicks a
+# control the way its parent sees a click (WM_COMMAND + BN_CLICKED, posted, so a modal box it opens never blocks the
+# test; works for the VCL dialogs and the Windows message box) and captures a window (PrintWindow).
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class UninstallUi
+{
+    private delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
+    [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc callback, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent, EnumProc callback, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hWnd);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassNameW(IntPtr hWnd, StringBuilder name, int max);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr SendMessageW(IntPtr hWnd, uint msg, IntPtr wParam, StringBuilder lParam);
+    [DllImport("user32.dll")] private static extern IntPtr SendMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern bool PostMessageW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern int GetDlgCtrlID(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+    [DllImport("user32.dll")] private static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
+    [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hWnd, IntPtr hdc);
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleBitmap(IntPtr hdc, int width, int height);
+    [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
+    [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr hdc);
+    [DllImport("gdi32.dll")] public static extern bool DeleteObject(IntPtr obj);
+
+    public static IntPtr[] Windows(int[] processIds)
+    {
+        var ids = new HashSet<uint>();
+        foreach (var id in processIds) ids.Add((uint)id);
+        var found = new List<IntPtr>();
+        EnumWindows((h, l) => { uint pid; GetWindowThreadProcessId(h, out pid); if (ids.Contains(pid) && IsWindowVisible(h)) found.Add(h); return true; }, IntPtr.Zero);
+        return found.ToArray();
+    }
+
+    public static IntPtr[] Children(IntPtr parent)
+    {
+        var found = new List<IntPtr>();
+        EnumChildWindows(parent, (h, l) => { found.Add(h); return true; }, IntPtr.Zero);
+        return found.ToArray();
+    }
+
+    public static string ClassOf(IntPtr hWnd)
+    {
+        var name = new StringBuilder(256);
+        GetClassNameW(hWnd, name, name.Capacity);
+        return name.ToString();
+    }
+
+    public static string TextOf(IntPtr hWnd)
+    {
+        int length = (int)SendMessageW(hWnd, 0x000E, IntPtr.Zero, IntPtr.Zero);   // WM_GETTEXTLENGTH
+        var text = new StringBuilder(length + 1);
+        SendMessageW(hWnd, 0x000D, (IntPtr)text.Capacity, text);                // WM_GETTEXT
+        return text.ToString();
+    }
+
+    public static int CheckState(IntPtr hWnd) { return (int)SendMessageW(hWnd, 0x00F0, IntPtr.Zero, IntPtr.Zero); }   // BM_GETCHECK
+
+    public static int ControlId(IntPtr hWnd) { return GetDlgCtrlID(hWnd); }
+
+    public static bool Click(IntPtr control)
+    {
+        return PostMessageW(GetParent(control), 0x0111, (IntPtr)(GetDlgCtrlID(control) & 0xFFFF), control);   // WM_COMMAND, BN_CLICKED (0)
+    }
+
+    public static IntPtr Capture(IntPtr hWnd)
+    {
+        RECT r;
+        GetWindowRect(hWnd, out r);
+        IntPtr screen = GetDC(IntPtr.Zero);
+        IntPtr dc = CreateCompatibleDC(screen);
+        IntPtr bitmap = CreateCompatibleBitmap(screen, Math.Max(1, r.Right - r.Left), Math.Max(1, r.Bottom - r.Top));
+        IntPtr old = SelectObject(dc, bitmap);
+        PrintWindow(hWnd, dc, 2);   // PW_RENDERFULLCONTENT
+        SelectObject(dc, old);
+        DeleteDC(dc);
+        ReleaseDC(IntPtr.Zero, screen);
+        return bitmap;
+    }
+}
+'@
+Add-Type -AssemblyName System.Drawing
+
+function Get-UninstallerProcessIds {
+    @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like '_unins*' -or $_.ProcessName -like 'unins0*' } |
+        ForEach-Object { $_.Id })
+}
+
+function Wait-Until([scriptblock]$Condition, [int]$Seconds = 30) {
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    while (-not (& $Condition) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
+}
+
+# The first visible window of an uninstaller process with one of these classes: TSetupForm (the uninstall dialog),
+# #32770 or TTaskDialogForm (a message box: Windows' own, or Inno Setup's when a style is active).
+function Wait-UninstallerWindow([string[]]$Classes, [IntPtr[]]$Except = @(), [int]$Seconds = 90) {
+    $deadline = (Get-Date).AddSeconds($Seconds)
+    do {
+        $ids = @(Get-UninstallerProcessIds)
+        foreach ($window in [UninstallUi]::Windows([int[]]$ids)) {
+            if (($Classes -contains [UninstallUi]::ClassOf($window)) -and -not ($Except -contains $window)) { return $window }
+        }
+        Start-Sleep -Milliseconds 250
+    } while ((Get-Date) -lt $deadline)
+    $seen = @(foreach ($window in [UninstallUi]::Windows([int[]]@(Get-UninstallerProcessIds))) { "$([UninstallUi]::ClassOf($window)) '$([UninstallUi]::TextOf($window))'" })
+    throw "FAILED: no uninstaller window of class $($Classes -join ' / ') within $Seconds s (visible: $($seen -join ', '))"
+}
+
+function Get-WindowText([IntPtr]$Window) {
+    $texts = @([UninstallUi]::TextOf($Window))
+    foreach ($child in [UninstallUi]::Children($Window)) {
+        if ([UninstallUi]::IsWindowVisible($child)) { $texts += [UninstallUi]::TextOf($child) }
+    }
+    ($texts | Where-Object { $_ }) -join "`n"
+}
+
+# A visible child control by class and/or caption (without the & of its access key) or control id.
+function Find-Control([IntPtr]$Window, [string]$Class, [string[]]$Captions = @(), [int[]]$Ids = @()) {
+    foreach ($child in [UninstallUi]::Children($Window)) {
+        if (-not [UninstallUi]::IsWindowVisible($child)) { continue }
+        if ($Class -and [UninstallUi]::ClassOf($child) -ne $Class) { continue }
+        if ($Captions.Count -gt 0 -or $Ids.Count -gt 0) {
+            $caption = [UninstallUi]::TextOf($child).Replace('&', '')
+            if (-not (($Captions -contains $caption) -or ($Ids -contains [UninstallUi]::ControlId($child)))) { continue }
+        }
+        return $child
+    }
+    throw "FAILED: no control '$Class' $($Captions -join ' / ') in the window '$([UninstallUi]::TextOf($Window))'"
+}
+
+function Save-WindowImage([IntPtr]$Window, [string]$Name) {
+    try {
+        $folder = Join-Path $LogDir 'uninstall-dialog'
+        New-Item -ItemType Directory -Force -Path $folder | Out-Null
+        $path = Join-Path $folder $Name
+        $bitmap = [UninstallUi]::Capture($Window)
+        try {
+            $image = [System.Drawing.Image]::FromHbitmap($bitmap)
+            try { $image.Save($path, [System.Drawing.Imaging.ImageFormat]::Png) } finally { $image.Dispose() }
+        } finally {
+            [void][UninstallUi]::DeleteObject($bitmap)
+        }
+        Write-Host "    screenshot $Name ($((Get-Item $path).Length) bytes)"
+    } catch {
+        Write-Host "    (no screenshot $Name`: $($_.Exception.Message))"
+    }
+}
+
+function Show-WindowText([IntPtr]$Window) {
+    (Get-WindowText $Window) -split "`n" | ForEach-Object { Write-Host "    | $_" }
+}
+
+function Wait-UninstallerGone([int]$Seconds = 180) {
+    Wait-Until { @(Get-UninstallerProcessIds).Count -eq 0 } $Seconds
+    Assert-True (@(Get-UninstallerProcessIds).Count -eq 0) 'the uninstaller has ended'
+}
+
+# The database epoch the stations see (GET /api/sync/changes): a new database or a restore gives a new one.
+function Get-Epoch([string]$Token) {
+    (Get-Json '/api/sync/changes?scope=reception&since=0&limit=1' $Token).epoch
+}
+
+function Show-LogLines([string]$Path, [string]$Pattern) {
+    @(Get-Content $Path -ErrorAction SilentlyContinue | Where-Object { $_ -match $Pattern }) | ForEach-Object { Write-Host "    $_" }
 }
 
 $exitCode = 0
@@ -422,6 +608,190 @@ try {
     Assert-True ((Get-Json '/api/setup/status').needsSetup -eq $false) 'the kept database is used again'
     Assert-Login 'reinstall'
     Assert-True ($null -eq (Get-ReminderStart)) 'server only (no Admin app): no rate reminder logon start'
+
+    # 6. Station setup again, in Arabic ---------------------------------------------------------------------------
+    Write-Step '6. Station setup again, in Arabic, on the kept station data'
+    $code = Invoke-Setup $stationSetup 'station-reinstall-ar.log' @('/LANG=ar', '/COMPONENTS="reception,cafeteria"', '/SERVERURL=http://gym-server:5080')
+    Assert-True ($code -eq 0) 'station setup (Arabic) exit code 0'
+    Assert-True ((Test-Path (Join-Path $localDir 'reception.db')) -and (Test-Path (Join-Path $localDir 'station.key'))) 'the kept station database and key are still there'
+
+    $uninstallKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+    $serverUninstaller = (Get-ItemProperty "$uninstallKey\$serverAppId").UninstallString.Trim('"')
+    $stationUninstaller = (Get-ItemProperty "$uninstallKey\$stationAppId").UninstallString.Trim('"')
+
+    # 7. Server uninstall dialog, English: unchecked option, the one warning, No, Cancel ---------------------------
+    Write-Step '7. Server uninstall dialog (English): unchecked by default; ticked, Uninstall warns once; No goes back; Cancel removes nothing'
+    $dialogLog = Join-Path $LogDir 'server-uninstall-dialog.log'
+    Start-Process -FilePath $serverUninstaller -ArgumentList "/LOG=`"$dialogLog`"" | Out-Null
+    $form = Wait-UninstallerWindow @('TSetupForm')
+    Save-WindowImage $form 'server-en-1-dialog.png'
+    Show-WindowText $form
+    $text = Get-WindowText $form
+    Assert-True ($text.Contains('Uninstall TitanFit Server') -and $text.Contains('The gym data stays in') -and $text.Contains('Also delete all gym data')) 'the dialog says what is removed and what stays, with the option "Also delete all gym data"'
+    $option = Find-Control $form 'TNewCheckBox'
+    Assert-True ([UninstallUi]::CheckState($option) -eq 0) 'the option is unchecked by default'
+    [void][UninstallUi]::Click($option)
+    Wait-Until { [UninstallUi]::CheckState($option) -eq 1 } 10
+    Assert-True ([UninstallUi]::CheckState($option) -eq 1) 'the option can be ticked'
+    Save-WindowImage $form 'server-en-2-ticked.png'
+    [void][UninstallUi]::Click((Find-Control $form 'TNewButton' @('Uninstall')))
+    $warning = Wait-UninstallerWindow @('#32770', 'TTaskDialogForm') @() 30
+    Save-WindowImage $warning 'server-en-3-warning.png'
+    Show-WindowText $warning
+    $text = Get-WindowText $warning
+    Assert-True ($text.Contains('Delete all gym data on this PC?') -and $text.Contains('backups') -and $text.Contains('This cannot be undone.')) "the one warning ($([UninstallUi]::ClassOf($warning))): what is deleted, the backups kept, cannot be undone"
+    [void][UninstallUi]::Click((Find-Control $warning '' @('No') @(7)))
+    Wait-Until { -not [UninstallUi]::IsWindow($warning) } 15
+    Assert-True (-not [UninstallUi]::IsWindow($warning)) 'No closes the warning'
+    Assert-True ([UninstallUi]::IsWindowVisible($form) -and [UninstallUi]::CheckState($option) -eq 1) 'No goes back to the dialog, the option still ticked'
+    [void][UninstallUi]::Click((Find-Control $form 'TNewButton' @('Cancel')))
+    Wait-UninstallerGone 60
+    Assert-True (Test-Path "$uninstallKey\$serverAppId") 'Cancel: the server is still installed'
+    Assert-ServerRunning 'after Cancel in the uninstall dialog'
+    Assert-Login 'after Cancel in the uninstall dialog'
+    Show-LogLines $dialogLog 'cancelled in the dialog'
+
+    # 8. Server uninstall with /WIPEDATA ------------------------------------------------------------------------
+    Write-Step '8. Server uninstall with /WIPEDATA (silent): the server data is deleted; the backups and the station data are kept'
+    $token = (Send-Json '/api/auth/login' @{ username = $adminUser; password = $adminPassword }).Body.token
+    $member = Send-Json '/api/members' @{ firstName = 'Wipe'; lastName = 'Smoke' } $token
+    Assert-True ($member.Status -eq 201 -and $member.Body.id) "a member to wipe (HTTP $($member.Status))"
+    $png = [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')
+    $null = Invoke-RestMethod -Method Put -Uri "$api/api/members/$($member.Body.id)/photo" -Headers @{ Authorization = "Bearer $token" } `
+        -ContentType 'image/png' -Body $png -SkipHttpErrorCheck -StatusCodeVariable photoStatus -TimeoutSec 30
+    Assert-True ($photoStatus -eq 204 -and @(Get-ChildItem (Join-Path $dataRoot 'photos') -File -ErrorAction SilentlyContinue).Count -ge 1) "a member photo in %ProgramData%\TitanFit\photos (HTTP $photoStatus)"
+
+    # A backup folder chosen outside the data folder, with a backup of the data before the wipe (to undo it later).
+    $externalBackups = Join-Path $env:SystemDrive 'TitanFit-Backups-Smoke'
+    New-Item -ItemType Directory -Force -Path $externalBackups | Out-Null
+    $chosen = Send-Json '/api/backups/settings' @{ folder = $externalBackups; time = '02:00:00'; keepLast = 30 } $token 'Put'
+    Assert-True ($chosen.Status -eq 200 -and $chosen.Body.folder -eq $externalBackups -and -not $chosen.Body.isDefaultFolder) "backup folder chosen outside the data folder: $($chosen.Body.folder) (HTTP $($chosen.Status))"
+    for ($try = 1; $try -le 5; $try++) {
+        $preWipe = Send-Json '/api/backups' @{} $token
+        if ($preWipe.Status -ne 409) { break }
+        Start-Sleep -Seconds 5
+    }
+    $preWipeFile = Join-Path $externalBackups $preWipe.Body.fileName
+    Assert-True ($preWipe.Status -eq 200 -and $preWipe.Body.succeeded -and (Test-Path $preWipeFile)) "a backup before the wipe in the chosen folder: $preWipeFile"
+
+    $oldEpoch = Get-Epoch $token
+    Assert-True ([string]$oldEpoch -match '^[0-9a-f-]{36}$') "database epoch before the wipe: $oldEpoch"
+    $backupsBefore = @(Get-ChildItem $backupDir -File | Sort-Object Name | ForEach-Object { "$($_.Name) $($_.Length)" })
+    Assert-True ($backupsBefore.Count -ge 2) "the default backups folder holds $($backupsBefore.Count) files ($($backupsBefore -join ', '))"
+    $serverOwned = @('pgdata', 'photos', 'keys', 'server.json', 'database-admin.json', 'backup-settings.json', 'backup-state.json',
+        'logs\server-setup.log', 'logs\backup.log', 'logs\restore.log')
+    $missing = @($serverOwned | Where-Object { -not (Test-Path (Join-Path $dataRoot $_)) })
+    Assert-True ($missing.Count -eq 0) "before the wipe, the server's data is there: $($serverOwned -join ', ') $(if ($missing) { "(missing: $($missing -join ', '))" })"
+    $stationOwned = @('station.json', 'local\reception.db', 'local\cafeteria.db', 'local\station.key') +
+        @(if (Test-Path (Join-Path $dataRoot 'logs\vc_redist-x64.log')) { 'logs\vc_redist-x64.log' })
+    $stationJsonHash = (Get-FileHash $stationJson).Hash
+    $before = Join-Path $LogDir 'programdata-before-server-wipe'
+    New-Item -ItemType Directory -Force -Path (Join-Path $before 'pgdata-log') | Out-Null
+    Copy-Item (Join-Path $dataRoot 'logs\*') $before -ErrorAction SilentlyContinue
+    Copy-Item (Join-Path $dataRoot 'pgdata\log\*') (Join-Path $before 'pgdata-log') -ErrorAction SilentlyContinue
+
+    Invoke-Uninstall $serverAppId 'server-uninstall-wipe.log' @('/WIPEDATA')
+    Show-LogLines (Join-Path $LogDir 'server-uninstall-wipe.log') 'WIPEDATA|Wipe|Uninstall:|Kept|deleted|Deleting|PowerShell exit code'
+    Assert-ServicesGone
+    Assert-True (-not (Get-NetFirewallRule -Name 'TitanFit-Server-TCP-5080' -ErrorAction SilentlyContinue)) 'firewall rule removed'
+    Assert-True (-not (Test-Path "$appDir\Server\Gym.Api.exe") -and -not (Test-Path "$pgBin\postgres.exe")) 'server and PostgreSQL program files removed'
+    foreach ($name in $serverOwned) {
+        Assert-True (-not (Test-Path (Join-Path $dataRoot $name))) "deleted: %ProgramData%\TitanFit\$name"
+    }
+    Assert-True (@(Get-ChildItem (Join-Path $dataRoot 'logs') -Filter 'rate-reminder-*.log' -ErrorAction SilentlyContinue).Count -eq 0) 'no rate reminder log left'
+    $backupsAfter = @(Get-ChildItem $backupDir -File | Sort-Object Name | ForEach-Object { "$($_.Name) $($_.Length)" })
+    Assert-True (($backupsAfter -join '|') -eq ($backupsBefore -join '|')) "kept: the backups folder and its $($backupsAfter.Count) files, unchanged"
+    Assert-True (((Get-Sids $backupDir) -join ',') -eq 'S-1-5-18,S-1-5-32-544') 'the backups folder keeps its permissions (SYSTEM and Administrators)'
+    Assert-True ((Test-Path $preWipeFile) -and @(Get-ChildItem $externalBackups -File).Count -eq 1) "kept: the chosen backup folder outside the data folder ($externalBackups)"
+    foreach ($name in $stationOwned) {
+        Assert-True (Test-Path (Join-Path $dataRoot $name)) "kept (the Station setup's): %ProgramData%\TitanFit\$name"
+    }
+    Assert-True ((Get-FileHash $stationJson).Hash -eq $stationJsonHash) 'station.json unchanged'
+    Assert-True ((Test-Path "$appDir\Reception\Gym.Reception.exe") -and (Test-Path "$appDir\Cafeteria\Gym.Cafeteria.exe")) 'the station apps are still installed'
+
+    # 9. Server setup after the wipe: a first install --------------------------------------------------------------
+    Write-Step '9. Server setup after the wipe: new database, first admin again, new epoch; the pre-wipe backup restores'
+    $code = Invoke-Setup $serverSetup 'server-after-wipe.log'
+    Assert-True ($code -eq 0) 'server setup after the wipe: exit code 0'
+    Assert-ServerRunning 'after the wipe'
+    $setupLines = @(Get-Content (Join-Path $LogDir 'server-after-wipe.log') | Where-Object { $_ -match 'Creating a new PostgreSQL 17 database cluster|Superuser credentials saved|Server settings saved' })
+    $setupLines | ForEach-Object { Write-Host "    $_" }
+    $newCluster = @('Creating a new PostgreSQL 17 database cluster', 'Superuser credentials saved', 'Server settings saved') |
+        Where-Object { $line = $_; @($setupLines | Where-Object { $_.Contains($line) }).Count -ge 1 }
+    Assert-True (@($newCluster).Count -eq 3) 'the setup log: a new database cluster, a new superuser and new server settings'
+    Assert-True ((Get-Json '/api/setup/status').needsSetup -eq $true) 'GET /api/setup/status: the first admin is needed again'
+    $oldLogin = Send-Json '/api/auth/login' @{ username = $adminUser; password = $adminPassword }
+    Assert-True ($oldLogin.Status -eq 401 -and -not $oldLogin.Body.token) "the old admin login no longer works (HTTP $($oldLogin.Status) $($oldLogin.Body.code))"
+    $newPassword = 'Smoke-' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+    $first = Send-Json '/api/setup/admin' @{ fullName = 'Admin After Wipe'; username = 'wipe.admin'; password = $newPassword }
+    Assert-True ($first.Status -eq 200 -and $first.Body.token) "POST /api/setup/admin works again (HTTP $($first.Status))"
+    $again = Send-Json '/api/setup/admin' @{ fullName = 'Second'; username = 'second.admin'; password = $newPassword }
+    Assert-True ($again.Status -eq 409) "POST /api/setup/admin refused once the new admin exists (HTTP $($again.Status))"
+    $newEpoch = Get-Epoch $first.Body.token
+    Assert-True ([string]$newEpoch -match '^[0-9a-f-]{36}$' -and $newEpoch -ne $oldEpoch) "a new database epoch for the stations: $oldEpoch -> $newEpoch"
+    $memberStatus = (Invoke-WebRequest -Uri "$api/api/members/$($member.Body.id)" -Headers @{ Authorization = "Bearer $($first.Body.token)" } -SkipHttpErrorCheck -TimeoutSec 20).StatusCode
+    Assert-True ($memberStatus -eq 404) "the member from before the wipe is gone (HTTP $memberStatus)"
+    $settings = Get-Json '/api/backups/settings' $first.Body.token
+    Assert-True ($settings.isDefaultFolder -and $settings.folder -eq $backupDir) "backup settings back to the default folder ($($settings.folder))"
+    $listed = Get-Json '/api/backups' $first.Body.token   # a JSON array comes back as one object: assign, then @()
+    $listed = @($listed)
+    Assert-True (@($listed | ForEach-Object { $_.name }) -contains $backup.Body.fileName) "GET /api/backups lists the kept backup from before the wipe ($($backup.Body.fileName))"
+    Assert-True ((Get-FileHash $stationJson).Hash -eq $stationJsonHash) 'station.json still unchanged (the Admin app keeps the existing one)'
+    Assert-True ((Get-ReminderStart) -eq "`"$appDir\Admin\Gym.Admin.exe`" --rate-reminder") 'the rate reminder starts at logon again (Admin app)'
+
+    # Undo: the backup taken before the wipe brings the old data back.
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $restoreScript -BackupFile $preWipeFile -Force *>&1 | ForEach-Object { Write-Host "    $_" }
+    Assert-True ($LASTEXITCODE -eq 0) "restore of the pre-wipe backup: exit code $LASTEXITCODE"
+    Assert-ServerRunning 'after restoring the pre-wipe backup'
+    Assert-Login 'after restoring the pre-wipe backup'
+    $token = (Send-Json '/api/auth/login' @{ username = $adminUser; password = $adminPassword }).Body.token
+    $memberStatus = (Invoke-WebRequest -Uri "$api/api/members/$($member.Body.id)" -Headers @{ Authorization = "Bearer $token" } -SkipHttpErrorCheck -TimeoutSec 20).StatusCode
+    Assert-True ($memberStatus -eq 200) "the member from before the wipe is back (HTTP $memberStatus)"
+
+    # 10. Station uninstall dialog, Arabic, with the wipe ------------------------------------------------------------
+    Write-Step '10. Station uninstall dialog (Arabic): tick, Uninstall, the warning, Yes; local\ deleted, station.json kept, the server untouched'
+    $serverFiles = @('pgdata\PG_VERSION', 'server.json', 'database-admin.json', 'keys\jwt-signing.key', 'logs\server-setup.log')
+    $backupsBefore = @(Get-ChildItem $backupDir -File | Sort-Object Name | ForEach-Object { "$($_.Name) $($_.Length)" })
+    $stationLog = @(if (Test-Path (Join-Path $dataRoot 'logs\vc_redist-x64.log')) { 'logs\vc_redist-x64.log' })
+    $dialogLog = Join-Path $LogDir 'station-uninstall-dialog.log'
+    Start-Process -FilePath $stationUninstaller -ArgumentList "/LOG=`"$dialogLog`"" | Out-Null
+    $form = Wait-UninstallerWindow @('TSetupForm')
+    Save-WindowImage $form 'station-ar-1-dialog.png'
+    Show-WindowText $form
+    $text = Get-WindowText $form
+    Assert-True ($text.Contains('إزالة TitanFit Station') -and $text.Contains('حذف كل بيانات النادي')) 'the Arabic dialog with the option'
+    $option = Find-Control $form 'TNewCheckBox'
+    Assert-True ([UninstallUi]::CheckState($option) -eq 0) 'the option is unchecked by default (Arabic)'
+    [void][UninstallUi]::Click($option)
+    Wait-Until { [UninstallUi]::CheckState($option) -eq 1 } 10
+    Save-WindowImage $form 'station-ar-2-ticked.png'
+    [void][UninstallUi]::Click((Find-Control $form 'TNewButton' @('إزالة')))
+    $warning = Wait-UninstallerWindow @('#32770', 'TTaskDialogForm') @() 30
+    Save-WindowImage $warning 'station-ar-3-warning.png'
+    Show-WindowText $warning
+    $text = Get-WindowText $warning
+    Assert-True ($text.Contains('هل تريد حذف بيانات النادي على هذا الجهاز؟') -and $text.Contains('لا يمكن التراجع عن هذا')) 'the one warning, in Arabic'
+    [void][UninstallUi]::Click((Find-Control $warning '' @('Yes', 'نعم') @(6)))
+    # The dialog run ends and starts the uninstaller again: /SILENT /SHOWRESULT /WIPEDATA, then the result message.
+    $result = Wait-UninstallerWindow @('#32770', 'TTaskDialogForm') @($warning) 180
+    Save-WindowImage $result 'station-ar-4-result.png'
+    Show-WindowText $result
+    $text = Get-WindowText $result
+    Assert-True ($text.Contains('TitanFit Station') -and $text.Contains('station.json') -and $text.Contains('حُذفت')) 'the result message (Arabic): removed, data deleted, station.json kept'
+    [void][UninstallUi]::Click((Find-Control $result '' @('OK', 'حسنا') @(1, 2)))
+    Wait-UninstallerGone 60
+    Show-LogLines $dialogLog 'Chosen in the dialog|Starting the uninstaller again'
+    Show-LogLines ([IO.Path]::ChangeExtension($dialogLog, '.run.log')) 'WIPEDATA|Wipe|Closing|Deleting|PowerShell exit code'
+    Assert-True (@(Get-Content $dialogLog | Where-Object { $_ -match 'Starting the uninstaller again: .+ /SILENT /SHOWRESULT /WIPEDATA' }).Count -eq 1) 'the dialog started the uninstaller again with /SILENT /SHOWRESULT /WIPEDATA'
+    Assert-True (-not (Test-Path "$uninstallKey\$stationAppId")) 'the station is uninstalled'
+    Assert-True (-not (Test-Path "$appDir\Reception\Gym.Reception.exe") -and -not (Test-Path "$appDir\Cafeteria\Gym.Cafeteria.exe")) 'the station apps are removed'
+    Assert-True (-not (Test-Path $localDir)) 'deleted: %ProgramData%\TitanFit\local (encrypted databases, key, offline logins, outbox)'
+    foreach ($name in $stationLog) { Assert-True (-not (Test-Path (Join-Path $dataRoot $name))) "deleted: %ProgramData%\TitanFit\$name" }
+    Assert-True ((Get-FileHash $stationJson).Hash -eq $stationJsonHash) 'kept: station.json, unchanged'
+    foreach ($name in $serverFiles) { Assert-True (Test-Path (Join-Path $dataRoot $name)) "the server's data untouched: $name" }
+    Assert-True ((@(Get-ChildItem $backupDir -File | Sort-Object Name | ForEach-Object { "$($_.Name) $($_.Length)" }) -join '|') -eq ($backupsBefore -join '|')) 'the backups untouched'
+    Assert-ServerRunning 'after the station wipe'
+    Assert-Login 'after the station wipe'
 
     Write-Host "`nInstall smoke test passed: $script:checks checks."
 } catch {

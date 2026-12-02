@@ -7,12 +7,21 @@
                          Every run: registers both services, the firewall rule, starts them and waits for /health.
                          An existing database and server.json are kept as they are.
       -Action uninstall  Removes the services and the firewall rule. KEEPS %ProgramData%\TitanFit (database, photos,
-                         settings): gym data is never deleted by an uninstall.
+                         settings): by default an uninstall never deletes gym data.
+      -Action uninstall -WipeData
+                         "Also delete all gym data" (owner 2026-12-02; the uninstall dialog, or /WIPEDATA): once both
+                         services are gone, also deletes everything the server owns in %ProgramData%\TitanFit: pgdata,
+                         photos, keys, server.json, database-admin.json, backup-settings.json, backup-state.json and
+                         the server's logs (server-setup, backup, restore, rate-reminder-*). KEEPS the backups folder,
+                         a backup folder chosen elsewhere, and what the Station setup owns on a PC with both
+                         (station.json, local\, its log). The next Server setup is then a first install.
     Every action also stops a running exchange rate reminder (Gym.Admin.exe --rate-reminder) so its file can be
     replaced or removed; install without -AdminApp removes its logon start (HKLM Run value TitanFitRateReminder).
 
-    Exit code 0 = done. The log is %ProgramData%\TitanFit\logs\server-setup.log. No password is ever written to the
-    log or passed on a command line.
+    Exit code 0 = done, 1 = failed (uninstall: a service could not be removed; with -WipeData nothing was deleted then),
+    3 = uninstalled, but some of the data could not be deleted (listed). The log is
+    %ProgramData%\TitanFit\logs\server-setup.log (deleted too by -WipeData; its lines are also on the output, which the
+    setup copies into its own log). No password is ever written to the log or passed on a command line.
 #>
 [CmdletBinding()]
 param(
@@ -24,7 +33,10 @@ param(
     [string]$AppDir = '',
 
     # Also write station.json (http://localhost:5080) for the Admin app on this PC, if there is none yet.
-    [switch]$AdminApp
+    [switch]$AdminApp,
+
+    # With -Action uninstall: also delete the server's data (see above). Never with any other action.
+    [switch]$WipeData
 )
 
 $ErrorActionPreference = 'Stop'
@@ -36,6 +48,7 @@ if (-not [Environment]::Is64BitProcess -and [Environment]::Is64BitOperatingSyste
     $forward = @('-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath,
         '-Action', $Action, '-AppDir', $AppDir)
     if ($AdminApp) { $forward += '-AdminApp' }
+    if ($WipeData) { $forward += '-WipeData' }
     & $native @forward
     exit $LASTEXITCODE
 }
@@ -70,7 +83,7 @@ New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
 
 function Write-Log([string]$Message) {
     $line = '{0:yyyy-MM-dd HH:mm:ss} {1}' -f (Get-Date), $Message
-    Add-Content -Path $LogFile -Value $line -Encoding UTF8
+    if ($script:LogFile) { Add-Content -Path $script:LogFile -Value $line -Encoding UTF8 }   # none once the wipe deleted it
     Write-Host $line
 }
 
@@ -475,8 +488,108 @@ function Invoke-Install {
     Write-Log '=== Done ==='
 }
 
+# Deletes a file or folder; a few tries, since a process that just ended can still hold a file for a moment.
+function Remove-PathWithRetry([string]$Path) {
+    $problem = ''
+    for ($try = 1; $try -le 10; $try++) {
+        if (-not (Test-Path -LiteralPath $Path)) { return $true }
+        try {
+            Remove-Item -LiteralPath $Path -Recurse -Force -ErrorAction Stop
+        } catch {
+            $problem = $_.Exception.Message
+        }
+        if (-not (Test-Path -LiteralPath $Path)) { return $true }
+        Start-Sleep -Seconds 1
+    }
+    Write-Log "  could not delete ${Path}: $problem"
+    return $false
+}
+
+# True when $Inner is $Outer or a folder inside it.
+function Test-PathInside([string]$Inner, [string]$Outer) {
+    $a = $Inner.TrimEnd('\') + '\'
+    $b = $Outer.TrimEnd('\') + '\'
+    return $a.StartsWith($b, [StringComparison]::OrdinalIgnoreCase)
+}
+
+# "Also delete all gym data": everything the server owns in the data folder, once its services are gone. Kept: the
+# backups folder, a backup folder chosen on the Backups page (never touched, even when it lies inside a folder that is
+# deleted), and the Station setup's files on a PC with both (station.json, local\, logs\vc_redist-x64.log).
+# Returns $true when everything was deleted.
+function Remove-ServerData {
+    Write-Log "=== Wipe: deleting the gym data of this server in $DataRoot (the backups are kept) ==="
+    $chosenBackupFolder = $null
+    $backupSettings = Read-JsonFile (Join-Path $DataRoot 'backup-settings.json')
+    if ($null -ne $backupSettings -and $backupSettings.folder) {
+        try {
+            $chosenBackupFolder = [System.IO.Path]::GetFullPath([string]$backupSettings.folder)
+            Write-Log "Backup folder chosen on the Backups page: $chosenBackupFolder (not touched)."
+        } catch {
+            Write-Log "WARNING: the backup folder in backup-settings.json is not a valid path: $($backupSettings.folder)"
+        }
+    }
+
+    # Our PostgreSQL must have ended before its folder goes (the service stop waits for it; this is a safety net).
+    $deadline = (Get-Date).AddSeconds(30)
+    do {
+        $postgres = @(Get-CimInstance Win32_Process -Filter "Name = 'postgres.exe'" -ErrorAction SilentlyContinue |
+            Where-Object { $_.ExecutablePath -and (Test-PathInside $_.ExecutablePath $PgBin) })
+        if ($postgres.Count -eq 0) { break }
+        Start-Sleep -Seconds 1
+    } while ((Get-Date) -lt $deadline)
+    foreach ($process in $postgres) {
+        Write-Log "Stopping PostgreSQL process $($process.ProcessId) (still running after the service stopped)"
+        Invoke-CimMethod -InputObject $process -MethodName Terminate -ErrorAction SilentlyContinue | Out-Null
+    }
+
+    $deleted = @()
+    $notDeleted = @()
+    $targets = @('pgdata', 'photos', 'keys', 'server.json', 'database-admin.json', 'backup-settings.json', 'backup-state.json')
+    foreach ($name in $targets) {
+        $path = Join-Path $DataRoot $name
+        if (-not (Test-Path -LiteralPath $path)) { continue }
+        if ($chosenBackupFolder -and (Test-PathInside $chosenBackupFolder $path)) {
+            Write-Log "Kept ${path}: the chosen backup folder is inside it."
+            $notDeleted += $name
+            continue
+        }
+        if (Remove-PathWithRetry $path) { $deleted += $name } else { $notDeleted += $name }
+    }
+
+    # The server's logs (this setup, backups, restores, the rate reminder). Not the Station setup's log. This log last.
+    $logNames = @(Get-ChildItem -LiteralPath $LogDir -File -ErrorAction SilentlyContinue | Where-Object {
+            ($_.Name -in @('backup.log', 'restore.log')) -or ($_.Name -like 'rate-reminder-*.log') } | ForEach-Object Name) +
+        @('server-setup.log')
+    Write-Log ("Deleting the server's logs in ${LogDir}: " + ($logNames -join ', '))
+    foreach ($name in $logNames) {
+        $path = Join-Path $LogDir $name
+        if (-not (Test-Path -LiteralPath $path)) { continue }
+        if ($name -eq 'server-setup.log') { $script:LogFile = $null }   # from here on the lines go to the output only
+        if (Remove-PathWithRetry $path) { $deleted += "logs\$name" } else { $notDeleted += "logs\$name" }
+    }
+    if ((Test-Path -LiteralPath $LogDir) -and -not (Get-ChildItem -LiteralPath $LogDir -Force | Select-Object -First 1)) {
+        Remove-Item -LiteralPath $LogDir -Force -ErrorAction SilentlyContinue
+    }
+
+    $backups = @(Get-ChildItem -LiteralPath $BackupDir -File -ErrorAction SilentlyContinue)
+    $kept = @(Get-ChildItem -LiteralPath $DataRoot -Force -ErrorAction SilentlyContinue | ForEach-Object Name)
+    Write-Log ('Wipe: deleted ' + $(if ($deleted) { $deleted -join ', ' } else { 'nothing' }) + '.')
+    Write-Log ("Wipe: kept $BackupDir ($($backups.Count) files)" + $(if ($chosenBackupFolder) { " and $chosenBackupFolder" }) +
+        '; left in the data folder: ' + $(if ($kept) { $kept -join ', ' } else { 'nothing' }) + '.')
+    if ($notDeleted) {
+        Write-Log ('ERROR: wipe incomplete, not deleted: ' + ($notDeleted -join ', '))
+        return $false
+    }
+    Write-Log 'Wipe: done. The next Server setup creates a new database (first administrator again).'
+    return $true
+}
+
 function Invoke-Uninstall {
-    Write-Log '=== Uninstall: removing the services and the firewall rule; the data in this folder is kept ==='
+    if ($WipeData) {
+        Write-Log '=== Uninstall: removing the services and the firewall rule; then the gym data is deleted (backups kept) ==='
+    } else {
+        Write-Log '=== Uninstall: removing the services and the firewall rule; the data in this folder is kept ==='
+    }
     $failed = $false
     try {
         Stop-RateReminders
@@ -499,8 +612,20 @@ function Invoke-Uninstall {
     try {
         Remove-NetFirewallRule -Name $FirewallRule -ErrorAction SilentlyContinue
     } catch { Write-Log "ERROR: $($_.Exception.Message)"; $failed = $true }
-    Write-Log "Kept: $DataRoot (database, backups, photos, keys, settings). Delete it by hand only if the data is no longer needed."
+    if (-not $WipeData) {
+        Write-Log "Kept: $DataRoot (database, backups, photos, keys, settings). Delete it by hand only if the data is no longer needed."
+        if ($failed) { exit 1 }
+        return
+    }
+    $deadline = (Get-Date).AddSeconds(30)
+    while (((Get-ServiceOrNull $ApiService) -or (Get-ServiceOrNull $DbService)) -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 1 }
+    if ((Get-ServiceOrNull $ApiService) -or (Get-ServiceOrNull $DbService)) {
+        Write-Log "ERROR: a TitanFit service is still there, so the gym data was NOT deleted. Kept: $DataRoot"
+        exit 1
+    }
+    $wiped = Remove-ServerData
     if ($failed) { exit 1 }
+    if (-not $wiped) { exit 3 }
 }
 
 try {
