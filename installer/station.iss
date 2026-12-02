@@ -6,6 +6,9 @@
 ; 22 = the Visual C++ runtime for the Reception camera could not be installed (the apps are installed).
 ; With the Reception app it installs the bundled Visual C++ v14 x64 runtime (vc_redist.x64.exe /install /quiet /norestart)
 ; when it is missing or older, for OpenCV (the camera). The setup log says what it did ("VC++ runtime x64: ...").
+; Uninstall: the dialog (common.iss) offers "Also delete all gym data", unchecked. Silent: unins00N.exe /VERYSILENT
+;   [/WIPEDATA]: without /WIPEDATA the station data is kept; with it station-wipe.ps1 deletes local\ and the station's log
+;   (station.json is kept).
 
 #ifndef AppVersion
   #define AppVersion "0.0.0-dev"
@@ -61,13 +64,31 @@ RestartApplications=no
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "ar"; MessagesFile: "compiler:Languages\Arabic.isl"
 
-[Messages]
-en.ConfirmUninstall=Remove %1?%n%nThe apps and their shortcuts are removed. The station settings (C:\ProgramData\TitanFit\station.json) are kept for the next install.
-ar.ConfirmUninstall=هل تريد إزالة %1؟%n%nستُزال التطبيقات واختصاراتها. إعدادات المحطة (C:\ProgramData\TitanFit\station.json) تبقى محفوظة للتثبيت القادم.
-en.UninstalledAll=%1 was removed. The station settings were kept in C:\ProgramData\TitanFit\station.json.
-ar.UninstalledAll=تمت إزالة %1. إعدادات المحطة بقيت في C:\ProgramData\TitanFit\station.json.
-
 [CustomMessages]
+; The uninstall dialog and its last message (common.iss; they replace Inno Setup's own question and message).
+; %1 = the data folder (C:\ProgramData\TitanFit), %2 = an error code or reason.
+en.UninstallTitle=Uninstall TitanFit Station
+ar.UninstallTitle=إزالة TitanFit Station
+en.UninstallIntro=Remove TitanFit Station from this PC?%n%nThe apps and their shortcuts are removed. The station's data stays on this PC for the next install: its copy of the gym data, with any changes not sent to the server yet (%1\local), and the station settings (%1\station.json).
+ar.UninstallIntro=هل تريد إزالة TitanFit Station من هذا الجهاز؟%n%nستُزال التطبيقات واختصاراتها. بيانات المحطة تبقى على هذا الجهاز للتثبيت القادم: نسختها من بيانات النادي مع أي تغييرات لم تُرسل إلى الخادم بعد (%1\local)، وإعدادات المحطة (%1\station.json).
+en.WipeOption=Also delete all gym data
+ar.WipeOption=حذف كل بيانات النادي أيضًا
+en.WipeNote=This PC's copy of the gym data, its offline logins, the changes not sent to the server yet, and its logs. The station settings (server address, camera, printer, language, theme) are kept.
+ar.WipeNote=نسخة هذا الجهاز من بيانات النادي، وحسابات الدخول دون اتصال، والتغييرات التي لم تُرسل إلى الخادم بعد، وسجلاته. إعدادات المحطة (عنوان الخادم والكاميرا والطابعة واللغة والمظهر) تبقى.
+en.WipeWarning=Delete the gym data on this PC?%n%nThis deletes, on this PC only:%n• its encrypted copy of the gym data and its key%n• the offline logins%n• the changes not sent to the server yet: work done offline that is still waiting is lost%n• the station logs%n%nKept: the station settings (server address, camera, printer, language, theme). The server's data is not touched: after a new Station setup, this PC loads everything from the server again.%n%nThis cannot be undone. Delete the gym data on this PC and uninstall?
+ar.WipeWarning=هل تريد حذف بيانات النادي على هذا الجهاز؟%n%nسيُحذف، على هذا الجهاز فقط:%n• نسخته المشفّرة من بيانات النادي ومفتاحها%n• حسابات الدخول دون اتصال%n• التغييرات التي لم تُرسل إلى الخادم بعد: العمل الذي تم دون اتصال وما زال ينتظر سيضيع%n• سجلات المحطة%n%nيبقى: إعدادات المحطة (عنوان الخادم والكاميرا والطابعة واللغة والمظهر). بيانات الخادم لا تُمس: بعد إعداد محطة جديد يحمّل هذا الجهاز كل شيء من الخادم مرة أخرى.%n%nلا يمكن التراجع عن هذا. هل تريد حذف بيانات النادي على هذا الجهاز والإزالة؟
+en.UninstallButton=Uninstall
+ar.UninstallButton=إزالة
+en.UninstallCancel=Cancel
+ar.UninstallCancel=إلغاء
+en.UninstallKept=TitanFit Station was removed. The station's data and settings were kept in %1.
+ar.UninstallKept=تمت إزالة TitanFit Station. بيانات المحطة وإعداداتها بقيت محفوظة في %1.
+en.UninstallWiped=TitanFit Station was removed and the gym data on this PC was deleted. The station settings were kept in %1\station.json.
+ar.UninstallWiped=تمت إزالة TitanFit Station وحُذفت بيانات النادي على هذا الجهاز. إعدادات المحطة بقيت في %1\station.json.
+en.UninstallWipeFailed=TitanFit Station was removed, but not all of the gym data on this PC could be deleted (error %2).%n%nDelete the folder %1\local by hand.
+ar.UninstallWipeFailed=تمت إزالة TitanFit Station، لكن تعذر حذف كل بيانات النادي على هذا الجهاز (الخطأ %2).%n%nاحذف المجلد %1\local يدويًا.
+en.UninstallRestartFailed=The uninstall could not be started: %2%n%nNothing was removed.
+ar.UninstallRestartFailed=تعذر بدء الإزالة: %2%n%nلم يُحذف أي شيء.
 en.TypeCustom=Choose the apps for this PC
 ar.TypeCustom=اختر التطبيقات لهذا الجهاز
 en.CompReception=Reception (members, photos, check-in)
@@ -112,7 +133,8 @@ Name: "cafeteria"; Description: "{cm:CompCafeteria}"
 Name: "admin"; Description: "{cm:CompAdmin}"
 
 [Dirs]
-; station.json lives here; never removed by the uninstaller.
+; station.json and local\ live here; never removed by the uninstaller ("Also delete all gym data" or /WIPEDATA deletes
+; local\ and the station's log with station-wipe.ps1; station.json is always kept).
 Name: "{commonappdata}\TitanFit"; Flags: uninsneveruninstall
 
 [Files]
@@ -120,6 +142,7 @@ Source: "{#PayloadDir}\Gym.Reception.exe"; DestDir: "{app}\Reception"; Component
 Source: "{#PayloadDir}\Gym.Cafeteria.exe"; DestDir: "{app}\Cafeteria"; Components: cafeteria; Flags: ignoreversion
 Source: "{#PayloadDir}\Gym.Admin.exe"; DestDir: "{app}\Admin"; Components: admin; Flags: ignoreversion sharedfile uninsnosharedfileprompt
 Source: "scripts\station-config.ps1"; DestDir: "{app}\Setup"; Flags: ignoreversion sharedfile uninsnosharedfileprompt
+Source: "scripts\station-wipe.ps1"; DestDir: "{app}\Setup"; Flags: ignoreversion
 Source: "{#BrandDir}\titanfit.ico"; DestDir: "{app}\Setup"; Flags: ignoreversion sharedfile uninsnosharedfileprompt
 ; Microsoft Visual C++ v14 x64 runtime installer (signature checked in CI): only unpacked when it must run.
 Source: "{#PayloadDir}\vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: dontcopy
@@ -463,4 +486,20 @@ begin
     Result := 21
   else if VCRuntimeFailed then
     Result := 22;
+end;
+
+{ Uninstall: the dialog with "Also delete all gym data" (unchecked), or the silent switches (common.iss). }
+function InitializeUninstall: Boolean;
+begin
+  Result := StartUninstall;
+end;
+
+{ Uninstall with the data: station-wipe.ps1 closes the Reception and Cafeteria apps and deletes local\ and the station's
+  log before the apps are removed. station.json and the Server setup's files are kept. }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if (CurUninstallStep = usUninstall) and UninstallWipeData then
+    UninstallWipeCode := RunPowerShellScript(ExpandConstant('{app}\Setup\station-wipe.ps1'), '')
+  else if CurUninstallStep = usDone then
+    ShowUninstallResult;
 end;

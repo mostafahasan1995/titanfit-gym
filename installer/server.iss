@@ -3,6 +3,8 @@
 ;   ISCC /DAppVersion=0.1.0 /DFileVersion=0.1.0.0 /DPayloadDir=<exes + pgsql> /DBrandDir=<images> /DRepoDir=<repo> server.iss
 ; Silent: TitanFit-Server-Setup-x.y.z.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART [/COMPONENTS="server"] [/LOG=file]
 ; Exit code 20 = files installed, but the server could not be set up or did not answer /health (see the log).
+; Uninstall: the dialog (common.iss) offers "Also delete all gym data", unchecked. Silent: unins00N.exe /VERYSILENT
+;   [/WIPEDATA]: without /WIPEDATA the data is kept; with it the server's data is deleted too (the backups are kept).
 
 #ifndef AppVersion
   #define AppVersion "0.0.0-dev"
@@ -58,13 +60,31 @@ RestartApplications=no
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "ar"; MessagesFile: "compiler:Languages\Arabic.isl"
 
-[Messages]
-en.ConfirmUninstall=Remove %1?%n%nThe TitanFit services (server and database) and the firewall rule are removed.%n%nThe gym data is KEPT: the database, member photos and settings in C:\ProgramData\TitanFit stay on this PC, and the next Server setup uses them again.
-ar.ConfirmUninstall=هل تريد إزالة %1؟%n%nستُزال خدمات TitanFit (الخادم وقاعدة البيانات) وقاعدة جدار الحماية.%n%nبيانات النادي تبقى محفوظة: قاعدة البيانات وصور الأعضاء والإعدادات في C:\ProgramData\TitanFit تبقى على هذا الجهاز، ويستخدمها إعداد الخادم القادم مرة أخرى.
-en.UninstalledAll=%1 was removed. The gym data was kept in C:\ProgramData\TitanFit.
-ar.UninstalledAll=تمت إزالة %1. بيانات النادي بقيت محفوظة في C:\ProgramData\TitanFit.
-
 [CustomMessages]
+; The uninstall dialog and its last message (common.iss; they replace Inno Setup's own question and message).
+; %1 = the data folder (C:\ProgramData\TitanFit), %2 = an error code or reason.
+en.UninstallTitle=Uninstall TitanFit Server
+ar.UninstallTitle=إزالة TitanFit Server
+en.UninstallIntro=Remove TitanFit Server from this PC?%n%nThe TitanFit services (server and database), the firewall rule and the program files are removed. The gym data stays in %1: the database, member photos, settings and backups. The next Server setup uses it again.
+ar.UninstallIntro=هل تريد إزالة TitanFit Server من هذا الجهاز؟%n%nستُزال خدمات TitanFit (الخادم وقاعدة البيانات) وقاعدة جدار الحماية وملفات البرنامج. بيانات النادي تبقى في %1: قاعدة البيانات وصور الأعضاء والإعدادات والنسخ الاحتياطية، ويستخدمها إعداد الخادم القادم مرة أخرى.
+en.WipeOption=Also delete all gym data
+ar.WipeOption=حذف كل بيانات النادي أيضًا
+en.WipeNote=The database, member photos, server settings, keys and logs of this server. The backups folder (%1\backups) is kept.
+ar.WipeNote=قاعدة البيانات وصور الأعضاء وإعدادات الخادم ومفاتيحه وسجلاته. مجلد النسخ الاحتياطية (%1\backups) يبقى.
+en.WipeWarning=Delete all gym data on this PC?%n%nThis deletes:%n• the database: members, subscriptions and payments, check-ins, staff and their logins, products, stock, sales and shifts%n• member photos, the server settings and keys, the server logs%n%nKept: the backups in %1\backups (and a backup folder chosen elsewhere). After a new Server setup, a backup can be restored.%n%nThis cannot be undone. Delete all gym data and uninstall?
+ar.WipeWarning=هل تريد حذف كل بيانات النادي على هذا الجهاز؟%n%nسيُحذف:%n• قاعدة البيانات: الأعضاء والاشتراكات والمدفوعات وتسجيلات الحضور والموظفون وحسابات دخولهم والمنتجات والمخزون والمبيعات والورديات%n• صور الأعضاء وإعدادات الخادم ومفاتيحه وسجلات الخادم%n%nيبقى: النسخ الاحتياطية في %1\backups (وأي مجلد نسخ احتياطي آخر تم اختياره). بعد إعداد خادم جديد يمكن استعادة نسخة احتياطية.%n%nلا يمكن التراجع عن هذا. هل تريد حذف كل بيانات النادي والإزالة؟
+en.UninstallButton=Uninstall
+ar.UninstallButton=إزالة
+en.UninstallCancel=Cancel
+ar.UninstallCancel=إلغاء
+en.UninstallKept=TitanFit Server was removed. The gym data was kept in %1.
+ar.UninstallKept=تمت إزالة TitanFit Server. بيانات النادي بقيت محفوظة في %1.
+en.UninstallWiped=TitanFit Server was removed and the gym data was deleted. The backups were kept in %1\backups.
+ar.UninstallWiped=تمت إزالة TitanFit Server وحُذفت بيانات النادي. النسخ الاحتياطية بقيت في %1\backups.
+en.UninstallWipeFailed=TitanFit Server was removed, but not all of the gym data could be deleted (error %2).%n%nDelete what is left in %1 by hand, but keep the backups folder.
+ar.UninstallWipeFailed=تمت إزالة TitanFit Server، لكن تعذر حذف كل بيانات النادي (الخطأ %2).%n%nاحذف ما تبقى في %1 يدويًا، مع الإبقاء على مجلد النسخ الاحتياطية.
+en.UninstallRestartFailed=The uninstall could not be started: %2%n%nNothing was removed.
+ar.UninstallRestartFailed=تعذر بدء الإزالة: %2%n%nلم يُحذف أي شيء.
 en.TypeFull=Server and Admin app
 ar.TypeFull=الخادم وتطبيق الإدارة
 en.TypeCustom=Custom
@@ -131,7 +151,8 @@ Name: "server"; Description: "{cm:CompServer}"; Types: full custom; Flags: fixed
 Name: "admin"; Description: "{cm:CompAdmin}"; Types: full
 
 [Dirs]
-; Gym data (database, photos, keys, settings, logs): never removed by the uninstaller.
+; Gym data (database, photos, keys, settings, logs): kept by the uninstaller, unless "Also delete all gym data" (or
+; /WIPEDATA) is chosen: then server-setup.ps1 -WipeData deletes the server's part of it and keeps the backups.
 Name: "{commonappdata}\TitanFit"; Flags: uninsneveruninstall
 
 [Files]
@@ -354,10 +375,29 @@ begin
     Exec(ExpandConstant('{sys}\sc.exe'), 'start TitanFitServer', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
-{ Uninstall: remove the services and the firewall rule. %ProgramData%\TitanFit (all gym data) is kept. }
+{ Uninstall: the dialog with "Also delete all gym data" (unchecked), or the silent switches (common.iss). }
+function InitializeUninstall: Boolean;
+begin
+  Result := StartUninstall;
+end;
+
+{ Uninstall: remove the services and the firewall rule. %ProgramData%\TitanFit (all gym data) is kept, unless the data
+  is to be deleted too: then server-setup.ps1 -WipeData deletes the server's data once the services are gone, and keeps
+  the backups and the Station setup's files. }
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Params: String;
+  Code: Integer;
 begin
   if CurUninstallStep = usUninstall then
-    RunPowerShellScript(ExpandConstant('{app}\Setup\server-setup.ps1'),
-      '-Action uninstall -AppDir "' + ExpandConstant('{app}') + '"');
+  begin
+    Params := '-Action uninstall -AppDir "' + ExpandConstant('{app}') + '"';
+    if UninstallWipeData then
+      Params := Params + ' -WipeData';
+    Code := RunPowerShellScript(ExpandConstant('{app}\Setup\server-setup.ps1'), Params);
+    if UninstallWipeData then
+      UninstallWipeCode := Code;
+  end
+  else if CurUninstallStep = usDone then
+    ShowUninstallResult;
 end;
