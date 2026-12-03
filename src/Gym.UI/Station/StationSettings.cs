@@ -173,7 +173,12 @@ public sealed class StationSettingsStore(string filePath)
         }
     }
 
-    /// <summary>Writes the file (creating the folder). Throws <see cref="IOException"/> or <see cref="UnauthorizedAccessException"/>.</summary>
+    /// <summary>
+    /// Writes the file (creating the folder). An existing file is written in place (opened, emptied, written): it keeps
+    /// its permissions (the setups let every user signed in at the PC change it), and a standard user needs no right to
+    /// delete or replace a file in %ProgramData%\TitanFit. Throws <see cref="IOException"/> or
+    /// <see cref="UnauthorizedAccessException"/>.
+    /// </summary>
     public void Save(StationSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -183,9 +188,11 @@ public sealed class StationSettingsStore(string filePath)
             Directory.CreateDirectory(folder);
         }
 
-        var temp = FilePath + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(settings, Json));
-        File.Move(temp, FilePath, overwrite: true);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(settings, Json);
+        using var stream = new FileStream(FilePath, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+        stream.SetLength(0);
+        stream.Write(bytes);
+        stream.Flush(flushToDisk: true);
     }
 
     /// <summary>Like <see cref="Save"/> but never throws; returns false when the file could not be written.</summary>
