@@ -12,7 +12,14 @@
     3. Station setup, silent: a bad /SERVERURL is refused; a good one writes station.json; apps and shortcuts; the
        Visual C++ runtime step in its log (ran with exit code 0 / 1638 / 3010, or skipped because the installed
        runtime is at least the bundled one) and the runtime registered; the installed Reception (OpenCV, ZXing,
-       QRCoder, sounds) and Cafeteria (receipt drawing, XPS print document) apps' --self-test.
+       QRCoder, sounds) and Cafeteria (receipt drawing, XPS print document) apps' --self-test. Then the Station setup
+       again over it (upgrade).
+    station.json (steps 1, 2, 3, 6, 9, 11): the users signed in at the PC (Interactive) may modify it (an entry on the
+       file only, owner Administrators), no station.json.tmp is left and %ProgramData%\TitanFit keeps its permissions.
+       Before the Server upgrade and the Station upgrade the file is set back to how v0.5.0 left it (no Interactive
+       entry, a leftover station.json.tmp): the upgrades fix it. A temporary standard (non-admin) local user, signed in
+       interactively, saves station.json in place like the apps (after the fresh Server setup and both upgrades), could
+       not before the Server upgrade (the v0.5.0 bug), and still cannot read server.json; the user is deleted at the end.
     4. Uninstall both: services, firewall rule, the reminder's logon start and program files are gone;
        %ProgramData%\TitanFit is kept.
     5. Server setup once more (server only): the kept database is used again (same admin login works); no reminder start.
@@ -58,6 +65,8 @@ $adminName = [regex]::Unescape('مدير النادي Smoke')   # Arabic + Latin
 $serverAppId = '{F9725C28-3C15-4C8C-99BA-B5D5F7DE8F2C}_is1'
 $stationAppId = '{5891D355-E549-4044-8A8D-82BD75ADCEEA}_is1'
 $runKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
+$standardUser = 'titanfit-smoke'
+$standardPassword = 'Tf9!' + [guid]::NewGuid().ToString('N').Substring(0, 10)   # 14 characters: net user asks nothing
 $script:checks = 0
 
 function Write-Step([string]$Text) { Write-Host "`n=== $Text" }
@@ -106,6 +115,73 @@ function Send-Json([string]$Path, $Body, [string]$Token, [string]$Method = 'Post
 
 function Get-Sids([string]$Path) {
     @((Get-Acl $Path).Access | ForEach-Object { $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value } | Sort-Object -Unique)
+}
+
+# station.json as the setups leave it: the users signed in at the PC (Interactive, S-1-5-4) may modify it, the file's only
+# own entry (the inherited ones stay), owner Administrators; no leftover station.json.tmp; the data folder unchanged.
+function Assert-StationJsonAcl([string]$When) {
+    $acl = Get-Acl $stationJson
+    $own = @($acl.Access | Where-Object { -not $_.IsInherited })
+    $modify = [Security.AccessControl.FileSystemRights]::Modify
+    $interactive = @($own | Where-Object {
+            $_.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -eq 'S-1-5-4' -and
+            $_.AccessControlType -eq 'Allow' -and ($_.FileSystemRights -band $modify) -eq $modify })
+    Assert-True ($own.Count -eq 1 -and $interactive.Count -eq 1) "station.json: Interactive (S-1-5-4) may modify it, its only own entry ($When)"
+    $owner = $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value
+    Assert-True (-not $acl.AreAccessRulesProtected -and $owner -eq 'S-1-5-32-544') "station.json: the inherited entries stay, owner $owner ($When)"
+    Assert-True (-not (Test-Path "$stationJson.tmp")) "no station.json.tmp left ($When)"
+    Assert-True ((Get-Acl $dataRoot).Sddl -eq $script:dataRootSddl) "%ProgramData%\TitanFit keeps its permissions ($When)"
+}
+
+# station.json as a v0.5.0 setup left it: no Interactive entry; and a leftover station.json.tmp (made by an admin).
+function Set-OldStationJsonAcl {
+    & icacls.exe $stationJson /remove:g '*S-1-5-4' /Q | Out-Null
+    Set-Content -LiteralPath "$stationJson.tmp" -Value '{}' -Encoding ascii
+    Assert-True ($LASTEXITCODE -eq 0 -and (Get-Sids $stationJson) -notcontains 'S-1-5-4' -and (Test-Path "$stationJson.tmp")) 'station.json set back to v0.5.0: no Interactive entry, a leftover station.json.tmp'
+}
+
+# A standard (non-admin) local user, signed in as a person at this PC is (LOGON32_LOGON_INTERACTIVE), made once for this
+# test and deleted at the end. Its token, or $null when the runner does not allow it (the checks are then skipped).
+function Get-StandardUserToken {
+    if ($script:standardToken -or $script:standardSkipped) { return $script:standardToken }
+    try {
+        $out = & net.exe user $standardUser $standardPassword /add /comment:'TitanFit install smoke test' 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "net user /add: exit code $LASTEXITCODE $out" }
+        $script:standardUserMade = $true
+        $script:standardToken = [StandardUser]::Logon($standardUser, $standardPassword)
+    } catch {
+        $script:standardSkipped = $_.Exception.Message
+        Write-Host "::warning::The standard user checks are skipped: $($script:standardSkipped)"
+        return $null
+    }
+    $groups = [StandardUser]::Groups($script:standardToken)
+    Assert-True ($groups -contains 'S-1-5-4' -and $groups -contains 'S-1-5-32-545' -and $groups -notcontains 'S-1-5-32-544') "a temporary standard user $standardUser signed in: Interactive and Users, not Administrators"
+    $script:standardToken
+}
+
+# As the standard user: saves station.json in place, as the apps do (StationSettingsStore.Save); the file keeps its
+# permissions. server.json stays unreadable for that user.
+function Assert-StandardUserSaves([string]$When) {
+    $token = Get-StandardUserToken
+    if (-not $token) { return }
+    $settings = Get-Content -Raw $stationJson | ConvertFrom-Json
+    $settings | Add-Member -NotePropertyName 'lastUsername' -NotePropertyValue 'smoke.standard.user' -Force
+    $content = $settings | ConvertTo-Json
+    $sddl = (Get-Acl $stationJson).Sddl
+    $result = [StandardUser]::WriteInPlace($token, $stationJson, $content)
+    Assert-True ($result -eq 'ok' -and [IO.File]::ReadAllText($stationJson) -ceq $content) "the standard user saves station.json in place ($When): $result"
+    Assert-True ((Get-Acl $stationJson).Sddl -eq $sddl) "station.json keeps its permissions after that save ($When)"
+    $read = [StandardUser]::Read($token, $serverJson)
+    Assert-True ($read -like 'UnauthorizedAccessException*') "the standard user still cannot read server.json ($When)"
+}
+
+# As the standard user on a v0.5.0 station.json: writing it is denied (the bug), the file unchanged.
+function Assert-StandardUserCannotSave([string]$When) {
+    $token = Get-StandardUserToken
+    if (-not $token) { return }
+    $hash = (Get-FileHash $stationJson).Hash
+    $result = [StandardUser]::WriteInPlace($token, $stationJson, '{}')
+    Assert-True ($result -like 'UnauthorizedAccessException*' -and (Get-FileHash $stationJson).Hash -eq $hash) "the standard user cannot save station.json ($When): $result"
 }
 
 function Get-AppConnection {
@@ -298,6 +374,67 @@ public static class UninstallUi
 '@
 Add-Type -AssemblyName System.Drawing
 
+# Signs in a local user (interactive logon) and reads or writes a file as that user (impersonation).
+Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+using System.Text;
+using Microsoft.Win32.SafeHandles;
+
+public static class StandardUser
+{
+    [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool LogonUserW(string user, string domain, string password, int logonType, int provider, out SafeAccessTokenHandle token);
+
+    public static SafeAccessTokenHandle Logon(string user, string password)
+    {
+        SafeAccessTokenHandle token;
+        if (!LogonUserW(user, ".", password, 2 /* LOGON32_LOGON_INTERACTIVE */, 0, out token))
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        return token;
+    }
+
+    public static string[] Groups(SafeAccessTokenHandle token)
+    {
+        using (var identity = new WindowsIdentity(token.DangerousGetHandle()))
+            return identity.Groups.Select(g => g.Value).ToArray();
+    }
+
+    // Like StationSettingsStore.Save on an existing file: open, empty, write, flush. "ok" or the error.
+    public static string WriteInPlace(SafeAccessTokenHandle token, string path, string content)
+    {
+        return WindowsIdentity.RunImpersonated(token, () =>
+        {
+            try
+            {
+                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.None))
+                {
+                    var bytes = new UTF8Encoding(false).GetBytes(content);
+                    stream.SetLength(0);
+                    stream.Write(bytes, 0, bytes.Length);
+                    stream.Flush(true);
+                }
+                return "ok";
+            }
+            catch (Exception ex) { return ex.GetType().Name + ": " + ex.Message; }
+        });
+    }
+
+    public static string Read(SafeAccessTokenHandle token, string path)
+    {
+        return WindowsIdentity.RunImpersonated(token, () =>
+        {
+            try { File.ReadAllBytes(path); return "ok"; }
+            catch (Exception ex) { return ex.GetType().Name + ": " + ex.Message; }
+        });
+    }
+}
+'@
+
 function Get-UninstallerProcessIds {
     @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like '_unins*' -or $_.ProcessName -like 'unins0*' } |
         ForEach-Object { $_.Id })
@@ -432,6 +569,11 @@ try {
     Assert-True ((Test-Path "$startMenu\TitanFit Admin.lnk") -and (Test-Path "$desktop\TitanFit Admin.lnk")) 'Admin app shortcuts (Start menu + desktop)'
     Assert-SelfTest "$appDir\Admin\Gym.Admin.exe" @('SkiaSharp native library', 'HarfBuzz native library', 'Dashboard chart')
     Assert-True ((Get-Content -Raw $stationJson | ConvertFrom-Json).serverUrl -eq 'http://localhost:5080') 'station.json for the Admin app on the server: http://localhost:5080'
+    $dataRootAcl = Get-Acl $dataRoot
+    $script:dataRootSddl = $dataRootAcl.Sddl
+    Assert-True (@($dataRootAcl.Access | Where-Object { -not $_.IsInherited }).Count -eq 0 -and (Get-Sids $dataRoot) -notcontains 'S-1-5-4') "%ProgramData%\TitanFit: only the entries inherited from ProgramData, none for Interactive ($((Get-Sids $dataRoot) -join ','))"
+    Assert-StationJsonAcl 'written by the Server setup'
+    Assert-StandardUserSaves 'Admin PC, fresh Server setup'
 
     $locale = Invoke-Pg 'psql' @('-d', 'titanfit', '-At', '-c', "SELECT pg_encoding_to_char(encoding) || ' ' || datlocprovider::text || ' ' || coalesce(datlocale, '') FROM pg_database WHERE datname = 'titanfit'")
     Assert-True ("$locale".Trim() -eq 'UTF8 b C.UTF-8') "database titanfit: encoding and locale '$("$locale".Trim())'"
@@ -505,8 +647,12 @@ try {
     # 2. Upgrade (same setup again) -----------------------------------------------------------------------------
     Write-Step '2. Server setup again (upgrade over the running server)'
     $configHash = (Get-FileHash $serverJson).Hash
+    Set-OldStationJsonAcl
+    Assert-StandardUserCannotSave 'v0.5.0 permissions, before the upgrade'
     $code = Invoke-Setup $serverSetup 'server-upgrade.log'
     Assert-True ($code -eq 0) 'upgrade exit code 0'
+    Assert-StationJsonAcl 'the existing file kept by the Server setup upgrade'
+    Assert-StandardUserSaves 'after the Server setup upgrade'
     Assert-ServerRunning 'after upgrade'
     Assert-True ((Get-FileHash $serverJson).Hash -eq $configHash) 'server.json unchanged by the upgrade'
     Assert-True ((Get-Json '/api/setup/status').needsSetup -eq $false) 'data kept: the admin still exists'
@@ -527,6 +673,8 @@ try {
     Assert-True ($code -eq 0) 'station setup exit code 0'
     $station = Get-Content -Raw $stationJson | ConvertFrom-Json
     Assert-True ($station.serverUrl -eq 'http://gym-server:5080') "station.json serverUrl = $($station.serverUrl)"
+    Assert-True ($station.lastUsername -eq 'smoke.standard.user' -or $script:standardSkipped) 'station.json: the other fields are kept'
+    Assert-StationJsonAcl 'after the Station setup'
     foreach ($app in 'Reception', 'Cafeteria') {
         Assert-True (Test-Path "$appDir\$app\Gym.$app.exe") "$app app installed"
         Assert-True ((Test-Path "$startMenu\TitanFit $app.lnk") -and (Test-Path "$desktop\TitanFit $app.lnk")) "$app shortcuts (Start menu + desktop)"
@@ -585,6 +733,14 @@ try {
     }
     Assert-True (Test-Path (Join-Path $localDir 'station.key')) 'the database key (DPAPI, this PC only) is in the local folder'
 
+    # The Station setup again over the installed one (upgrade), on a station.json as v0.5.0 left it.
+    Set-OldStationJsonAcl
+    $code = Invoke-Setup $stationSetup 'station-upgrade.log' @('/COMPONENTS="reception,cafeteria"', '/SERVERURL=http://gym-server:5080')
+    Assert-True ($code -eq 0) 'station setup again (upgrade) exit code 0'
+    Assert-True ((Get-Content -Raw $stationJson | ConvertFrom-Json).serverUrl -eq 'http://gym-server:5080') 'station.json still has the server address'
+    Assert-StationJsonAcl 'the existing file, after the Station setup upgrade'
+    Assert-StandardUserSaves 'after the Station setup upgrade'
+
     # 4. Uninstall ----------------------------------------------------------------------------------------------
     Write-Step '4. Uninstall station and server (silent)'
     Invoke-Uninstall $stationAppId 'station-uninstall.log'
@@ -614,6 +770,7 @@ try {
     Write-Step '6. Station setup again, in Arabic, on the kept station data'
     $code = Invoke-Setup $stationSetup 'station-reinstall-ar.log' @('/LANG=ar', '/COMPONENTS="reception,cafeteria"', '/SERVERURL=http://gym-server:5080')
     Assert-True ($code -eq 0) 'station setup (Arabic) exit code 0'
+    Assert-StationJsonAcl 'after the Station setup again, in Arabic'
     Assert-True ((Test-Path (Join-Path $localDir 'reception.db')) -and (Test-Path (Join-Path $localDir 'station.key'))) 'the kept station database and key are still there'
 
     $uninstallKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
@@ -738,6 +895,7 @@ try {
     $listed = @($listed)
     Assert-True (@($listed | ForEach-Object { $_.name }) -contains $backup.Body.fileName) "GET /api/backups lists the kept backup from before the wipe ($($backup.Body.fileName))"
     Assert-True ((Get-FileHash $stationJson).Hash -eq $stationJsonHash) 'station.json still unchanged (the Admin app keeps the existing one)'
+    Assert-StationJsonAcl 'kept by the Server setup after the wipe'
     Assert-True ((Get-ReminderStart) -eq "`"$appDir\Admin\Gym.Admin.exe`" --rate-reminder") 'the rate reminder starts at logon again (Admin app)'
 
     # Undo: the backup taken before the wipe brings the old data back.
@@ -798,6 +956,7 @@ try {
     Write-Step '11. Station uninstall dialog (English), unticked: Uninstall shows no warning and keeps the station data'
     $code = Invoke-Setup $stationSetup 'station-install-plain.log' @('/COMPONENTS="reception,cafeteria"', '/SERVERURL=http://gym-server:5080')
     Assert-True ($code -eq 0 -and (Test-Path $localDir)) 'station setup again (English): exit code 0, the local folder made again'
+    Assert-StationJsonAcl 'after the Station setup after the wipe'
     $marker = Join-Path $localDir 'smoke-marker.txt'
     Set-Content -Path $marker -Value 'station data' -Encoding ascii
     $stationJsonHash = (Get-FileHash $stationJson).Hash
@@ -823,12 +982,18 @@ try {
     Assert-True ((Test-Path $marker) -and (Get-FileHash $stationJson).Hash -eq $stationJsonHash) 'kept: local\ (with its files) and station.json'
     Assert-ServerRunning 'after the plain station uninstall'
 
-    Write-Host "`nInstall smoke test passed: $script:checks checks."
+    $standardRan = if ($script:standardSkipped) { "SKIPPED ($script:standardSkipped)" } else { 'ran' }
+    Write-Host "`nInstall smoke test passed: $script:checks checks. Standard user (non-admin) save checks: $standardRan."
 } catch {
     Write-Host "::error::$($_.Exception.Message)"
     Write-Host $_.ScriptStackTrace
     $exitCode = 1
 } finally {
+    if ($script:standardToken) { $script:standardToken.Dispose() }
+    if ($script:standardUserMade) {
+        & net.exe user $standardUser /delete 2>&1 | Out-Null
+        Write-Host "Deleted the temporary standard user $standardUser (net user exit code $LASTEXITCODE)"
+    }
     Write-Step 'Collecting logs'
     $collect = Join-Path $LogDir 'programdata'
     New-Item -ItemType Directory -Force -Path $collect | Out-Null
