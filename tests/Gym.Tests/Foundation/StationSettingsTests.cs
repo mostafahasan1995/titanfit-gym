@@ -1,3 +1,5 @@
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Gym.Client.Sample;
 using Gym.Contracts;
 using Gym.Domain;
@@ -57,6 +59,83 @@ public sealed class StationSettingsTests : IDisposable
         Assert.True(store.Exists);
         Assert.Equal(settings, store.Load());
         Assert.False(File.Exists(FilePath + ".tmp"));
+    }
+
+    [Fact]
+    public void Save_works_when_the_user_may_change_station_json_but_not_delete_or_replace_it()
+    {
+        // As on a gym PC: the elevated setup wrote station.json; the signed-in user may write it but not delete it, and
+        // the folder (%ProgramData%\TitanFit) does not let him delete its files either.
+        var store = new StationSettingsStore(FilePath);
+        store.Save(new StationSettings { ServerUrl = "http://localhost:5080", CameraName = "USB Camera", Language = AppLanguage.Arabic });
+        var me = WindowsIdentity.GetCurrent().User!;
+        var file = new FileInfo(FilePath);
+        var folder = file.Directory!;
+        var denyDelete = new FileSystemAccessRule(me, FileSystemRights.Delete, AccessControlType.Deny);
+        var denyDeleteFiles = new FileSystemAccessRule(me, FileSystemRights.DeleteSubdirectoriesAndFiles, AccessControlType.Deny);
+        ChangeAcl(file, s => s.AddAccessRule(denyDelete));
+        ChangeAcl(folder, s => s.AddAccessRule(denyDeleteFiles));
+        try
+        {
+            // This PC refuses what the apps did up to v0.5.0: a temporary file moved over station.json.
+            File.WriteAllText(FilePath + ".tmp", "{}");
+            Assert.Throws<UnauthorizedAccessException>(() => File.Move(FilePath + ".tmp", FilePath, overwrite: true));
+            File.Delete(FilePath + ".tmp");
+
+            var saved = store.Load() with { ServerUrl = "http://192.168.2.101:5080", StationName = "Reception 2" };
+            store.Save(saved);
+
+            Assert.Equal(saved, store.Load());
+            Assert.False(File.Exists(FilePath + ".tmp"));
+            var rules = new FileInfo(FilePath).GetAccessControl().GetAccessRules(true, false, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>();
+            Assert.Contains(rules, r => r.AccessControlType == AccessControlType.Deny && r.IdentityReference.Equals(me)
+                && r.FileSystemRights.HasFlag(FileSystemRights.Delete));   // the same file: it keeps its permissions
+        }
+        finally
+        {
+            ChangeAcl(folder, s => s.RemoveAccessRule(denyDeleteFiles));
+            ChangeAcl(new FileInfo(FilePath), s => s.RemoveAccessRule(denyDelete));
+        }
+    }
+
+    [Fact]
+    public void Saving_over_a_longer_file_from_the_setup_keeps_the_other_settings_and_no_old_text()
+    {
+        // station.json as Windows PowerShell writes it (station-config.ps1, wide indentation), longer than the new one.
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, """
+            {
+                "serverUrl":  "http://the-old-reception-server-name.local:5080",
+                "stationName":  "Reception 2",
+                "language":  "ar",
+                "theme":  "light",
+                "cameraName":  "USB Camera",
+                "printerName":  "XP-80C",
+                "lastUsername":  "sara"
+            }
+            """);
+        var before = new FileInfo(FilePath).Length;
+        var store = new StationSettingsStore(FilePath);
+
+        store.Save(store.Load() with { ServerUrl = "http://192.168.2.101:5080" });
+
+        Assert.Equal(
+            new StationSettings
+            {
+                ServerUrl = "http://192.168.2.101:5080",
+                StationName = "Reception 2",
+                Language = AppLanguage.Arabic,
+                Theme = AppTheme.Light,
+                CameraName = "USB Camera",
+                PrinterName = "XP-80C",
+                LastUsername = "sara",
+            },
+            store.Load());
+        var json = File.ReadAllText(FilePath);
+        Assert.True(new FileInfo(FilePath).Length < before, "the new file is shorter");
+        using var document = System.Text.Json.JsonDocument.Parse(json);   // nothing of the old file after the new JSON
+        Assert.EndsWith("}", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("the-old-reception-server-name", json, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -200,6 +279,20 @@ public sealed class StationSettingsTests : IDisposable
         Assert.True(context.SaveStation(s => s with { CameraName = "USB Camera" }));
 
         Assert.Equal("USB Camera", context.Station.CameraName);
+    }
+
+    private static void ChangeAcl(FileInfo file, Action<FileSecurity> change)
+    {
+        var security = file.GetAccessControl();
+        change(security);
+        file.SetAccessControl(security);
+    }
+
+    private static void ChangeAcl(DirectoryInfo folder, Action<DirectorySecurity> change)
+    {
+        var security = folder.GetAccessControl();
+        change(security);
+        folder.SetAccessControl(security);
     }
 
     private static PageContext NewContext(StationSettings station)
