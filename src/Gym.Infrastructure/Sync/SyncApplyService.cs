@@ -115,6 +115,15 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
                 throw new ForbiddenException("not_allowed", "This login may not send these operations.");
             }
 
+            // The reception permissions the manager set (H1): the staff member who made the operation needs it.
+            if (PermissionService.ForOperation(op.Kind) is { } permission)
+            {
+                var role = staffId == submittedById
+                    ? submittedRole
+                    : await db.Staff.AsNoTracking().Where(s => s.Id == staffId).Select(s => s.Role).FirstOrDefaultAsync(ct) ?? submittedRole;
+                await new PermissionService(db, clock).EnsureAsync(role, permission, ct);
+            }
+
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var context = new OpContext(request, op, clock.At(at), at, staffId, effects, oldPhotos);
             var outcome = await ApplyKindAsync(context, ct);
@@ -345,6 +354,19 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
                 return new SyncOpOutcome();
             }
 
+            case SyncOpKinds.AttendancePunch:
+            {
+                // A staff punch at the reception kiosk (maybe offline), applied as of its time with the 2-minute same punch rule.
+                var punch = Payload<AttendancePunchOp>(c.Op);
+                var result = await new AttendanceService(db, c.Clock).PunchAsync(punch.Punch, ct);
+                if (result.Outcome == PunchOutcome.Recorded && result.Punch is { } recorded)
+                {
+                    c.Effects.Punches.Add(recorded with { StationId = c.Request.StationId });
+                }
+
+                return new SyncOpOutcome(PunchId: result.Punch?.Id);
+            }
+
             case SyncOpKinds.ShiftOpen:
             {
                 var open = Payload<OpenShiftRequest>(c.Op);
@@ -520,6 +542,8 @@ public sealed class LiveEffects
     public List<ReceiptDto> Receipts { get; } = [];
 
     public HashSet<int> Products { get; } = [];
+
+    public List<PunchDto> Punches { get; } = [];
 }
 
 public sealed record PushResult(SyncPushResponse Response, LiveEffects Effects);

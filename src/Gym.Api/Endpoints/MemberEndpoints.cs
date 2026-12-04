@@ -23,7 +23,7 @@ internal static class MemberEndpoints
             var member = await service.CreateAsync(request, user.StaffId(), ct);
             await live.MemberChangedAsync(member.Id, MemberChangeKind.Created);
             return Results.Created($"/api/members/{member.Id}", member);
-        });
+        }).RequirePermission(PermissionNames.MembersCreate);
 
         // An online edit (Admin app or a station's request); it goes into the member's change log.
         members.MapPut("/{id:guid}", async (Guid id, UpdateMemberRequest request, ClaimsPrincipal user, MemberEditService edits, LiveUpdates live, CancellationToken ct) =>
@@ -31,14 +31,14 @@ internal static class MemberEndpoints
             var member = await edits.UpdateOnlineAsync(id, request, user.StaffId(), user.IsAdmin() ? "Admin" : null, ct);
             await live.MemberChangedAsync(id, MemberChangeKind.Updated);
             return member;
-        });
+        }).RequirePermission(PermissionNames.MembersEdit);
 
         members.MapPost("/{id:guid}/renew", async (Guid id, RenewRequest request, ClaimsPrincipal user, MemberService service, LiveUpdates live, CancellationToken ct) =>
         {
             var subscription = await service.RenewAsync(id, request.PlanId, request.Payment, user.StaffId(), ct);
             await live.MemberChangedAsync(id, MemberChangeKind.Renewed);
             return subscription;
-        });
+        }).RequirePermission(PermissionNames.MembersRenew);
 
         members.MapGet("/{id:guid}/subscriptions", (Guid id, MemberService service, CancellationToken ct) => service.GetSubscriptionsAsync(id, ct));
 
@@ -52,7 +52,7 @@ internal static class MemberEndpoints
             var code = await service.ReissueQrCodeAsync(id, ct);
             await live.MemberChangedAsync(id, MemberChangeKind.QrCodeReissued);
             return code;
-        });
+        }).RequirePermission(PermissionNames.MembersQr);
 
         // Body: the image bytes with Content-Type image/jpeg or image/png (max 5 MB).
         members.MapPut("/{id:guid}/photo", async (Guid id, HttpRequest request, MemberService service, PhotoStore photos, LiveUpdates live, CancellationToken ct) =>
@@ -69,7 +69,7 @@ internal static class MemberEndpoints
             photos.Delete(await service.SetPhotoAsync(id, file, ct));
             await live.MemberChangedAsync(id, MemberChangeKind.PhotoChanged);
             return Results.NoContent();
-        });
+        }).RequirePermission(PermissionNames.MembersEdit);
 
         members.MapGet("/{id:guid}/photo", async (Guid id, MemberService service, PhotoStore photos, CancellationToken ct) =>
         {
@@ -93,7 +93,7 @@ internal static class MemberEndpoints
             }
 
             return result;
-        });
+        }).RequirePermission(PermissionNames.CheckIn);
 
         checkIns.MapGet("/", (DateOnly? from, DateOnly? to, Guid? memberId, CheckInService service, GymClock clock, CancellationToken ct) =>
             service.ListAsync(from ?? clock.Today, to ?? from ?? clock.Today, memberId, ct));
@@ -101,7 +101,8 @@ internal static class MemberEndpoints
 
     public static void MapPrivateTrainerEndpoints(this RouteGroupBuilder api)
     {
-        var trainers = api.MapGroup("/private-trainers").WithTags("Private trainers").RequireAuthorization(Policies.Reception);
+        var trainers = api.MapGroup("/private-trainers").WithTags("Private trainers").RequireAuthorization(Policies.Reception)
+            .RequirePermission(PermissionNames.PrivateTrainers);
 
         trainers.MapGet("/", (MemberService service, CancellationToken ct) => service.ListPrivateTrainersAsync(ct));
 

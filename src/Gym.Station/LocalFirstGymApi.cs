@@ -702,6 +702,7 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
     private async Task<WriteResult> WriteAsync(string kind, object payload, string? summary, bool waitForServer = true, CancellationToken ct = default)
     {
         var staff = Me;
+        await EnsureAllowedAsync(PermissionService.ForOperation(kind), ct);
         WriteResult result;
         try
         {
@@ -723,6 +724,24 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// The reception permissions the manager set (H1), from this PC's copy (also offline): 403 <c>not_allowed</c> when the
+    /// logged-in Reception login may not do it. Admin may do everything; the Cafeteria app has no such permissions.
+    /// </summary>
+    private async Task EnsureAllowedAsync(string? permission, CancellationToken ct)
+    {
+        if (permission is null || store.Scope != ModelScope.Reception)
+        {
+            return;
+        }
+
+        var role = Me.Role ?? StaffRole.Reception;
+        if (!await ReadAsync((db, clock) => new PermissionService(db, clock).AllowsAsync(role, permission, ct), ct))
+        {
+            throw new GymApiException(HttpStatusCode.Forbidden, "not_allowed", "The manager has not allowed this for this login.");
+        }
     }
 
     /// <summary>An online-only change (admin data, a new item); this PC's copy gets it right after.</summary>

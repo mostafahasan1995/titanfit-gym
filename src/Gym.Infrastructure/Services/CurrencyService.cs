@@ -82,6 +82,23 @@ public sealed class CurrencyService(GymDbContext db, GymClock clock)
             shift.ConvertCash(to, rate, step);
         }
 
+        // H1: the pay terms in effect now and later, and the employees' allowances, like the prices (paid months and
+        // recorded amounts keep their currency).
+        var month = PayrollRules.MonthOf(clock.Today);
+        var terms = await db.PositionTerms.ToListAsync(ct);
+        var inUse = terms.GroupBy(t => t.PositionId).Select(g => PayrollRules.TermsFor(g, month)?.Id).OfType<int>().ToHashSet();
+        foreach (var t in terms.Where(t => t.Currency != to && (t.EffectiveMonth > month || inUse.Contains(t.Id))))
+        {
+            t.MonthlySalary = CurrencyRules.ConvertPrice(t.MonthlySalary, t.Currency, to, rate, step);
+            t.Currency = to;
+        }
+
+        foreach (var pay in await db.StaffPay.Where(p => p.Currency != to).ToListAsync(ct))
+        {
+            pay.MonthlyAllowance = CurrencyRules.ConvertPrice(pay.MonthlyAllowance, pay.Currency, to, rate, step);
+            pay.Currency = to;
+        }
+
         var change = new CurrencyChange
         {
             FromCurrency = from,

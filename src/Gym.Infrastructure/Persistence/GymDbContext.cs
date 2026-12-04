@@ -77,6 +77,49 @@ public sealed class GymDbContext : DbContext
 
     public DbSet<CurrencyChange> CurrencyChanges => Set<CurrencyChange>();
 
+    // HR, attendance and finance (H1). Synced: positions, work shifts, staff cards, schedule days, punches, role
+    // permissions, fingerprints. Server only: the rest (money and HR decisions).
+
+    public DbSet<Position> Positions => Set<Position>();
+
+    public DbSet<PositionTerms> PositionTerms => Set<PositionTerms>();
+
+    public DbSet<WorkShift> WorkShifts => Set<WorkShift>();
+
+    public DbSet<StaffCard> StaffCards => Set<StaffCard>();
+
+    public DbSet<StaffPay> StaffPay => Set<StaffPay>();
+
+    public DbSet<ScheduleDay> ScheduleDays => Set<ScheduleDay>();
+
+    public DbSet<AttendancePunch> AttendancePunches => Set<AttendancePunch>();
+
+    public DbSet<PunchCorrection> PunchCorrections => Set<PunchCorrection>();
+
+    public DbSet<OvertimeRequest> OvertimeRequests => Set<OvertimeRequest>();
+
+    public DbSet<OvertimeApproval> OvertimeApprovals => Set<OvertimeApproval>();
+
+    public DbSet<Leave> Leaves => Set<Leave>();
+
+    public DbSet<AbsenceReview> AbsenceReviews => Set<AbsenceReview>();
+
+    public DbSet<Penalty> Penalties => Set<Penalty>();
+
+    public DbSet<PayAdjustment> PayAdjustments => Set<PayAdjustment>();
+
+    public DbSet<PayrollRun> PayrollRuns => Set<PayrollRun>();
+
+    public DbSet<PayrollLine> PayrollLines => Set<PayrollLine>();
+
+    public DbSet<ExpenseCategory> ExpenseCategories => Set<ExpenseCategory>();
+
+    public DbSet<Expense> Expenses => Set<Expense>();
+
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+
+    public DbSet<Fingerprint> Fingerprints => Set<Fingerprint>();
+
     // Server only (the sync bookkeeping).
 
     public DbSet<SyncOperationRecord> SyncOperations => Set<SyncOperationRecord>();

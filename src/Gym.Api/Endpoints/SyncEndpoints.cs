@@ -42,6 +42,11 @@ internal static class SyncEndpoints
                 await live.SaleCompletedAsync(receipt);
             }
 
+            foreach (var punch in result.Effects.Punches)
+            {
+                await live.StaffPunchedAsync(punch);
+            }
+
             if (result.Effects.Products.Count > 0)
             {
                 await live.StockChangedAsync(await stock.GetLevelsAsync(result.Effects.Products.ToList(), lowOnly: false, ct));
