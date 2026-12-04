@@ -30,6 +30,9 @@ public static class ReceptionHrText
 
     public static LocalText NotEnrolled { get; } = new("Not enrolled", "غير مسجّلة");
 
+    /// <summary>{0} = "Not enrolled" / "2 fingers enrolled".</summary>
+    public static LocalText FingerprintLine { get; } = new("Fingerprint: {0}", "البصمة: {0}");
+
     public static LocalText FingerOne { get; } = new("1 finger enrolled", "إصبع واحد مسجّل");
 
     public static LocalText FingerTwo { get; } = new("2 fingers enrolled", "إصبعان مسجّلان");

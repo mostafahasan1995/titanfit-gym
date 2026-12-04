@@ -616,7 +616,9 @@ public partial class StaffKioskView : UserControl
             rows.Add(new PresentRow(person.Name, BidiText.FixNumbers(KioskText.Since.Format(language, DateText.Time(person.Since)), language)));
         }
 
-        InNowTitle.Text = BidiText.FixNumbers(KioskText.InNow.Format(language, whoIsIn.Count), language);
+        InNowTitle.Text = todayLoaded
+            ? BidiText.FixNumbers(KioskText.InNow.Format(language, whoIsIn.Count), language)
+            : KioskText.InNowTitle.For(language);
         MoreText.Text = BidiText.FixNumbers(KioskText.MoreIn.Format(language, whoIsIn.Hidden), language);
         MoreText.Visibility = whoIsIn.Hidden > 0 ? Visibility.Visible : Visibility.Collapsed;
         var empty = rows.Count == 0;

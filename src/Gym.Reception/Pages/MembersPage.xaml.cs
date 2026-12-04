@@ -26,6 +26,7 @@ namespace Gym.Reception.Pages;
 public partial class MembersPage : PageView
 {
     private const int PageSize = 60;
+    private const double DetailsMinHeight = 560;
 
     private readonly KeyboardWedge wedge = new();
     private readonly DispatcherTimer liveRefresh;
@@ -76,8 +77,14 @@ public partial class MembersPage : PageView
             }
         };
         FingerprintDevice.Reader.StateChanged += (_, _) => Dispatcher.InvokeAsync(ShowFingerprint);
+        HeaderCard.SizeChanged += (_, _) => FitDetails();
+        FactsCard.SizeChanged += (_, _) => FitDetails();
         ShowDetails();
     }
+
+    /// <summary>The tables below keep at least 200 px: on a short window the details scroll instead of squeezing them.</summary>
+    private void FitDetails() =>
+        DetailsPanel.MinHeight = Math.Max(DetailsMinHeight, HeaderCard.ActualHeight + FactsCard.ActualHeight + 32 + 200);
 
     public override async Task OnShownAsync(CancellationToken cancellationToken)
     {
@@ -453,9 +460,8 @@ public partial class MembersPage : PageView
         var count = member?.FingerprintCount ?? 0;
         var ready = FingerprintDevice.Reader.State == FingerprintReaderState.Ready;
         var edit = gate.Access.Allows(PermissionNames.MembersEdit);
-        FingerprintText.Text = BidiText.FixNumbers(ReceptionHrText.Enrolment(count, language), language);
-        FingerprintReaderText.Text = ready ? "" : "· " + KioskText.ReaderNotConnected.For(language);
-        FingerprintReaderText.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
+        var line = ReceptionHrText.FingerprintLine.Format(language, ReceptionHrText.Enrolment(count, language));
+        FingerprintText.Text = BidiText.FixNumbers(ready ? line : line + " · " + KioskText.ReaderNotConnected.For(language), language);
         EnrollFingerButton.IsEnabled = ready && edit;
         ToolTipService.SetShowOnDisabled(EnrollFingerButton, true);
         EnrollFingerButton.ToolTip = !edit ? ReceptionHrText.ActionNotAllowed.For(language)

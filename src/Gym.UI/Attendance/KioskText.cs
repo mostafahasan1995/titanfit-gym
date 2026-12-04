@@ -137,6 +137,9 @@ public static class KioskText
     /// <summary>{0} = how many.</summary>
     public static LocalText InNow { get; } = new("In now · {0}", "موجودون الآن · {0}");
 
+    /// <summary>Before today's list could be loaded.</summary>
+    public static LocalText InNowTitle { get; } = new("In now", "موجودون الآن");
+
     /// <summary>{0} = "07:02".</summary>
     public static LocalText Since { get; } = new("Since {0}", "منذ {0}");
 
