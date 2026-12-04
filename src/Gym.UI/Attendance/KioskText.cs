@@ -145,9 +145,6 @@ public static class KioskText
 
     public static LocalText NobodyIn { get; } = new("Nobody is clocked in right now.", "لا أحد مسجَّل دخوله الآن.");
 
-    /// <summary>{0} = how many more (their punch is older than the list).</summary>
-    public static LocalText MoreIn { get; } = new("+{0} more", "+{0} آخرون");
-
     public static LocalText ListNotLoaded { get; } = new("Today's list could not be loaded.", "تعذّر تحميل قائمة اليوم.");
 
     // Durations

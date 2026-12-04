@@ -128,12 +128,33 @@ public static class SyncText
         "{0} sales of this PC are not sent yet. The shift can be closed when they are sent.",
         "{0} عمليات بيع من هذا الجهاز لم تُرسل بعد. يمكن إغلاق الوردية بعد إرسالها.");
 
+    /// <summary><c>not_allowed</c> (H1): the manager unticked this for the Reception role (Admin > Permissions).</summary>
+    public static LocalText RefusedNotAllowed { get; } = new(
+        "Not allowed: the manager has not allowed this for this login (Admin app, Permissions).",
+        "غير مسموح: لم يسمح المدير بهذا لهذا الحساب (تطبيق الإدارة، الصلاحيات).");
+
+    /// <summary><c>invalid_template</c> (H1): the fingerprint template was refused.</summary>
+    public static LocalText RefusedInvalidTemplate { get; } = new(
+        "The fingerprint was not read well. Enroll the finger again.",
+        "لم تُقرأ البصمة جيدًا. سجّل الإصبع مرة أخرى.");
+
     /// <summary>
     /// Why the server refused a change, in the staff language: the known codes have their own message (a missing record:
     /// "Not found"); otherwise the server's English message, kept left to right inside Arabic text.
     /// </summary>
     public static string Refusal(string? code, string? message, AppLanguage language)
     {
+        LocalText? h1 = code switch
+        {
+            "not_allowed" => RefusedNotAllowed,
+            "invalid_template" => RefusedInvalidTemplate,
+            _ => null,
+        };
+        if (h1 is { } known)
+        {
+            return known.For(language);
+        }
+
         var status = code is not null && code.EndsWith("_not_found", StringComparison.Ordinal)
             ? System.Net.HttpStatusCode.NotFound
             : System.Net.HttpStatusCode.BadRequest;

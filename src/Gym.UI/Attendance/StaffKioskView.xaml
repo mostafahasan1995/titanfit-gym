@@ -266,7 +266,6 @@
                                      Fill="{DynamicResource Brush.Good}" />
                             <TextBlock x:Name="InNowTitle" Style="{DynamicResource Text.H2}" TextTrimming="CharacterEllipsis" />
                         </DockPanel>
-                        <TextBlock x:Name="MoreText" DockPanel.Dock="Bottom" Style="{DynamicResource Text.Caption}" Margin="6,6,6,0" Visibility="Collapsed" />
                         <Grid>
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                                 <ItemsControl x:Name="PresentList" Focusable="False">

@@ -132,6 +132,9 @@ public sealed class ConflictRulesTests
     {
         Assert.Equal(ErrorText.NotFound.For(AppLanguage.Arabic), SyncText.Refusal("product_not_found", "Product 99 does not exist.", AppLanguage.Arabic));
         Assert.Equal(ErrorText.DuplicateNationalNo.For(AppLanguage.Arabic), SyncText.Refusal("duplicate_national_no", "x", AppLanguage.Arabic));
+        Assert.Equal(SyncText.RefusedNotAllowed.For(AppLanguage.Arabic), SyncText.Refusal("not_allowed", "The manager has not allowed this.", AppLanguage.Arabic));
+        Assert.Equal(SyncText.RefusedNotAllowed.En, SyncText.Refusal("not_allowed", "The manager has not allowed this.", AppLanguage.English));
+        Assert.Equal(SyncText.RefusedInvalidTemplate.For(AppLanguage.Arabic), SyncText.Refusal("invalid_template", "Bad template.", AppLanguage.Arabic));
         var english = SyncText.Refusal("some_new_rule", "Not allowed now.", AppLanguage.Arabic);
         Assert.Equal(BidiText.Ltr("Not allowed now."), english);
         Assert.Equal("Not allowed now.", SyncText.Refusal("some_new_rule", "Not allowed now.", AppLanguage.English));

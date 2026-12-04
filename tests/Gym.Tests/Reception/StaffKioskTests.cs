@@ -206,22 +206,21 @@ public sealed class StaffKioskTests
 
         Assert.Equal(new[] { 3, 1 }, who.Present.Select(p => p.StaffId));
         Assert.Equal(2, who.Count);
-        Assert.Equal(0, who.Hidden);
     }
 
     [Fact]
-    public void People_whose_in_is_older_than_the_list_are_counted()
+    public void Everyone_in_is_listed_also_on_a_busy_day()
     {
+        // 30 people came in this morning, 10 of them left again: 40 punches, all in today's list.
+        var punches = Enumerable.Range(1, 30).Select(s => Punch(s, 7, s, PunchDirection.In))
+            .Concat(Enumerable.Range(1, 10).Select(s => Punch(s, 15, s, PunchDirection.Out)))
+            .OrderByDescending(p => p.At)
+            .ToList();
         var who = new WhoIsIn();
-        who.Load(new AttendanceTodayDto(Today, 3, [Punch(3, 13, 0, PunchDirection.In), Punch(1, 7, 2, PunchDirection.In)]));
+        who.Load(new AttendanceTodayDto(Today, 20, punches));
 
-        Assert.Equal(1, who.Hidden);
-        Assert.Equal(3, who.Count);
-
-        // One of them leaves (his "in" was not in the list).
-        Assert.True(who.Apply(Punch(7, 15, 0, PunchDirection.Out)));
-        Assert.Equal(0, who.Hidden);
-        Assert.Equal(2, who.Count);
+        Assert.Equal(20, who.Count);
+        Assert.Equal(Enumerable.Range(11, 20).Reverse(), who.Present.Select(p => p.StaffId));
     }
 
     [Fact]
