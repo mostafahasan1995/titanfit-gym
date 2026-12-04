@@ -114,21 +114,21 @@
                                     <TextBlock x:Name="DetailStatus" Style="{DynamicResource Text.Caption}" FontSize="14" VerticalAlignment="Center" Margin="0,0,0,6" />
                                 </WrapPanel>
                                 <WrapPanel Margin="0,8,0,0">
-                                    <Button x:Name="RenewButton" Style="{DynamicResource Button.Gold}" Margin="0,0,8,0" Padding="14,0" FontSize="14" Click="OnRenewClick"
+                                    <Button x:Name="RenewButton" Style="{DynamicResource Button.Gold}" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnRenewClick"
                                             ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Renew}" Content="{ui:Loc {x:Static local:ReceptionText.Renew}}" />
-                                    <Button x:Name="QrButton" Margin="0,0,8,0" Padding="14,0" FontSize="14" Click="OnQrClick" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Qr}"
+                                    <Button x:Name="QrButton" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnQrClick" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Qr}"
                                             Content="{ui:Loc {x:Static local:ReceptionText.ShowQr}}" />
-                                    <Button x:Name="PhoneButton" Margin="0,0,8,0" Padding="14,0" FontSize="14" Click="OnPhoneClick" ui:ThemeAssist.Icon="{x:Static local:ReceptionIcons.Phone}"
+                                    <Button x:Name="PhoneButton" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnPhoneClick" ui:ThemeAssist.Icon="{x:Static local:ReceptionIcons.Phone}"
                                             Content="{ui:Loc {x:Static local:ReceptionText.EditPhone}}" />
-                                    <Button x:Name="PhotoButton" Margin="0,0,8,0" Padding="14,0" FontSize="14" Click="OnPhotoClick" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Camera}"
+                                    <Button x:Name="PhotoButton" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnPhotoClick" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Camera}"
                                             Content="{ui:Loc {x:Static local:ReceptionText.ChangePhoto}}" />
                                     <!-- H1: the member's fingerprint (enrol with the reader; an admin may remove one). -->
-                                    <Button x:Name="EnrollFingerButton" Margin="0,0,8,0" Padding="14,0" FontSize="14" Click="OnEnrollFingerClick"
+                                    <Button x:Name="EnrollFingerButton" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnEnrollFingerClick"
                                             ui:ThemeAssist.Icon="{x:Static att:KioskIcons.Fingerprint}" Content="{ui:Loc {x:Static local:ReceptionHrText.Enroll}}" />
-                                    <Button x:Name="FingerprintsButton" Padding="14,0" FontSize="14" Click="OnFingerprintsClick" Visibility="Collapsed"
+                                    <Button x:Name="FingerprintsButton" Margin="0,0,0,8" Padding="14,0" FontSize="14" Click="OnFingerprintsClick" Visibility="Collapsed"
                                             ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Trash}" Content="{ui:Loc {x:Static local:ReceptionHrText.ManageFingerprints}}" />
                                 </WrapPanel>
-                                <DockPanel x:Name="FingerprintRow" Margin="0,8,0,0">
+                                <DockPanel x:Name="FingerprintRow" Margin="0,2,0,0">
                                     <controls:Icon DockPanel.Dock="Left" Data="{x:Static att:KioskIcons.Fingerprint}" Size="18" VerticalAlignment="Top"
                                                    Foreground="{DynamicResource Brush.Accent}" />
                                     <TextBlock x:Name="FingerprintText" Margin="8,0,0,0" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"
