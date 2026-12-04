@@ -93,7 +93,8 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
             Dto.Status(row.MembershipEnd, today, threshold),
             Dto.Status(row.ServiceEnd, today, threshold),
             m.CreatedAt,
-            row.Version);
+            row.Version,
+            await db.Fingerprints.AsNoTracking().CountAsync(f => f.MemberId == id, ct));
     }
 
     public async Task<PagedResult<MemberSummary>> SearchAsync(

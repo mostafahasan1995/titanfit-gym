@@ -1,14 +1,16 @@
 namespace Gym.Station;
 
 /// <summary>
-/// HR, attendance and finance (H1) on a station. For now every call goes to the server (online only, the PC's copy is
-/// synced after a change). Stage 2 moves the reception parts local-first: the attendance punch through the outbox (also
-/// offline), and the shifts, schedule, punches, permissions and fingerprint templates read from the PC's copy. Finance
-/// never comes to a station.
+/// HR, attendance and finance (H1) on a station. Local-first on a Reception PC: the attendance punch goes through the
+/// outbox (also offline, the same service as the server's on this PC's copy), and today at the kiosk, the permissions,
+/// the fingerprint templates, the gym hours and the shifts are read from this PC's copy. The schedule comes from the
+/// server when it answers (with the leave), else from this PC's copy. Everything else (the manager's pages, finance) needs
+/// the server; finance never comes to a station.
 /// </summary>
 public sealed partial class LocalFirstGymApi
 {
-    public Task<HrSettingsDto> GetHrSettingsAsync(CancellationToken ct = default) => engine.OnlineAsync(remote.GetHrSettingsAsync, ct);
+    public Task<HrSettingsDto> GetHrSettingsAsync(CancellationToken ct = default) =>
+        ReadAsync((db, clock) => new HrService(db, clock, new SettingsService(db, clock)).GetSettingsAsync(ct), ct);
 
     public Task<HrSettingsDto> UpdateHrSettingsAsync(HrSettingsDto settings, CancellationToken ct = default) =>
         OnlineThenSync(c => remote.UpdateHrSettingsAsync(settings, c), ct);
@@ -29,7 +31,7 @@ public sealed partial class LocalFirstGymApi
         engine.OnlineAsync(c => remote.SetPositionTermsAsync(positionId, request, c), ct);
 
     public Task<IReadOnlyList<WorkShiftDto>> GetWorkShiftsAsync(bool includeInactive = false, CancellationToken ct = default) =>
-        engine.OnlineAsync(c => remote.GetWorkShiftsAsync(includeInactive, c), ct);
+        ReadAsync((db, clock) => new HrService(db, clock, new SettingsService(db, clock)).ListShiftsAsync(includeInactive, ct), ct);
 
     public Task<WorkShiftDto> CreateWorkShiftAsync(SaveWorkShiftRequest request, CancellationToken ct = default) =>
         OnlineThenSync(c => remote.CreateWorkShiftAsync(request, c), ct);
@@ -55,8 +57,15 @@ public sealed partial class LocalFirstGymApi
     public Task<AttendanceCardDto> IssueAttendanceCardAsync(int staffId, CancellationToken ct = default) =>
         OnlineThenSync(c => remote.IssueAttendanceCardAsync(staffId, c), ct);
 
-    public Task<IReadOnlyList<ScheduleDayDto>> GetScheduleAsync(DateOnly from, DateOnly to, int? staffId = null, CancellationToken ct = default) =>
-        engine.OnlineAsync(c => remote.GetScheduleAsync(from, to, staffId, c), ct);
+    public async Task<IReadOnlyList<ScheduleDayDto>> GetScheduleAsync(DateOnly from, DateOnly to, int? staffId = null, CancellationToken ct = default)
+    {
+        if (store.Scope == ModelScope.Reception && !Sync.IsOnline)
+        {
+            return await ReadAsync((db, clock) => new HrService(db, clock, new SettingsService(db, clock)).ScheduleAsync(from, to, staffId, ct), ct);
+        }
+
+        return await engine.OnlineAsync(c => remote.GetScheduleAsync(from, to, staffId, c), ct);
+    }
 
     public Task<ScheduleDayDto> SetScheduleDayAsync(int staffId, DateOnly date, SetScheduleDayRequest request, CancellationToken ct = default) =>
         OnlineThenSync(c => remote.SetScheduleDayAsync(staffId, date, request, c), ct);
@@ -68,10 +77,36 @@ public sealed partial class LocalFirstGymApi
             return true;
         }, ct);
 
-    public Task<PunchResultDto> PunchAsync(PunchRequest request, CancellationToken ct = default) =>
-        OnlineThenSync(c => remote.PunchAsync(request, c), ct);
+    /// <summary>A scan at the reception kiosk: saved on this PC at once (also offline) and sent to the server.</summary>
+    public async Task<PunchResultDto> PunchAsync(PunchRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (store.Scope != ModelScope.Reception)
+        {
+            return await OnlineThenSync(c => remote.PunchAsync(request, c), ct);
+        }
 
-    public Task<AttendanceTodayDto> GetAttendanceTodayAsync(CancellationToken ct = default) => engine.OnlineAsync(remote.GetAttendanceTodayAsync, ct);
+        var summary = request.Code ?? request.NationalNo ?? (request.FingerprintId is { } id ? "fingerprint " + id.ToString(System.Globalization.CultureInfo.InvariantCulture) : null);
+        var result = await WriteAsync(SyncOpKinds.AttendancePunch, new AttendancePunchOp(request), summary, waitForServer: false, ct: ct);
+        var punch = (PunchResultDto)result.Local!;
+        if (punch is { Outcome: PunchOutcome.Recorded, Punch: { } recorded })
+        {
+            live?.PublishPunch(recorded);
+        }
+
+        return punch;
+    }
+
+    public async Task<AttendanceTodayDto> GetAttendanceTodayAsync(CancellationToken ct = default)
+    {
+        if (store.Scope != ModelScope.Reception)
+        {
+            return await engine.OnlineAsync(remote.GetAttendanceTodayAsync, ct);
+        }
+
+        await EnsureAllowedAsync(PermissionNames.StaffAttendance, ct);
+        return await ReadAsync((db, clock) => new AttendanceService(db, clock).TodayAsync(ct), ct);
+    }
 
     public Task<IReadOnlyList<PunchDto>> GetPunchesAsync(DateOnly from, DateOnly to, int? staffId = null, CancellationToken ct = default) =>
         engine.OnlineAsync(c => remote.GetPunchesAsync(from, to, staffId, c), ct);
@@ -200,7 +235,10 @@ public sealed partial class LocalFirstGymApi
     public Task<ProfitReportDto> GetProfitReportAsync(DateOnly from, DateOnly to, CancellationToken ct = default) =>
         engine.OnlineAsync(c => remote.GetProfitReportAsync(from, to, c), ct);
 
-    public Task<IReadOnlyList<PermissionDto>> GetPermissionsAsync(CancellationToken ct = default) => engine.OnlineAsync(remote.GetPermissionsAsync, ct);
+    public Task<IReadOnlyList<PermissionDto>> GetPermissionsAsync(CancellationToken ct = default) =>
+        store.Scope == ModelScope.Reception
+            ? ReadAsync((db, clock) => new PermissionService(db, clock).ListAsync(ct), ct)
+            : engine.OnlineAsync(remote.GetPermissionsAsync, ct);
 
     public Task<IReadOnlyList<PermissionDto>> SetPermissionsAsync(SetPermissionsRequest request, CancellationToken ct = default) =>
         OnlineThenSync(c => remote.SetPermissionsAsync(request, c), ct);
@@ -212,10 +250,15 @@ public sealed partial class LocalFirstGymApi
         OnlineThenSync(c => remote.EnrollStaffFingerprintAsync(staffId, request, c), ct);
 
     public Task<IReadOnlyList<FingerprintDto>> GetMemberFingerprintsAsync(Guid memberId, CancellationToken ct = default) =>
-        engine.OnlineAsync(c => remote.GetMemberFingerprintsAsync(memberId, c), ct);
+        store.Scope == ModelScope.Reception
+            ? ReadAsync((db, clock) => new FingerprintService(db, clock).ListAsync(null, memberId, ct), ct)
+            : engine.OnlineAsync(c => remote.GetMemberFingerprintsAsync(memberId, c), ct);
 
-    public Task<FingerprintDto> EnrollMemberFingerprintAsync(Guid memberId, EnrollFingerprintRequest request, CancellationToken ct = default) =>
-        OnlineThenSync(c => remote.EnrollMemberFingerprintAsync(memberId, request, c), ct);
+    public async Task<FingerprintDto> EnrollMemberFingerprintAsync(Guid memberId, EnrollFingerprintRequest request, CancellationToken ct = default)
+    {
+        await EnsureAllowedAsync(PermissionNames.MembersEdit, ct);
+        return await OnlineThenSync(c => remote.EnrollMemberFingerprintAsync(memberId, request, c), ct);
+    }
 
     public Task DeleteFingerprintAsync(long id, CancellationToken ct = default) =>
         OnlineThenSync(async c =>
@@ -225,7 +268,9 @@ public sealed partial class LocalFirstGymApi
         }, ct);
 
     public Task<IReadOnlyList<FingerprintTemplateDto>> GetFingerprintTemplatesAsync(FingerprintOwner owner, CancellationToken ct = default) =>
-        engine.OnlineAsync(c => remote.GetFingerprintTemplatesAsync(owner, c), ct);
+        store.Scope == ModelScope.Reception
+            ? ReadAsync((db, clock) => new FingerprintService(db, clock).TemplatesAsync(owner, ct), ct)
+            : engine.OnlineAsync(c => remote.GetFingerprintTemplatesAsync(owner, c), ct);
 
     /// <summary>A server call without an answer (the station keeps no copy of it).</summary>
     private Task OnlineOnly(Func<CancellationToken, Task> call, CancellationToken ct) =>

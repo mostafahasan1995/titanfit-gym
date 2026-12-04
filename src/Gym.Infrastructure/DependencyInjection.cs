@@ -41,6 +41,13 @@ public static class DependencyInjection
         services.AddScoped<SyncApplyService>();
         services.AddScoped<MemberEditService>();
         services.AddScoped<AlertService>();
+        services.AddScoped<HrService>();
+        services.AddScoped<AttendanceService>();
+        services.AddScoped<LeaveService>();
+        services.AddScoped<PayrollService>();
+        services.AddScoped<FinanceService>();
+        services.AddScoped<PermissionService>();
+        services.AddScoped<FingerprintService>();
         return services;
     }
 

@@ -17,6 +17,11 @@ internal sealed class StaffMemberConfiguration : IEntityTypeConfiguration<StaffM
         b.Property(s => s.PasswordHash).HasMaxLength(256);
         b.HasIndex(s => s.Username).IsUnique().HasDatabaseName("ux_staff_username");
         b.HasIndex(s => s.Type);
+
+        // H1: position, weekly shift and day off, employment dates.
+        b.Property(s => s.DayOff).HasConversion<string>().HasMaxLength(16);
+        b.HasOne<Position>().WithMany().HasForeignKey(s => s.PositionId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<WorkShift>().WithMany().HasForeignKey(s => s.ShiftId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 

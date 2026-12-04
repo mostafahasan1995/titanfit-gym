@@ -30,6 +30,25 @@ public class GymSettings
 
     public DateTime UpdatedAt { get; set; }
 
+    /// <summary>The gym opens (H1, staff schedule). Default 07:00.</summary>
+    public TimeOnly GymOpensAt { get; set; } = HrDefaults.GymOpensAt;
+
+    /// <summary>The gym closes (H1). Default 23:00.</summary>
+    public TimeOnly GymClosesAt { get; set; } = HrDefaults.GymClosesAt;
+
+    /// <summary>Changes the gym hours (it must open before it closes).</summary>
+    public void SetGymHours(TimeOnly opensAt, TimeOnly closesAt, DateTime nowUtc)
+    {
+        if (opensAt >= closesAt)
+        {
+            throw new DomainException("invalid_gym_hours", "The gym must open before it closes.");
+        }
+
+        GymOpensAt = opensAt;
+        GymClosesAt = closesAt;
+        UpdatedAt = nowUtc;
+    }
+
     public void Update(int expiringSoonDays, decimal privateTrainingMonthlyFee, DateTime nowUtc, int sypRoundingStep = CurrencyRules.DefaultSypRoundingStep)
     {
         if (expiringSoonDays is < 0 or > MaxExpiringSoonDays)

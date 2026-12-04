@@ -29,6 +29,11 @@ public static class DbErrors
         "ux_staff_ratings_month" => new("duplicate_rating", "This month already has a rating. Try again."),
         "ux_shifts_open_per_cashier" => new("shift_already_open", "This cashier already has an open shift."),
         "ux_sales_number" => new("duplicate_sale_number", "This receipt number is already in use."),
+        "ux_staff_cards_national_no" => new("duplicate_national_no", "Another staff member has this national number."),
+        "ux_staff_cards_card_code" => new("duplicate_card_code", "This card code is already in use. Issue a new card."),
+        "ux_positions_code" => new("duplicate_position", "This position already exists."),
+        "ux_payroll_runs_month" => new("payroll_paid", "This month's payroll is already paid."),
+        "ux_fingerprints_staff_finger" or "ux_fingerprints_member_finger" => new("duplicate_fingerprint", "This finger is already enrolled."),
         _ => new("duplicate", "The data conflicts with an existing record."),
     };
 

@@ -9,12 +9,13 @@ namespace Gym.Infrastructure.Sync;
 /// A row of a synced table as JSON <c>{ "column": value }</c>, from the model's properties (the same code on the server
 /// and on the stations, whatever the database). Values are written in one canonical form, so the same row reads the same
 /// on PostgreSQL and on SQLite: decimals without trailing zeros, times as UTC <c>yyyy-MM-ddTHH:mm:ss.fffffff</c>, days as
-/// <c>yyyy-MM-dd</c>, ids in lower case, enums by name. The comparison tests compare rows through it.
+/// <c>yyyy-MM-dd</c>, times of day as <c>HH:mm:ss.fffffff</c>, bytes in base64, ids in lower case, enums by name. The comparison tests compare rows through it.
 /// </summary>
 public static class RowCodec
 {
     public const string TimeFormat = "yyyy-MM-ddTHH:mm:ss.fffffff";
     public const string DateFormat = "yyyy-MM-dd";
+    public const string TimeOfDayFormat = "HH:mm:ss.fffffff";
 
     /// <summary>The row of a tracked entity as a JSON object (redacted columns are null).</summary>
     public static JsonElement Encode(EntityEntry entry, SyncTable table, IReadOnlyList<SyncColumn> columns)
@@ -76,6 +77,12 @@ public static class RowCodec
             case DateOnly day:
                 writer.WriteStringValue(day.ToString(DateFormat, CultureInfo.InvariantCulture));
                 break;
+            case TimeOnly timeOfDay:
+                writer.WriteStringValue(timeOfDay.ToString(TimeOfDayFormat, CultureInfo.InvariantCulture));
+                break;
+            case byte[] bytes:
+                writer.WriteBase64StringValue(bytes);
+                break;
             case Enum named:
                 writer.WriteStringValue(named.ToString());
                 break;
@@ -134,6 +141,16 @@ public static class RowCodec
         if (target == typeof(DateOnly))
         {
             return DateOnly.ParseExact(element.GetString()!, DateFormat, CultureInfo.InvariantCulture);
+        }
+
+        if (target == typeof(TimeOnly))
+        {
+            return TimeOnly.ParseExact(element.GetString()!, TimeOfDayFormat, CultureInfo.InvariantCulture);
+        }
+
+        if (target == typeof(byte[]))
+        {
+            return element.GetBytesFromBase64();
         }
 
         if (target.IsEnum)
