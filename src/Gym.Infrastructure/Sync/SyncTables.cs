@@ -15,6 +15,8 @@ public static class SyncTables
 
     public static IReadOnlyList<SyncTable> All { get; } =
     [
+        new SyncTable<Position>("positions", ModelScope.Reception, ModelScope.Cafeteria),
+        new SyncTable<WorkShift>("work_shifts", ModelScope.Reception, ModelScope.Cafeteria),
         new SyncTable<StaffMember>("staff", ModelScope.Reception, ModelScope.Cafeteria),
         new SyncTable<GymSettings>("settings", ModelScope.Reception, ModelScope.Cafeteria),
         new SyncTable<ExchangeRate>("exchange_rates", ModelScope.Reception, ModelScope.Cafeteria),
@@ -29,6 +31,11 @@ public static class SyncTables
         new SyncTable<Sale>("sales", ModelScope.Cafeteria),
         new SyncTable<SaleLine>("sale_lines", ModelScope.Cafeteria),
         new SyncTable<StockMovement>("stock_movements", ModelScope.Cafeteria),
+        new SyncTable<StaffCard>("staff_cards", ModelScope.Reception),
+        new SyncTable<ScheduleDay>("schedule_days", ModelScope.Reception),
+        new SyncTable<AttendancePunch>("attendance_punches", ModelScope.Reception),
+        new SyncTable<RolePermission>("role_permissions", ModelScope.Reception),
+        new SyncTable<Fingerprint>("fingerprints", ModelScope.Reception),
     ];
 
     /// <summary>Columns never sent to a station: they stay empty there (a station never holds password hashes).</summary>

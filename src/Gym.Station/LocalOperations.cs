@@ -110,6 +110,9 @@ internal static class LocalOperations
             case SyncOpKinds.StockAdjust:
                 return await new StockService(db, clock).AdjustAsync(Read<StockAdjustOp>(payload).For(entry.Offline), entry.StaffId, entry.Offline, ct);
 
+            case SyncOpKinds.AttendancePunch:
+                return await new AttendanceService(db, clock).PunchAsync(Read<AttendancePunchOp>(payload).Punch, ct);
+
             case SyncOpKinds.ShiftOpen:
                 return await new ShiftService(db, clock, settings, new CurrencyService(db, clock)).OpenAsync(Read<OpenShiftRequest>(payload), entry.StaffId, ct);
 

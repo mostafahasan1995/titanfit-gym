@@ -22,6 +22,9 @@ public sealed class LiveUpdates(IHubContext<GymHub, IGymHubClient> hub, ILogger<
 
     public Task ExchangeRateChangedAsync(ExchangeRateStatusDto status) => SendAsync(clients => clients.ExchangeRateChanged(status));
 
+    /// <summary>A staff member punched in or out (H1).</summary>
+    public Task StaffPunchedAsync(PunchDto punch) => SendAsync(clients => clients.StaffPunched(punch));
+
     /// <summary>Any write on the server: the stations pull the changes into their local database.</summary>
     public Task SyncChangedAsync() =>
         SendAsync(clients => clients.SyncChanged(new SyncChangedEvent(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())));
