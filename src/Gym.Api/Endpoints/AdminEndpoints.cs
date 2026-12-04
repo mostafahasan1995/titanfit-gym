@@ -69,12 +69,13 @@ internal static class AdminEndpoints
             .AllowAnonymous();
     }
 
-    /// <summary>True for a request from the server PC itself (loopback, or its own address; the in-memory test server has none).</summary>
+    /// <summary>True for a request from the server PC itself (loopback, or its own address); false without a remote address.</summary>
     internal static bool IsFromThisPc(ConnectionInfo connection)
     {
         if (connection.RemoteIpAddress is not { } remote)
         {
-            return true;
+            // No address: it cannot be shown to be this PC (the login-free kiosk and reminder depend on it).
+            return false;
         }
 
         if (remote.IsIPv4MappedToIPv6)

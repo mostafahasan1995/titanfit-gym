@@ -342,6 +342,10 @@ public static class HrErrors
 
     public static LocalText InvalidAmount { get; } = new("Check the amount.", "تحقّق من المبلغ.");
 
+    public static LocalText OverlappingLeave { get; } = new(
+        "These days overlap another leave of this staff member. Change or delete that leave first.",
+        "هذه الأيام تتداخل مع إجازة أخرى لهذا الموظف. عدّل تلك الإجازة أو احذفها أولًا.");
+
     public static LocalText Gone { get; } = new(
         "This was changed or removed meanwhile. The page shows the latest data now.",
         "تغيّر هذا أو حُذف في الأثناء. تعرض الصفحة الآن آخر البيانات.");
@@ -374,6 +378,7 @@ public static class HrErrors
         ["photo_too_large"] = AttachmentTooBig,
         ["unsupported_photo_type"] = AttachmentType,
         ["invalid_amount"] = InvalidAmount,
+        ["overlapping_leave"] = OverlappingLeave,
         ["staff_not_found"] = Gone,
         ["position_not_found"] = Gone,
         ["work_shift_not_found"] = Gone,

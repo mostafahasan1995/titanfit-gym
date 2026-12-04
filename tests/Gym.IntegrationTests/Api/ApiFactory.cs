@@ -1,4 +1,6 @@
+using System.Net;
 using Gym.Client;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -49,6 +51,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         {
             services.RemoveAll<GymClock>();
             services.AddSingleton(new GymClock(Time));
+            services.AddSingleton<IStartupFilter, TestClientAddress>();
         });
     }
 
@@ -113,6 +116,27 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public async Task<GymApiClient> ReceptionAsync() => (await StaffAsync(StaffRole.Reception)).Client;
 
     public async Task<GymApiClient> CashierAsync() => (await StaffAsync(StaffRole.Cashier)).Client;
+}
+
+/// <summary>
+/// The in-memory test server has no client address: a request comes from this PC (loopback), unless the header
+/// <see cref="Header"/> gives another one (a request "from another PC" for the login-free, server-PC-only endpoints).
+/// </summary>
+internal sealed class TestClientAddress : IStartupFilter
+{
+    public const string Header = "X-Test-Remote-Address";
+
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+    {
+        app.Use((context, nextMiddleware) =>
+        {
+            context.Connection.RemoteIpAddress = context.Request.Headers.TryGetValue(Header, out var remote) && IPAddress.TryParse(remote.ToString(), out var address)
+                ? address
+                : context.Connection.RemoteIpAddress ?? IPAddress.Loopback;
+            return nextMiddleware(context);
+        });
+        next(app);
+    };
 }
 
 internal static class TestData

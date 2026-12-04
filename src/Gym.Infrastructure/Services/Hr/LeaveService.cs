@@ -121,6 +121,13 @@ public sealed class LeaveService(GymDbContext db, GymClock clock, PhotoStore pho
             throw new DomainException("invalid_dates", "A leave can be at most a year long.");
         }
 
+        // One leave a day: a day already on leave (of any type) cannot be taken again.
+        var self = leave.Id;
+        if (await db.Leaves.AnyAsync(l => l.StaffId == request.StaffId && l.Id != self && l.From <= request.To && l.To >= request.From, ct))
+        {
+            throw new ConflictException("overlapping_leave", "These days overlap another leave of this staff member.");
+        }
+
         leave.StaffId = request.StaffId;
         leave.Type = Guard.Defined(request.Type, "Leave type");
         leave.From = request.From;

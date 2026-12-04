@@ -152,14 +152,28 @@ public sealed class HrFlowTests(ApiFactory fx) : IClassFixture<ApiFactory>
         var late = await Assert.ThrowsAsync<GymApiException>(() =>
             admin.CreatePayAdjustmentAsync(new SavePayAdjustmentRequest(staffId, 2026, 11, PayAdjustmentKind.Bonus, 5m, "Late")));
         Assert.Equal("payroll_paid", late.Code);
-        await admin.SetPositionTermsAsync(cleaning.Id, new SetPositionTermsRequest(new DateOnly(2026, 11, 1), 400m, 208));
+        var terms = await Assert.ThrowsAsync<GymApiException>(() =>
+            admin.SetPositionTermsAsync(cleaning.Id, new SetPositionTermsRequest(new DateOnly(2026, 11, 1), 400m, 208)));
+        Assert.Equal((HttpStatusCode.Conflict, "payroll_paid"), (terms.StatusCode, terms.Code));
+        await admin.SetPositionTermsAsync(cleaning.Id, new SetPositionTermsRequest(new DateOnly(2026, 12, 1), 400m, 208)); // a later month is fine
         Assert.Equal(line.Net, (await admin.GetPayrollAsync(2026, 11)).Lines.Single(l => l.StaffId == staffId).Net);
         var fromPayroll = await Assert.ThrowsAsync<GymApiException>(() => admin.DeleteExpenseAsync(expense.Id));
         Assert.Equal("expense_from_payroll", fromPayroll.Code);
 
+        // A deduction dated in the paid month would never be deducted, and removing one would change a paid payslip.
+        var deduction = await Assert.ThrowsAsync<GymApiException>(() =>
+            admin.CreatePenaltyAsync(new CreatePenaltyRequest(staffId, PenaltyStep.Deduction, new DateOnly(2026, 11, 20), "Late", DeductionAmount: 2m)));
+        Assert.Equal("payroll_paid", deduction.Code);
+        var paidPenalty = (await admin.GetPenaltiesAsync(staffId)).Single(p => p.Step == PenaltyStep.Deduction);
+        Assert.Equal("payroll_paid", (await Assert.ThrowsAsync<GymApiException>(() => admin.DeletePenaltyAsync(paidPenalty.Id))).Code);
+        await admin.CreatePenaltyAsync(new CreatePenaltyRequest(staffId, PenaltyStep.Warning, new DateOnly(2026, 11, 20), "A warning is fine"));
+
+        // The paid payslip keeps what it was paid with, also when the overtime approval is taken back later.
+        await admin.RemoveOvertimeApprovalAsync(staffId, new DateOnly(2026, 11, 12));
         var payslip = await admin.GetPayslipAsync(2026, 11, staffId);
         Assert.Equal((PayrollStatus.Paid, line.Net), (payslip.Status, payslip.Line.Net));
-        Assert.Single(payslip.Overtime);
+        Assert.Equal(60, Assert.Single(payslip.Overtime).PaidMinutes);
+        Assert.Equal(3m, Assert.Single(payslip.Penalties).DeductionValue);
         Assert.Single(payslip.Leaves);
         Assert.Contains(await admin.GetPayrollsAsync(), p => p.Year == 2026 && p.Month == 11 && p.Status == PayrollStatus.Paid);
     }
@@ -207,6 +221,12 @@ public sealed class HrFlowTests(ApiFactory fx) : IClassFixture<ApiFactory>
         await admin.UploadLeaveAttachmentAsync(sick.Id, TestData.TinyJpeg, "image/jpeg");
         Assert.Equal(TestData.TinyJpeg, await admin.GetLeaveAttachmentAsync(sick.Id));
         Assert.Null(await admin.GetLeaveAttachmentAsync(leave.Id));
+
+        // A day is on one leave only.
+        var overlap = await Assert.ThrowsAsync<GymApiException>(() =>
+            admin.CreateLeaveAsync(new SaveLeaveRequest(staffId, LeaveType.Unpaid, new DateOnly(2026, 11, 22), new DateOnly(2026, 11, 23))));
+        Assert.Equal((HttpStatusCode.Conflict, "overlapping_leave"), (overlap.StatusCode, overlap.Code));
+        await admin.UpdateLeaveAsync(leave.Id, new SaveLeaveRequest(staffId, LeaveType.Annual, new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 22), "Edited"));
 
         var balance = Assert.Single(await admin.GetLeaveBalancesAsync(2026, staffId));
         Assert.Equal((14, 2, 18, -2, 1), (balance.PositionDays, balance.ExtraDays, balance.AnnualUsed, balance.AnnualLeft, balance.SickDays));
@@ -321,6 +341,124 @@ public sealed class HrFlowTests(ApiFactory fx) : IClassFixture<ApiFactory>
         Assert.Equal(new[] { "Rent", "Laundry" }, report.ExpensesByCategory.Select(c => c.NameEn));
         var october = Assert.Single(report.ByMonth);
         Assert.Equal((2025, 6, report.Profit), (october.Year, october.Month, october.Profit));
+    }
+
+    [Fact]
+    public async Task A_staff_member_made_inactive_keeps_the_days_he_worked_and_his_employment_ends_that_day()
+    {
+        var admin = await fx.AdminAsync();
+        var (staffId, code) = await NewEmployeeAsync(admin, PositionCodes.Waiter, "Leaving");
+        await PunchAtAsync(admin, code, At(11, 23, 7, 0));
+        await PunchAtAsync(admin, code, At(11, 23, 15, 0));
+        fx.Time.Set(At(11, 24, 10));
+        var person = await admin.GetStaffMemberAsync(staffId);
+        await admin.UpdateStaffAsync(staffId, new UpdateStaffRequest(person.FullName, person.Type, IsActive: false));
+
+        Assert.Equal(new DateOnly(2026, 11, 24), (await admin.GetEmployeeAsync(staffId)).EndedOn);
+        var worked = (await admin.GetAttendanceDaysAsync(new DateOnly(2026, 11, 23), new DateOnly(2026, 11, 25))).Where(d => d.StaffId == staffId).ToList();
+        Assert.Equal(new[] { (new DateOnly(2026, 11, 23), AttendanceDayStatus.Present, 480), (new DateOnly(2026, 11, 24), AttendanceDayStatus.Upcoming, 0) },
+            worked.Select(d => (d.Date, d.Status, d.WorkedMinutes)));
+        var month = await admin.GetAttendanceMonthAsync(2026, 11);
+        Assert.Equal(480, month.Rows.Single(r => r.StaffId == staffId).WorkedMinutes);
+
+        // A last day set before stays when he is made inactive.
+        var (otherId, _) = await NewEmployeeAsync(admin, PositionCodes.Waiter, "Planned");
+        var other = await admin.GetEmployeeAsync(otherId);
+        await admin.UpdateEmploymentAsync(otherId, new UpdateEmploymentRequest(other.PositionId, other.ShiftId, other.DayOff, HiredOn: other.HiredOn, EndedOn: new DateOnly(2026, 11, 20)));
+        await admin.UpdateStaffAsync(otherId, new UpdateStaffRequest(other.Staff.FullName, other.Staff.Type, IsActive: false));
+        Assert.Equal(new DateOnly(2026, 11, 20), (await admin.GetEmployeeAsync(otherId)).EndedOn);
+    }
+
+    [Fact]
+    public async Task Two_scans_at_the_same_moment_record_one_punch()
+    {
+        var admin = await fx.AdminAsync();
+        var (staffId, code) = await NewEmployeeAsync(admin, PositionCodes.Bar, "Twice");
+        fx.Time.Set(At(11, 26, 7, 0));
+
+        var results = await Task.WhenAll(
+            fx.Anonymous().KioskPunchAsync(new PunchRequest("Admin desk", Code: code)),
+            admin.PunchAsync(new PunchRequest("Reception 1", Code: code)),
+            fx.Anonymous().KioskPunchAsync(new PunchRequest("Admin desk", Code: code)));
+
+        Assert.Equal(1, results.Count(r => r.Outcome == PunchOutcome.Recorded));
+        Assert.Single(results.Select(r => r.Punch!.Id).Distinct());
+        await using var db = fx.CreateDbContext();
+        Assert.Equal(1, await db.AttendancePunches.CountAsync(p => p.StaffId == staffId));
+    }
+
+    [Fact]
+    public async Task The_login_free_kiosk_answers_only_the_server_pc()
+    {
+        var (_, code) = await NewEmployeeAsync(await fx.AdminAsync(), PositionCodes.Bar, "Remote");
+        var http = fx.CreateClient();
+        http.DefaultRequestHeaders.Add(TestClientAddress.Header, "192.168.1.20");
+        var otherPc = new GymApiClient(http);
+
+        foreach (var call in new Func<Task>[]
+        {
+            () => otherPc.KioskPunchAsync(new PunchRequest("Somewhere", Code: code)),
+            () => otherPc.GetKioskTodayAsync(),
+            () => otherPc.GetKioskFingerprintsAsync(),
+            () => otherPc.GetRateReminderStatusAsync(),
+        })
+        {
+            var refused = await Assert.ThrowsAsync<GymApiException>(call);
+            Assert.Equal((HttpStatusCode.Forbidden, "local_only"), (refused.StatusCode, refused.Code));
+        }
+
+        Assert.NotNull(await fx.Anonymous().GetKioskTodayAsync());
+    }
+
+    [Fact]
+    public async Task Minutes_recorded_after_an_approval_wait_for_a_decision_again()
+    {
+        var admin = await fx.AdminAsync();
+        var (staffId, code) = await NewEmployeeAsync(admin, PositionCodes.Chef, "Approved");
+        await PunchAtAsync(admin, code, At(10, 5, 7, 0));
+        await PunchAtAsync(admin, code, At(10, 5, 15, 30));
+        await PunchAtAsync(admin, code, At(10, 6, 7, 0));
+        await PunchAtAsync(admin, code, At(10, 6, 15, 30));
+        fx.Time.Set(At(10, 7, 9));
+
+        // Monday 5 October: all 30 minutes approved, then the out is corrected to 16:00 (30 more minutes, not decided yet).
+        var monday = await admin.ApproveOvertimeAsync(staffId, new DateOnly(2026, 10, 5), new ApproveOvertimeRequest());
+        Assert.Equal((30, false), (monday.PaidMinutes, monday.AwaitsDecision));
+        var outPunch = (await admin.GetPunchesAsync(new DateOnly(2026, 10, 5), new DateOnly(2026, 10, 5), staffId)).Single(p => p.Direction == PunchDirection.Out);
+        await admin.MovePunchAsync(outPunch.Id, new MovePunchRequest(At(10, 5, 16, 0).UtcDateTime, "Left later"));
+        // Tuesday: the manager approves 10 of the 30 minutes on purpose: decided.
+        var tuesday = await admin.ApproveOvertimeAsync(staffId, new DateOnly(2026, 10, 6), new ApproveOvertimeRequest(10, "Only the delivery"));
+
+        var days = await admin.GetOvertimeAsync(new DateOnly(2026, 10, 5), new DateOnly(2026, 10, 6), staffId);
+        var later = days.Single(d => d.Date == new DateOnly(2026, 10, 5));
+        Assert.Equal((60, 30, 30, true), (later.RecordedMinutes, later.PaidMinutes, later.UnpaidMinutes, later.AwaitsDecision));
+        Assert.Equal((10, 20, false), (tuesday.PaidMinutes, tuesday.UnpaidMinutes, tuesday.AwaitsDecision));
+        var line = (await admin.GetPayrollAsync(2026, 10)).Lines.Single(l => l.StaffId == staffId);
+        Assert.Contains(PayrollNotice.OvertimeAwaitsDecision, line.Notices);
+    }
+
+    [Fact]
+    public async Task A_deduction_by_days_is_valued_with_the_months_pay_and_kept_when_paid()
+    {
+        var admin = await fx.AdminAsync();
+        var supervisor = (await admin.GetPositionsAsync()).Single(p => p.Code == PositionCodes.Supervisor);
+        var (staffId, _) = await NewEmployeeAsync(admin, PositionCodes.Supervisor, "Days");
+
+        // Recorded while the salary is still 0 (not set), in a month of its own.
+        fx.Time.Set(new DateTimeOffset(2027, 1, 4, 9, 0, 0, TimeSpan.Zero));
+        var penalty = await admin.CreatePenaltyAsync(new CreatePenaltyRequest(staffId, PenaltyStep.Deduction, new DateOnly(2027, 1, 4), "Absent twice", DeductionDays: 1.5m));
+        Assert.Equal(0m, penalty.DeductionValue);
+
+        // The salary is set afterwards: the draft values the days with January's pay ($1 an hour, 8-hour shift).
+        await admin.SetPositionTermsAsync(supervisor.Id, new SetPositionTermsRequest(new DateOnly(2027, 1, 1), 208m, 208));
+        Assert.Equal(12m, (await admin.GetPayrollAsync(2027, 1)).Lines.Single(l => l.StaffId == staffId).PenaltyDeductions);
+        Assert.Equal(12m, (await admin.GetPenaltiesAsync(staffId)).Single(p => p.Id == penalty.Id).DeductionValue);
+
+        await admin.PayPayrollAsync(2027, 1, new PayPayrollRequest());
+        await admin.SetPositionTermsAsync(supervisor.Id, new SetPositionTermsRequest(new DateOnly(2027, 2, 1), 416m, 208));
+        Assert.Equal(12m, (await admin.GetPenaltiesAsync(staffId)).Single(p => p.Id == penalty.Id).DeductionValue);
+        Assert.Equal(12m, (await admin.GetPayslipAsync(2027, 1, staffId)).Line.PenaltyDeductions);
+        fx.Time.Set(TestTimeProvider.DefaultStart);
     }
 
     private async Task<(int StaffId, string Code)> NewEmployeeAsync(GymApiClient admin, string positionCode, string name, string? nationalNo = null)

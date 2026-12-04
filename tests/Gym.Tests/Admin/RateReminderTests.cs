@@ -131,6 +131,15 @@ public sealed class RateReminderTests
     }
 
     [Fact]
+    public void A_request_without_a_client_address_is_not_the_server_pc()
+    {
+        var http = new DefaultHttpContext();
+        http.Connection.LocalIpAddress = IPAddress.Loopback;
+
+        Assert.False(AdminEndpoints.IsFromThisPc(http.Connection));
+    }
+
+    [Fact]
     public void The_settings_currency_strings_are_complete()
     {
         Assert.Empty(LocalTextAudit.FindProblems(typeof(CurrencyText).Assembly));

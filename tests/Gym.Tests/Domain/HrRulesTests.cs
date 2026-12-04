@@ -1,3 +1,4 @@
+using Gym.Contracts;
 using Gym.Domain;
 
 namespace Gym.Tests.Domain;
@@ -101,11 +102,32 @@ public sealed class HrRulesTests
         // A request window that overlaps the shift only counts the part outside it.
         Assert.Equal(60, AttendanceRules.RequestedMinutes(punches, Morning, [(At(14, 0), At(16, 0))]));
 
+        // Overlapping requests count once: 15:00-16:30 and 16:00-17:00 cover 120 minutes, not 150.
+        var overlapping = new[] { (At(15, 0), At(16, 30)), (At(16, 0), At(17, 0)), (At(15, 30), At(15, 45)) };
+        Assert.Equal(120, AttendanceRules.RequestedMinutes(punches, Morning, overlapping));
+        Assert.Equal(new[] { (At(15, 0), At(17, 0)) }, AttendanceRules.Union(overlapping));
+        Assert.Equal(2, AttendanceRules.Union([(At(15, 0), At(16, 0)), (At(16, 30), At(17, 0))]).Count);
+
         Assert.Equal(120, AttendanceRules.PaidOvertime(125, requested, 0));
         Assert.Equal(125, AttendanceRules.PaidOvertime(125, requested, 30));
         Assert.Equal(45, AttendanceRules.PaidOvertime(45, 0, 45));
         Assert.Equal(0, AttendanceRules.PaidOvertime(40, 0, 0));
         Assert.Equal(20, AttendanceRules.PaidOvertime(20, 0, 999));
+    }
+
+    [Fact]
+    public void Minutes_recorded_after_an_approval_wait_for_a_decision_and_a_partial_approval_stays_decided()
+    {
+        var approvedAt = At(18, 0);
+        OvertimeDayDto Day(int recorded, int approved, int? whenApproved, DateTime? at) =>
+            new(1, "Sami", new DateOnly(2026, 12, 1), new TimeOnly(7, 0), new TimeOnly(15, 0), recorded, 0, approved, [], "Owner", at, null, whenApproved);
+
+        Assert.True(Day(30, 0, null, null).AwaitsDecision);                 // never decided
+        Assert.False(Day(30, 30, 30, approvedAt).AwaitsDecision);           // all approved
+        Assert.False(Day(30, 10, 30, approvedAt).AwaitsDecision);           // 10 of 30 approved on purpose
+        Assert.True(Day(60, 30, 30, approvedAt).AwaitsDecision);            // 30 more recorded after the approval
+        Assert.False(Day(20, 30, 30, approvedAt).AwaitsDecision);           // fewer now: nothing unpaid
+        Assert.Equal((30, 30), (Day(60, 30, 30, approvedAt).PaidMinutes, Day(60, 30, 30, approvedAt).UnpaidMinutes));
     }
 
     [Fact]

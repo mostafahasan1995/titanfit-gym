@@ -91,9 +91,12 @@ internal sealed class HrCalendar
 
     public bool IsEmployed(StaffMember person, DateOnly day) => AttendanceRules.IsEmployed(person.HiredOn, person.EndedOn, day);
 
-    /// <summary>The staff of a period: active ones, and the ones who left during or after it (a past month's payroll).</summary>
+    /// <summary>
+    /// The staff of a period: everyone employed some day of it, active or not (a staff member made inactive keeps the
+    /// days he worked; his last day is set when he is made inactive).
+    /// </summary>
     public IEnumerable<StaffMember> PeopleOf(DateOnly from, DateOnly to) =>
-        staff.Values.Where(s => (s.IsActive || s.EndedOn >= from) && EmployedDays(s, from, to) > 0)
+        staff.Values.Where(s => EmployedDays(s, from, to) > 0)
             .OrderBy(s => s.FullName, StringComparer.Ordinal).ThenBy(s => s.Id);
 
     public int EmployedDays(StaffMember person, DateOnly from, DateOnly to)
@@ -117,6 +120,10 @@ internal sealed class HrCalendar
         var (shiftId, dayOff) = AttendanceRules.Plan(person.ShiftId, person.DayOff, day, change is null ? null : (change.ShiftId, change.IsDayOff));
         return (shiftId is { } id ? shifts.GetValueOrDefault(id) : null, dayOff, change);
     }
+
+    /// <summary>The planned minutes of a day: that day's shift, else his weekly shift, else 8 hours (a penalty day's value).</summary>
+    public int DayMinutes(StaffMember person, DateOnly day) =>
+        PlanOn(person, day).Shift?.Minutes ?? (person.ShiftId is { } id && shifts.TryGetValue(id, out var weekly) ? weekly.Minutes : 8 * 60);
 
     public Leave? LeaveOn(int staffId, DateOnly day) => leaves.FirstOrDefault(l => l.StaffId == staffId && l.From <= day && day <= l.To);
 
@@ -183,7 +190,7 @@ internal sealed class HrCalendar
             staffId, person.FullName, day, attendance.ShiftStart, attendance.ShiftEnd, attendance.OvertimeMinutes,
             Math.Min(attendance.OvertimeMinutes, requested), approval?.Minutes ?? 0,
             asked.Select(RequestToDto).ToList(),
-            approval is null ? null : NameOf(approval.ApprovedById), approval?.ApprovedAt, approval?.Note);
+            approval is null ? null : NameOf(approval.ApprovedById), approval?.ApprovedAt, approval?.Note, approval?.RecordedMinutes);
     }
 
     public OvertimeRequestDto RequestToDto(OvertimeRequest r) =>

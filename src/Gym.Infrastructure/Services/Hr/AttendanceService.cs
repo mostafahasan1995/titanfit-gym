@@ -63,18 +63,32 @@ public sealed class AttendanceService(GymDbContext db, GymClock clock)
             return new PunchResultDto(PunchOutcome.StaffInactive, null, staff.Id, staff.FullName, position?.NameEn, position?.NameAr, plan?.Start, plan?.End);
         }
 
+        // One scan of a staff member at a time (two kiosks, a double read): the 2-minute check and the insert are one step.
+        // The server also takes writes one at a time (WriteGate); the row lock keeps it right without that too.
         var window = HrDefaults.SamePunchWindow;
-        var near = await db.AttendancePunches.AsNoTracking()
-            .Where(p => p.StaffId == id && !p.IsVoided && p.At >= at - window && p.At <= at + window)
-            .ToListAsync(ct);
-        var same = AttendanceRules.SamePunch(near, p => p.At, at);
-        var punchId = same?.Id;
-        if (same is null)
+        AttendancePunch? same;
+        long? punchId;
+        await using (var transaction = await Transactions.BeginAsync(db, ct))
         {
-            var punch = new AttendancePunch { StaffId = id, At = at, Method = method, Station = station };
-            db.AttendancePunches.Add(punch);
-            await db.SaveChangesAsync(ct);
-            punchId = punch.Id;
+            if (Locks.IsPostgres(db))
+            {
+                await db.Database.ExecuteSqlAsync($"SELECT id FROM staff WHERE id = {id} FOR UPDATE", ct);
+            }
+
+            var near = await db.AttendancePunches.AsNoTracking()
+                .Where(p => p.StaffId == id && !p.IsVoided && p.At >= at - window && p.At <= at + window)
+                .ToListAsync(ct);
+            same = AttendanceRules.SamePunch(near, p => p.At, at);
+            punchId = same?.Id;
+            if (same is null)
+            {
+                var punch = new AttendancePunch { StaffId = id, At = at, Method = method, Station = station };
+                db.AttendancePunches.Add(punch);
+                await db.SaveChangesAsync(ct);
+                punchId = punch.Id;
+            }
+
+            await transaction.CommitAsync(ct);
         }
 
         var punchDay = clock.ToLocalDate(same?.At ?? at);
@@ -299,6 +313,7 @@ public sealed class AttendanceService(GymDbContext db, GymClock clock)
         }
 
         approval.Minutes = request.Minutes ?? recorded;
+        approval.RecordedMinutes = recorded;
         approval.Note = Guard.Optional(request.Note, "Note", OvertimeRequest.NoteMaxLength);
         approval.ApprovedById = byId;
         approval.ApprovedAt = clock.UtcNow;

@@ -325,6 +325,7 @@ public sealed class HrLogicTests
     [InlineData("invalid_range")]
     [InlineData("no_attendance_card")]
     [InlineData("not_absent")]
+    [InlineData("overlapping_leave")]
     public void Server_HR_errors_have_their_own_messages(string code)
     {
         var error = new Gym.Client.GymApiException(System.Net.HttpStatusCode.Conflict, code, "server text");

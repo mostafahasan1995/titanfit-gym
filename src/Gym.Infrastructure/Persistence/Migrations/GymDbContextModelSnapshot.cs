@@ -833,6 +833,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("note");
 
+                    b.Property<int?>("RecordedMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("recorded_minutes");
+
                     b.Property<int>("StaffId")
                         .HasColumnType("integer")
                         .HasColumnName("staff_id");
@@ -1022,6 +1026,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasPrecision(14, 2)
                         .HasColumnType("numeric(14,2)")
                         .HasColumnName("deductions");
+
+                    b.Property<string>("Details")
+                        .HasColumnType("text")
+                        .HasColumnName("details");
 
                     b.Property<int>("EmployedDays")
                         .HasColumnType("integer")
