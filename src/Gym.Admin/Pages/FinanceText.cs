@@ -127,9 +127,9 @@ public static class PenaltiesText
 
     public static LocalText ColumnLast { get; } = new("Last step", "آخر خطوة");
 
-    public static LocalText ColumnSuggested { get; } = new("Suggested next", "المقترح التالي");
+    public static LocalText ColumnSuggested { get; } = new("Suggested", "المقترح");
 
-    public static LocalText ColumnNotices { get; } = new("Reminders", "تنبيهات");
+    public static LocalText ColumnNotices { get; } = new("Alerts", "تنبيهات");
 
     public static LocalText StepWarning { get; } = new("Warning", "إنذار");
 

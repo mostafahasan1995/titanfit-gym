@@ -59,15 +59,22 @@ public partial class ProfitPage : PageView
     public override void OnThemeChanged() => ShowChart();
 
     /// <summary>Smoke screenshots: this year.</summary>
-    internal Task ShowYearForSmokeAsync()
+    internal async Task ShowYearForSmokeAsync()
     {
         updating = true;
         YearButton.IsChecked = true;
         preset = ProfitPreset.ThisYear;
         SetDates(ProfitTables.Period(preset, FinanceUi.Today));
         updating = false;
-        return LoadAsync(CancellationToken.None);
+        await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+        await ChartDrawnForSmokeAsync().ConfigureAwait(true);
     }
+
+    /// <summary>
+    /// Smoke screenshots: the chart redraws on its own throttled timer after new data, so a screenshot taken at once may
+    /// show it empty; wait a moment for it.
+    /// </summary>
+    internal static Task ChartDrawnForSmokeAsync() => Task.Delay(TimeSpan.FromMilliseconds(600));
 
     private (DateOnly From, DateOnly To) SelectedRange() => (
         FinanceUi.SelectedDay(FromPicker) ?? FinanceUi.Today,

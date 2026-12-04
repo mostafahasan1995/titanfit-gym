@@ -243,7 +243,6 @@ public partial class PayrollPage : PageView
                 {
                     var open = new Button { Content = FinanceText.OpenPage.Format(language, page.Label.For(language)), Margin = new Thickness(8, 0, 0, 0) };
                     open.SetResourceReference(StyleProperty, "Button.Ghost");
-                    ThemeAssist.SetIcon(open, UiIcons.ChevronRight);
                     open.Click += (_, _) => ShellNavigation.Go(this, Context, page);
                     DockPanel.SetDock(open, Dock.Right);
                     line.Children.Add(open);

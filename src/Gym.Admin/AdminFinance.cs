@@ -48,7 +48,7 @@ internal static class AdminFinance
         new("payroll-payslip-syp", "payroll", view => Open(((PayrollPage)view).PayslipForSmoke)),
         new("expenses-syp", "expenses", view => ((ExpensesPage)view).AddAfterResetForSmokeAsync()),
         new("pay-adjustments-syp", "pay-adjustments", view => Open(((PayAdjustmentsPage)view).AddForSmoke)),
-        new("profit-syp", "profit", _ => Task.CompletedTask),
+        new("profit-syp", "profit", _ => ProfitPage.ChartDrawnForSmokeAsync()),
     ];
 
     private static Task Open(Action open)

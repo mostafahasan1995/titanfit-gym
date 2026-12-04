@@ -52,7 +52,7 @@
                                                        VerticalAlignment="Top" Foreground="{DynamicResource Brush.Warning}" />
                                         <StackPanel>
                                             <TextBlock x:Name="LastText" Text="{Binding LastText}" FontSize="13" FontWeight="SemiBold" FontFamily="{DynamicResource Font.Body}"
-                                                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36" Foreground="{DynamicResource Brush.Warning}" />
+                                                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40" Foreground="{DynamicResource Brush.Warning}" />
                                             <TextBlock Text="{Binding LastDate}" Style="{DynamicResource Text.Caption}" FontSize="11" />
                                         </StackPanel>
                                     </DockPanel>
@@ -81,10 +81,10 @@
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <DockPanel VerticalAlignment="Center">
-                                        <controls:Icon x:Name="NextIcon" DockPanel.Dock="Left" Data="{x:Static ui:UiIcons.ChevronRight}" Size="14" Margin="0,2,6,0"
+                                        <controls:Icon x:Name="NextIcon" DockPanel.Dock="Left" Data="{x:Static ui:UiIcons.Info}" Size="14" Margin="0,2,6,0"
                                                        VerticalAlignment="Top" Foreground="{DynamicResource Brush.Accent}" />
                                         <TextBlock x:Name="NextText" Text="{Binding SuggestedText}" FontSize="13" FontWeight="SemiBold" FontFamily="{DynamicResource Font.Body}"
-                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36" Foreground="{DynamicResource Brush.Accent}" />
+                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="40" Foreground="{DynamicResource Brush.Accent}" />
                                     </DockPanel>
                                     <DataTemplate.Triggers>
                                         <DataTrigger Binding="{Binding SuggestedTone}" Value="Neutral">
@@ -160,7 +160,7 @@
                                             <DataTrigger Binding="{Binding State}" Value="Suggested">
                                                 <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
                                                 <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource Brush.AccentLine}" />
-                                                <Setter TargetName="ChipIcon" Property="Data" Value="{x:Static ui:UiIcons.ChevronRight}" />
+                                                <Setter TargetName="ChipIcon" Property="Data" Value="{x:Static ui:UiIcons.Info}" />
                                                 <Setter TargetName="ChipIcon" Property="Visibility" Value="Visible" />
                                                 <Setter TargetName="ChipIcon" Property="Foreground" Value="{DynamicResource Brush.Accent}" />
                                                 <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource Brush.Accent}" />
@@ -195,7 +195,7 @@
                             </ItemsControl>
                             <TextBlock x:Name="NoNoticesText" Style="{DynamicResource Text.Caption}" Text="{ui:Loc {x:Static pages:PenaltiesText.NoNotices}}" />
                             <Button x:Name="OpenAbsencesButton" Style="{DynamicResource Button.Ghost}" HorizontalAlignment="Left" Margin="0,4,0,0"
-                                    ui:ThemeAssist.Icon="{x:Static ui:UiIcons.ChevronRight}" Visibility="Collapsed" Click="OnOpenAbsencesClick" />
+                                    Visibility="Collapsed" Click="OnOpenAbsencesClick" />
 
                             <TextBlock Style="{DynamicResource Text.Overline}" Margin="0,16,0,6" Text="{ui:Loc {x:Static pages:PenaltiesText.HistoryTitle}}" />
                             <ItemsControl x:Name="HistoryList" Focusable="False">

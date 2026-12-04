@@ -157,7 +157,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PayrollText.ColumnDeductions}}" Width="*" MinWidth="72">
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PayrollText.ColumnDeductions}}" Width="1.15*" MinWidth="72">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock x:Name="Value" Text="{Binding Deductions}" ToolTip="{Binding DeductionsDetail}" Style="{StaticResource SheetNumber}" />
@@ -176,7 +176,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PayrollText.ColumnNotices}}" Width="0.8*" MinWidth="64">
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PayrollText.ColumnNotices}}" Width="0.6*" MinWidth="60">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding NoticesVisibility}"
