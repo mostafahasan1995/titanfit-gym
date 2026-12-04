@@ -48,7 +48,9 @@ public static class PositionsText
         "The salary is still 0. Set it with \"Change pay terms\"; the payroll shows a notice until then.",
         "الراتب ما زال 0. حدّده من «تغيير شروط الأجر»؛ تُظهر الرواتب تنبيهًا حتى ذلك الحين.");
 
-    public static LocalText UpcomingShort { get; } = new("From {0}", "من {0}");
+    public static LocalText UpcomingShort { get; } = new("{1} from {0}", "{1} من {0}");
+
+    public static LocalText OvertimeCaption { get; } = new("overtime {0}", "الإضافي {0}");
 
     public static LocalText UpcomingTitle { get; } = new("Upcoming change from {0}", "تغيير قادم اعتبارًا من {0}");
 
@@ -208,6 +210,7 @@ public partial class PositionsPage : PageView
     /// <summary>Smoke screenshots: a position with an upcoming change (the cleaners' new salary next month).</summary>
     internal async Task ShowUpcomingForSmokeAsync()
     {
+        PositionsTab.IsChecked = true;
         selectedId = positions.FirstOrDefault(p => p.UpcomingTerms is not null)?.Id ?? selectedId;
         ShowPositions();
         await LoadHistoryAsync(CancellationToken.None).ConfigureAwait(true);
@@ -216,6 +219,7 @@ public partial class PositionsPage : PageView
     /// <summary>Smoke screenshots: the pay terms dialog of a position without a salary yet (not awaited: it stays open).</summary>
     internal async Task TermsForSmokeAsync()
     {
+        PositionsTab.IsChecked = true;
         selectedId = positions.FirstOrDefault(p => p.SalaryNotSet)?.Id ?? selectedId;
         ShowPositions();
         await LoadHistoryAsync(CancellationToken.None).ConfigureAwait(true);
@@ -260,7 +264,7 @@ public partial class PositionsPage : PageView
     private static PositionRow ToRow(PositionDto p, AppLanguage language)
     {
         var terms = p.Terms;
-        var group = HrText.GroupName(p.ShiftGroup).For(language);
+        var group = HrText.GroupShort(p.ShiftGroup).For(language);
         var detail = PositionsText.StaffCount.Format(language, group, NumberText.Format(p.StaffCount));
         if (!p.IsActive)
         {
@@ -275,11 +279,18 @@ public partial class PositionsPage : PageView
             p.SalaryNotSet ? Visibility.Collapsed : Visibility.Visible,
             PositionsText.SalaryNotSet.For(language),
             p.SalaryNotSet ? Visibility.Visible : Visibility.Collapsed,
-            terms is null ? AdminText.Dash.For(language) : BidiText.FixNumbers(HrText.HoursPerMonth.Format(language, NumberText.Format(terms.MonthlyHours)), language),
+            terms is null ? AdminText.Dash.For(language) : BidiText.FixNumbers(HrText.HoursShort.Format(language, NumberText.Format(terms.MonthlyHours)), language),
             terms is null || terms.SalaryNotSet ? "" : HrFormat.HourlyRate(terms, language),
-            terms is null ? AdminText.Dash.For(language) : HrFormat.Multiplier(terms.OvertimeMultiplier, language),
+            terms is null ? "" : PositionsText.OvertimeCaption.Format(language, HrFormat.Multiplier(terms.OvertimeMultiplier, language)),
             terms is null ? AdminText.Dash.For(language) : HrFormat.Days(terms.AnnualLeaveDays, language),
-            p.UpcomingTerms is { } next ? PositionsText.UpcomingShort.Format(language, DateText.Month(next.EffectiveMonth.Year, next.EffectiveMonth.Month, language)) : "",
+            p.UpcomingTerms is { } next
+                ? BidiText.FixNumbers(
+                    PositionsText.UpcomingShort.Format(
+                        language,
+                        DateText.Month(next.EffectiveMonth.Year, next.EffectiveMonth.Month, language),
+                        next.SalaryNotSet ? PositionsText.SalaryNotSet.For(language) : Money.Format(next.Currency, next.MonthlySalary, language)),
+                    language)
+                : "",
             p.UpcomingTerms is null ? Visibility.Collapsed : Visibility.Visible);
     }
 
@@ -319,7 +330,8 @@ public partial class PositionsPage : PageView
 
         var language = Context.Language;
         DetailName.Text = HrFormat.PositionName(position, language);
-        DetailGroup.Text = ToRow(position, language).Detail;
+        DetailGroup.Text = BidiText.FixNumbers(
+            PositionsText.StaffCount.Format(language, HrText.GroupName(position.ShiftGroup).For(language), NumberText.Format(position.StaffCount)), language);
         var now = position.Terms;
         NowSalary.Text = now is null || now.SalaryNotSet ? "" : Money.Format(now.Currency, now.MonthlySalary, language);
         NowSalary.Visibility = now is null || now.SalaryNotSet ? Visibility.Collapsed : Visibility.Visible;

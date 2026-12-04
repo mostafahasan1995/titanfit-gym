@@ -77,6 +77,17 @@ public sealed class HrLogicTests
         Assert.Equal("07:00–12:00", HrFormat.TimeRange(new TimeOnly(7, 0), new TimeOnly(12, 0), AppLanguage.English));
     }
 
+    [Fact]
+    public void The_week_grid_and_tables_use_short_times_and_days()
+    {
+        Assert.Equal("7–12", HrFormat.ShortRange(new TimeOnly(7, 0), new TimeOnly(12, 0), AppLanguage.English));
+        Assert.Equal("12–17:30", HrFormat.ShortRange(new TimeOnly(12, 0), new TimeOnly(17, 30), AppLanguage.English));
+        Assert.Equal("17:30–23", Plain(HrFormat.ShortRange(new TimeOnly(17, 30), new TimeOnly(23, 0), AppLanguage.Arabic)));
+        Assert.Equal("4 Dec", HrFormat.DayMonth(Friday, AppLanguage.English));
+        Assert.Equal("4 كانون الأول", HrFormat.DayMonth(Friday, AppLanguage.Arabic));
+        Assert.Equal("Fri 4 Dec", HrFormat.DayHead(Friday, AppLanguage.English));
+    }
+
     [Theory]
     [InlineData("7", 7, 0)]
     [InlineData("07:30", 7, 30)]

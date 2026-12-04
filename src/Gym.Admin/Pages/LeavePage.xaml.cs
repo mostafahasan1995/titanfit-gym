@@ -55,9 +55,9 @@ public static class LeaveText
 
     public static LocalText Reason { get; } = new("Reason", "السبب");
 
-    public static LocalText TypeHint { get; } = new(
-        "Annual: paid, from the yearly balance. Sick: paid, not from the balance. Unpaid: the days are deducted.",
-        "سنوية: مدفوعة ومن الرصيد السنوي. مرضية: مدفوعة ولا تُخصم من الرصيد. بلا راتب: تُخصم أيامها.");
+    public static LocalText TypeHint { get; } = new("Annual and sick are paid; unpaid days are deducted.", "السنوية والمرضية مدفوعتان؛ أيام الإجازة بلا راتب تُخصم.");
+
+    public static LocalText FromPosition { get; } = new("the position's days", "أيام الوظيفة");
 
     public static LocalText DaysNote { get; } = new(
         "Only his planned working days count (days off do not).",
@@ -125,7 +125,7 @@ public static class LeaveText
 
     public static LocalText PlannedShift { get; } = new("Planned {0}", "المخطط {0}");
 
-    public static LocalText PenaltyNotice { get; } = new("Reminder on Penalties", "تذكير في العقوبات");
+    public static LocalText PenaltyNotice { get; } = new("On Penalties", "في العقوبات");
 
     public static LocalText NoAbsencesTitle { get; } = new("No absences", "لا يوجد غياب");
 
@@ -192,8 +192,7 @@ public partial class LeavePage : PageView
     /// <summary>The sick leave with the photo of the report, shown.</summary>
     internal async Task ShowPhotoForSmokeAsync()
     {
-        PeriodC.IsChecked = true;
-        await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+        await ShowLeaveForSmokeAsync(l => l.HasAttachment).ConfigureAwait(true);
         if (leaves.FirstOrDefault(l => l.HasAttachment) is { } leave)
         {
             _ = ShowPhotoAsync(leave);
@@ -203,11 +202,23 @@ public partial class LeavePage : PageView
     /// <summary>The edit dialog of the sick leave with a photo.</summary>
     internal async Task EditSickForSmokeAsync()
     {
-        PeriodC.IsChecked = true;
-        await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+        await ShowLeaveForSmokeAsync(l => l.Type == LeaveType.Sick).ConfigureAwait(true);
         if (leaves.FirstOrDefault(l => l.Type == LeaveType.Sick) is { } leave)
         {
             _ = EditAsync(leave);
+        }
+    }
+
+    /// <summary>The leave of this year (or of last month early in January) with one that matches.</summary>
+    private async Task ShowLeaveForSmokeAsync(Func<LeaveDto, bool> match)
+    {
+        LeaveTab.IsChecked = true;
+        PeriodA.IsChecked = true;
+        await LoadAsync(CancellationToken.None).ConfigureAwait(true);
+        if (!leaves.Any(match))
+        {
+            PeriodC.IsChecked = true;
+            await LoadAsync(CancellationToken.None).ConfigureAwait(true);
         }
     }
 
@@ -263,11 +274,18 @@ public partial class LeavePage : PageView
                 PeriodA.IsChecked = true;
             }
         }
-        else
+        else if (AbsencesTab.IsChecked == true)
         {
             PeriodA.Content = HrText.ThisMonth.For(language);
             PeriodB.Content = HrText.LastMonth.For(language);
-            PeriodC.Content = (AbsencesTab.IsChecked == true ? LeaveText.Last3Months : LeaveText.ThisYear).For(language);
+            PeriodC.Content = LeaveText.Last3Months.For(language);
+            PeriodC.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            PeriodA.Content = LeaveText.ThisYear.For(language);
+            PeriodB.Content = HrText.ThisMonth.For(language);
+            PeriodC.Content = HrText.LastMonth.For(language);
             PeriodC.Visibility = Visibility.Visible;
         }
 
@@ -275,23 +293,18 @@ public partial class LeavePage : PageView
         AddLeaveButton.Visibility = LeaveTab.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>Leave: this year, this month, last month. Absences: this month, last month, the last 3 months.</summary>
     private (DateOnly From, DateOnly To) Range()
     {
         var date = Today;
-        if (PeriodB.IsChecked == true)
+        var thisMonth = (HrFormat.MonthStart(date), HrFormat.MonthEnd(date));
+        var lastMonth = (HrFormat.MonthStart(date).AddMonths(-1), HrFormat.MonthStart(date).AddDays(-1));
+        if (AbsencesTab.IsChecked == true)
         {
-            var first = HrFormat.MonthStart(date).AddMonths(-1);
-            return (first, HrFormat.MonthEnd(first));
+            return PeriodB.IsChecked == true ? lastMonth : PeriodC.IsChecked == true ? (HrFormat.MonthStart(date).AddMonths(-2), date) : thisMonth;
         }
 
-        if (PeriodC.IsChecked == true)
-        {
-            return AbsencesTab.IsChecked == true
-                ? (HrFormat.MonthStart(date).AddMonths(-2), date)
-                : (new DateOnly(date.Year, 1, 1), new DateOnly(date.Year, 12, 31));
-        }
-
-        return (HrFormat.MonthStart(date), HrFormat.MonthEnd(date));
+        return PeriodB.IsChecked == true ? thisMonth : PeriodC.IsChecked == true ? lastMonth : (new DateOnly(date.Year, 1, 1), new DateOnly(date.Year, 12, 31));
     }
 
     private async Task LoadAsync(CancellationToken cancellationToken)
@@ -364,7 +377,7 @@ public partial class LeavePage : PageView
             {
                 LeaveType.Sick => PillTone.Info,
                 LeaveType.Unpaid => PillTone.Warning,
-                _ => PillTone.Gold,
+                _ => PillTone.Good,
             },
             string.IsNullOrWhiteSpace(l.Reason) ? "" : l.Reason,
             l.From == l.To ? DateText.ShortDate(l.From, language) : HrFormat.DateRange(l.From, l.To, language),
@@ -373,16 +386,19 @@ public partial class LeavePage : PageView
         LeaveGrid.ItemsSource = leaveRows;
         LeaveEmpty.Visibility = leaveRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
+        string DaysOrDash(int days) => days == 0 ? AdminText.Dash.For(language) : HrFormat.Days(days, language);
         BalancesGrid.ItemsSource = balances.Select(b => new BalanceRowView(
             b.StaffName,
             NameFlow(b.StaffName),
             HrFormat.Days(b.Entitled, language),
-            BidiText.FixNumbers(LeaveText.EntitledHow.Format(language, NumberText.Format(b.PositionDays), NumberText.Format(b.ExtraDays)), language),
-            HrFormat.Days(b.AnnualUsed, language),
+            b.ExtraDays > 0
+                ? BidiText.FixNumbers(LeaveText.EntitledHow.Format(language, NumberText.Format(b.PositionDays), NumberText.Format(b.ExtraDays)), language)
+                : LeaveText.FromPosition.For(language),
+            DaysOrDash(b.AnnualUsed),
             HrFormat.Days(b.AnnualLeft, language),
             b.AnnualLeft < 0 ? PillTone.Warning : b.AnnualLeft == 0 ? PillTone.Neutral : PillTone.Good,
-            LeaveText.SickDays.Format(language, HrFormat.Days(b.SickDays, language)),
-            LeaveText.UnpaidDays.Format(language, HrFormat.Days(b.UnpaidDays, language)))).ToList();
+            b.SickDays > 0 ? LeaveText.SickDays.Format(language, HrFormat.Days(b.SickDays, language)) : AdminText.Dash.For(language),
+            b.UnpaidDays > 0 ? LeaveText.UnpaidDays.Format(language, HrFormat.Days(b.UnpaidDays, language)) : "")).ToList();
 
         var shown = absences.Where(a => NotReviewedBox.IsChecked != true || !a.IsReviewed).ToList();
         AbsenceSummary.Text = BidiText.FixNumbers(
@@ -623,14 +639,9 @@ public partial class LeavePage : PageView
     {
         var language = Context.Language;
         var amount = absence.Deduction > 0 ? absence.Deduction : DayValue(absence);
-        var justified = new RadioButton { Content = LeaveText.JustifiedOption.For(language), GroupName = "AbsenceReview", Margin = new Thickness(0, 0, 0, 8) };
-        var unjustified = new RadioButton
-        {
-            Content = amount > 0
-                ? LeaveText.UnjustifiedOption.Format(language, Money.Format(absence.Currency, amount, language))
-                : LeaveText.UnjustifiedOptionNoAmount.For(language),
-            GroupName = "AbsenceReview",
-        };
+        var (choices, options) = HrForms.Segmented("AbsenceReview", LeaveText.Justified, LeaveText.Unjustified);
+        var (justified, unjustified) = (options[0], options[1]);
+        var effect = Forms.Note("");
         if (absence.IsReviewed && absence.IsJustified)
         {
             justified.IsChecked = true;
@@ -643,13 +654,17 @@ public partial class LeavePage : PageView
         var note = Forms.MultiLine(LeaveText.JustificationLabel, absence.Justification, 300);
         var notice = Forms.Note(LeaveText.UnjustifiedNotice.For(language));
         notice.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Warning");
-        void Update() => notice.Visibility = justified.IsChecked == true ? Visibility.Collapsed : Visibility.Visible;
+        void Update()
+        {
+            notice.Visibility = justified.IsChecked == true ? Visibility.Collapsed : Visibility.Visible;
+            effect.Text = justified.IsChecked == true ? LeaveText.JustifiedOption.For(language)
+                : amount > 0 ? BidiText.FixNumbers(LeaveText.UnjustifiedOption.Format(language, Money.Format(absence.Currency, amount, language)), language)
+                : LeaveText.UnjustifiedOptionNoAmount.For(language);
+        }
+
         justified.Checked += (_, _) => Update();
         unjustified.Checked += (_, _) => Update();
         Update();
-        var choices = new StackPanel();
-        choices.Children.Add(justified);
-        choices.Children.Add(unjustified);
         var error = Forms.Note("");
         error.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Bad");
         error.Visibility = Visibility.Collapsed;
@@ -660,7 +675,7 @@ public partial class LeavePage : PageView
         {
             Title = new LocalText(title, title),
             Message = new LocalText(message, message),
-            Content = Forms.Stack(choices, notice, note.Field, error),
+            Content = Forms.Stack(choices, effect, notice, note.Field, error),
             PrimaryText = CommonText.Save,
             Width = 580,
             OnPrimary = async () =>

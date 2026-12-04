@@ -426,8 +426,8 @@ public partial class StaffPage : PageView
         var phone = Forms.Text(StaffText.PhoneLabel, person?.Phone, leftToRight: true, maxLength: Member.PhoneMaxLength);
         var position = Forms.Pick(StaffHrText.PositionLabel, PositionChoices(language, employee?.PositionId), employee?.PositionId, StaffHrText.PositionHint);
         var active = Forms.Check(StaffText.ActiveLabel, person?.IsActive ?? true);
-        active.VerticalAlignment = VerticalAlignment.Bottom;
-        active.Margin = new Thickness(0, 0, 0, 12);
+        active.VerticalAlignment = VerticalAlignment.Top; // level with the position box (the position has a hint below it)
+        active.Margin = new Thickness(0, 38, 0, 0);
         var shift = Forms.Pick(StaffHrText.ShiftLabel, ShiftChoices(language, null, employee?.ShiftId), employee?.ShiftId);
         var dayOff = Forms.Pick(StaffHrText.DayOffLabel, DayOffChoices(language), employee?.DayOff);
         var nationalNo = Forms.Text(StaffHrText.NationalNoLabel, employee?.NationalNo, leftToRight: true, hint: StaffHrText.NationalNoHint, maxLength: 20);

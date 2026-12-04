@@ -94,67 +94,72 @@
                         </Border>
                     </controls:ResponsiveColumns>
 
+                    <!-- Two columns that grow on their own (a short list does not leave a gap next to a long one). -->
                     <controls:ResponsiveColumns Columns="2" MinColumnWidth="300" Gap="12" RowGap="12" Margin="0,12,0,0">
-                        <Border Style="{DynamicResource Card}" Padding="16,12">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                    <controls:Icon Data="{x:Static ui:UiIcons.Check}" Size="18" Foreground="{DynamicResource Brush.Good}" VerticalAlignment="Center" />
-                                    <TextBlock Style="{StaticResource BoardTitle}" Margin="8,0,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.InNow}}" />
+                        <StackPanel>
+                            <Border Style="{DynamicResource Card}" Padding="16,12">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <controls:Icon Data="{x:Static ui:UiIcons.Check}" Size="18" Foreground="{DynamicResource Brush.Good}" VerticalAlignment="Center" />
+                                        <TextBlock Style="{StaticResource BoardTitle}" Margin="8,0,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.InNow}}" />
+                                    </StackPanel>
+                                    <ItemsControl x:Name="InNowList" ItemTemplate="{StaticResource BoardRow}" Focusable="False" />
+                                    <TextBlock x:Name="InNowEmpty" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.NobodyIn}}" />
                                 </StackPanel>
-                                <ItemsControl x:Name="InNowList" ItemTemplate="{StaticResource BoardRow}" Focusable="False" />
-                                <TextBlock x:Name="InNowEmpty" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.NobodyIn}}" />
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{DynamicResource Card}" Padding="16,12">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                    <controls:Icon Data="{x:Static ui:UiIcons.Clock}" Size="18" Foreground="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Center" />
-                                    <TextBlock Style="{StaticResource BoardTitle}" Margin="8,0,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.NotHereYet}}" />
+                            </Border>
+                            <Border Style="{DynamicResource Card}" Padding="16,12" Margin="0,12,0,0">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <controls:Icon Data="{x:Static ui:UiIcons.Clock}" Size="18" Foreground="{DynamicResource Brush.Warning}" VerticalAlignment="Center" />
+                                        <TextBlock Style="{StaticResource BoardTitle}" Margin="8,0,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.LateToday}}" />
+                                    </StackPanel>
+                                    <ItemsControl x:Name="LateList" ItemTemplate="{StaticResource BoardRow}" Focusable="False" />
+                                    <TextBlock x:Name="LateEmpty" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.NobodyLate}}" />
                                 </StackPanel>
-                                <ItemsControl x:Name="NotHereList" ItemTemplate="{StaticResource BoardRow}" Focusable="False" />
-                                <TextBlock x:Name="NotHereEmpty" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.EveryoneHere}}" />
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{DynamicResource Card}" Padding="16,12">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                    <controls:Icon Data="{x:Static ui:UiIcons.Alert}" Size="18" Foreground="{DynamicResource Brush.Bad}" VerticalAlignment="Center" />
-                                    <TextBlock Style="{StaticResource BoardTitle}" Margin="8,0,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.MissingOutEarlier}}" />
+                            </Border>
+                            <Border Style="{DynamicResource Card}" Padding="16,12" Margin="0,12,0,0">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <controls:Icon Data="{x:Static ui:UiIcons.Logout}" Size="18" Foreground="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Center" />
+                                        <TextBlock Style="{StaticResource BoardTitle}" Margin="8,0,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.Left}}" />
+                                    </StackPanel>
+                                    <ItemsControl x:Name="LeftList" ItemTemplate="{StaticResource BoardRow}" Focusable="False" />
+                                    <TextBlock x:Name="LeftEmpty" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.NobodyLeft}}" />
                                 </StackPanel>
-                                <ItemsControl x:Name="MissingList" ItemTemplate="{StaticResource BoardRow}" Focusable="False" />
-                                <TextBlock x:Name="MissingEmpty" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.NoMissingOut}}" />
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{DynamicResource Card}" Padding="16,12">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                    <controls:Icon Data="{x:Static ui:UiIcons.Clock}" Size="18" Foreground="{DynamicResource Brush.Warning}" VerticalAlignment="Center" />
-                                    <TextBlock Style="{StaticResource BoardTitle}" Margin="8,0,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.LateToday}}" />
+                            </Border>
+                        </StackPanel>
+                        <StackPanel>
+                            <Border Style="{DynamicResource Card}" Padding="16,12">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <controls:Icon Data="{x:Static ui:UiIcons.Clock}" Size="18" Foreground="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Center" />
+                                        <TextBlock Style="{StaticResource BoardTitle}" Margin="8,0,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.NotHereYet}}" />
+                                    </StackPanel>
+                                    <ItemsControl x:Name="NotHereList" ItemTemplate="{StaticResource BoardRow}" Focusable="False" />
+                                    <TextBlock x:Name="NotHereEmpty" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.EveryoneHere}}" />
                                 </StackPanel>
-                                <ItemsControl x:Name="LateList" ItemTemplate="{StaticResource BoardRow}" Focusable="False" />
-                                <TextBlock x:Name="LateEmpty" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.NobodyLate}}" />
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{DynamicResource Card}" Padding="16,12">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                    <controls:Icon Data="{x:Static pages:HrIcons.Fingerprint}" Size="18" Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center" />
-                                    <TextBlock Style="{StaticResource BoardTitle}" Margin="8,0,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.LatestPunches}}" />
+                            </Border>
+                            <Border Style="{DynamicResource Card}" Padding="16,12" Margin="0,12,0,0">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <controls:Icon Data="{x:Static ui:UiIcons.Alert}" Size="18" Foreground="{DynamicResource Brush.Bad}" VerticalAlignment="Center" />
+                                        <TextBlock Style="{StaticResource BoardTitle}" Margin="8,0,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.MissingOutEarlier}}" />
+                                    </StackPanel>
+                                    <ItemsControl x:Name="MissingList" ItemTemplate="{StaticResource BoardRow}" Focusable="False" />
+                                    <TextBlock x:Name="MissingEmpty" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.NoMissingOut}}" />
                                 </StackPanel>
-                                <ItemsControl x:Name="RecentList" ItemTemplate="{StaticResource BoardRow}" Focusable="False" />
-                                <TextBlock x:Name="RecentEmpty" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.NoPunchesToday}}" />
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{DynamicResource Card}" Padding="16,12">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                    <controls:Icon Data="{x:Static ui:UiIcons.Logout}" Size="18" Foreground="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Center" />
-                                    <TextBlock Style="{StaticResource BoardTitle}" Margin="8,0,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.Left}}" />
+                            </Border>
+                            <Border Style="{DynamicResource Card}" Padding="16,12" Margin="0,12,0,0">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <controls:Icon Data="{x:Static pages:HrIcons.Fingerprint}" Size="18" Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center" />
+                                        <TextBlock Style="{StaticResource BoardTitle}" Margin="8,0,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.LatestPunches}}" />
+                                    </StackPanel>
+                                    <ItemsControl x:Name="RecentList" ItemTemplate="{StaticResource BoardRow}" Focusable="False" />
+                                    <TextBlock x:Name="RecentEmpty" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.NoPunchesToday}}" />
                                 </StackPanel>
-                                <ItemsControl x:Name="LeftList" ItemTemplate="{StaticResource BoardRow}" Focusable="False" />
-                                <TextBlock x:Name="LeftEmpty" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.NobodyLeft}}" />
-                            </StackPanel>
-                        </Border>
+                            </Border>
+                        </StackPanel>
                     </controls:ResponsiveColumns>
                 </StackPanel>
             </ScrollViewer>
@@ -182,13 +187,13 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="16" />
-                        <ColumnDefinition Width="0.55*" MinWidth="260" MaxWidth="380" />
+                        <ColumnDefinition Width="0.5*" MinWidth="244" MaxWidth="360" />
                     </Grid.ColumnDefinitions>
                     <Border Style="{DynamicResource Card}" Padding="10,10,10,6">
                         <Grid>
                             <DataGrid x:Name="DaysGrid" SelectionChanged="OnDaySelected">
                                 <DataGrid.Columns>
-                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:HrText.Day}}" Width="0.9*" MinWidth="76">
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:HrText.Day}}" Width="0.8*" MinWidth="70">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <StackPanel VerticalAlignment="Center">
@@ -358,7 +363,7 @@
                                         <StackPanel VerticalAlignment="Center">
                                             <controls:StatusPill Tone="{Binding NoticeTone}" Text="{Binding Notice}" HorizontalAlignment="Left" />
                                             <TextBlock Text="{Binding MissingOuts}" Visibility="{Binding MissingVisibility}" Style="{DynamicResource Text.Caption}" FontSize="12"
-                                                       Margin="0,2,0,0" Foreground="{DynamicResource Brush.Bad}" />
+                                                       Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>

@@ -14,7 +14,7 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="24" />
-            <ColumnDefinition Width="0.72*" MinWidth="286" MaxWidth="440" />
+            <ColumnDefinition Width="0.62*" MinWidth="270" MaxWidth="400" />
         </Grid.ColumnDefinitions>
 
         <!-- Staff list -->

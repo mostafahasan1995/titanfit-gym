@@ -30,7 +30,7 @@ internal sealed class StaffCardView : UserControl
     private string positionName = "";
     private string code = "";
 
-    public StaffCardView(IShellUi ui, double qrSize = 220)
+    public StaffCardView(IShellUi ui, double qrSize = 200)
     {
         this.ui = ui;
         var tile = new Border
@@ -44,6 +44,8 @@ internal sealed class StaffCardView : UserControl
             Child = qrImage,
         };
         tile.SetResourceReference(Border.BackgroundProperty, "Brush.Paper");
+        tile.SetResourceReference(Border.BorderBrushProperty, "Brush.Line");
+        tile.BorderThickness = new Thickness(1);
         RenderOptions.SetBitmapScalingMode(qrImage, BitmapScalingMode.NearestNeighbor);
 
         nameText.SetResourceReference(StyleProperty, "Text.Strong");
@@ -56,8 +58,8 @@ internal sealed class StaffCardView : UserControl
         codeText.Margin = new Thickness(0, 6, 0, 0);
 
         var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
-        buttons.Children.Add(MakeButton(StaffHrText.CopyImage, UiIcons.Receipt, OnCopyClick));
-        buttons.Children.Add(MakeButton(StaffHrText.SaveImage, UiIcons.Box, OnSaveClick));
+        buttons.Children.Add(MakeButton(StaffHrText.CopyImage, null, OnCopyClick));
+        buttons.Children.Add(MakeButton(StaffHrText.SaveImage, null, OnSaveClick));
         buttons.Children.Add(MakeButton(StaffHrText.Print, UiIcons.Printer, OnPrintClick));
 
         var panel = new StackPanel();
@@ -86,7 +88,7 @@ internal sealed class StaffCardView : UserControl
         codeText.Text = cardCode;
     }
 
-    private static Button MakeButton(LocalText text, Geometry icon, RoutedEventHandler click)
+    private static Button MakeButton(LocalText text, Geometry? icon, RoutedEventHandler click)
     {
         var button = new Button { Content = text.Current, Margin = new Thickness(4) };
         button.SetResourceReference(StyleProperty, "Button.Secondary");

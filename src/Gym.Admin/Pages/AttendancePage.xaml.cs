@@ -126,6 +126,10 @@ public static class AttendanceText
 
     public static LocalText MissingOutsValue { get; } = new("{0} days without an out", "{0} أيام بلا خروج");
 
+    public static LocalText AbsentCount { get; } = new("{0} absent", "{0} غياب");
+
+    public static LocalText UnjustifiedCount { get; } = new("{0} not justified", "{0} بلا مبرر");
+
     public static LocalText CorrectionsTitle { get; } = new("Corrections log", "سجل التصحيحات");
 
     public static LocalText CorrectionsHint { get; } = new(
@@ -494,13 +498,13 @@ public partial class AttendancePage : PageView
         var (tone, status) = StatusOf(d);
         return new DayRowView(
             d,
-            DateText.ShortDate(d.Date, language),
+            HrFormat.DayMonth(d.Date, language),
             HrText.DayName(d.Date.DayOfWeek).For(language),
             d.StaffName,
             NameFlow(d.StaffName),
             ShiftText(d, language),
             d.Punches.Count == 0 ? AdminText.Dash.For(language) : BidiText.FixNumbers(AttendanceText.InOutValue.Format(language, inText, outText), language),
-            d.WorkedMinutes > 0 ? AttendanceText.WorkedValue.Format(language, HrFormat.Minutes(d.WorkedMinutes, language)) : "",
+            d.WorkedMinutes > 0 ? HrFormat.Minutes(d.WorkedMinutes, language) : "",
             status.For(language),
             tone,
             IssuesText(d, issues, language));
@@ -655,18 +659,52 @@ public partial class AttendancePage : PageView
                 HrFormat.Minutes(r.WorkedMinutes, language),
                 BidiText.FixNumbers(AttendanceText.TargetValue.Format(language, HrFormat.Minutes(r.TargetMinutes, language)), language),
                 HrFormat.MinutesOrDash(r.LateMinutes, language),
-                BidiText.FixNumbers(AttendanceText.EarlyValue.Format(language, HrFormat.MinutesOrDash(r.EarlyLeaveMinutes, language)), language),
-                BidiText.FixNumbers(AttendanceText.PaidValue.Format(language, HrFormat.MinutesOrDash(r.PaidOvertimeMinutes, language)), language),
+                r.EarlyLeaveMinutes > 0 ? BidiText.FixNumbers(AttendanceText.EarlyValue.Format(language, HrFormat.Minutes(r.EarlyLeaveMinutes, language)), language) : "",
+                r.PaidOvertimeMinutes > 0
+                    ? BidiText.FixNumbers(AttendanceText.PaidValue.Format(language, HrFormat.Minutes(r.PaidOvertimeMinutes, language)), language)
+                    : AdminText.Dash.For(language),
                 waitingMinutes > 0 ? BidiText.FixNumbers(AttendanceText.WaitingValue.Format(language, HrFormat.Minutes(waitingMinutes, language)), language) : "",
-                BidiText.FixNumbers(AttendanceText.AbsencesValue.Format(language, NumberText.Format(r.Absences), NumberText.Format(r.UnjustifiedAbsences)), language),
-                AttendanceText.LeaveValue.Format(language, HrFormat.Days(r.LeaveDays, language)),
-                fewer
-                    ? BidiText.FixNumbers(AttendanceText.ShortBy.Format(language, HrFormat.Minutes(r.ShortMinutes, language)), language)
-                    : AttendanceText.OnTarget.For(language),
+                r.Absences > 0 ? BidiText.FixNumbers(AttendanceText.AbsentCount.Format(language, NumberText.Format(r.Absences)), language) : AdminText.Dash.For(language),
+                AbsenceCaption(r, language),
+                (fewer ? AttendanceText.FewerHours : AttendanceText.OnTarget).For(language),
                 fewer ? PillTone.Warning : PillTone.Good,
-                BidiText.FixNumbers(AttendanceText.MissingOutsValue.Format(language, NumberText.Format(r.MissingOuts)), language),
-                r.MissingOuts > 0 ? Visibility.Visible : Visibility.Collapsed);
+                NoticeCaption(r, fewer, language),
+                fewer || r.MissingOuts > 0 ? Visibility.Visible : Visibility.Collapsed);
         }).ToList();
+    }
+
+    /// <summary>"1 not justified · leave 2 days" (the parts that are not 0).</summary>
+    private static string AbsenceCaption(AttendanceMonthRowDto r, AppLanguage language)
+    {
+        var parts = new List<string>();
+        if (r.UnjustifiedAbsences > 0)
+        {
+            parts.Add(AttendanceText.UnjustifiedCount.Format(language, NumberText.Format(r.UnjustifiedAbsences)));
+        }
+
+        if (r.LeaveDays > 0)
+        {
+            parts.Add(AttendanceText.LeaveValue.Format(language, HrFormat.Days(r.LeaveDays, language)));
+        }
+
+        return BidiText.FixNumbers(string.Join(" · ", parts), language);
+    }
+
+    /// <summary>"1 h 59 min short · 1 day without an out" (the parts that apply).</summary>
+    private static string NoticeCaption(AttendanceMonthRowDto r, bool fewer, AppLanguage language)
+    {
+        var parts = new List<string>();
+        if (fewer)
+        {
+            parts.Add(AttendanceText.ShortBy.Format(language, HrFormat.Minutes(r.ShortMinutes, language)));
+        }
+
+        if (r.MissingOuts > 0)
+        {
+            parts.Add(AttendanceText.MissingOutsValue.Format(language, NumberText.Format(r.MissingOuts)));
+        }
+
+        return BidiText.FixNumbers(string.Join(" · ", parts), language);
     }
 
     // 4. Corrections log
@@ -681,8 +719,8 @@ public partial class AttendancePage : PageView
     {
         var language = Context.Language;
         CorrectionsGrid.ItemsSource = corrections.Select(c => new CorrectionRowView(
-            DateText.DateAndTime(c.At, language),
-            HrText.ByAt.Format(language, HrText.By.For(language), c.By),
+            DateText.ShortDate(HrFormat.LocalDay(c.At), language),
+            HrText.ByAt.Format(language, HrFormat.LocalTime(c.At), HrText.ByName.Format(language, c.By)),
             c.StaffName,
             NameFlow(c.StaffName),
             HrText.CorrectionName(c.Action).For(language),
@@ -698,9 +736,12 @@ public partial class AttendancePage : PageView
 
     private static string BeforeAfter(PunchCorrectionDto c, AppLanguage language)
     {
-        string When(DateTime at) => DateText.DateAndTime(at, language);
+        string When(DateTime at) => HrFormat.DayMonthTime(at, language);
         var text = c switch
         {
+            { OldAt: { } old, NewAt: { } now } when HrFormat.LocalDay(old) == HrFormat.LocalDay(now) =>
+                HrFormat.DayMonth(HrFormat.LocalDay(now), language) + " · "
+                + AttendanceText.BeforeAfter.Format(language, HrFormat.LocalTime(old), HrFormat.LocalTime(now)),
             { OldAt: { } old, NewAt: { } now } => AttendanceText.BeforeAfter.Format(language, When(old), When(now)),
             { NewAt: { } added } => AttendanceText.After.Format(language, When(added)),
             { OldAt: { } removed } => AttendanceText.Before.Format(language, When(removed)),

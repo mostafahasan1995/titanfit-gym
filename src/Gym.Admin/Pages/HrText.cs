@@ -53,6 +53,10 @@ public static class HrText
 
     public static LocalText GroupStaff { get; } = new("Other staff (2 shifts)", "باقي الموظفين (ورديتان)");
 
+    public static LocalText GroupTrainersShort { get; } = new("Trainers", "المدربون");
+
+    public static LocalText GroupStaffShort { get; } = new("Other staff", "باقي الموظفين");
+
     public static LocalText DayOff { get; } = new("Day off", "عطلة");
 
     public static LocalText WeeklyDayOff { get; } = new("Weekly day off", "العطلة الأسبوعية");
@@ -177,6 +181,8 @@ public static class HrText
 
     public static LocalText By { get; } = new("By", "بواسطة");
 
+    public static LocalText ByName { get; } = new("by {0}", "بواسطة {0}");
+
     public static LocalText ThisMonth { get; } = new("This month", "هذا الشهر");
 
     public static LocalText LastMonth { get; } = new("Last month", "الشهر الماضي");
@@ -236,6 +242,9 @@ public static class HrText
     };
 
     public static LocalText GroupName(ShiftGroup group) => group == ShiftGroup.Trainers ? GroupTrainers : GroupStaff;
+
+    /// <summary>"Trainers" / "Other staff" (captions in tables).</summary>
+    public static LocalText GroupShort(ShiftGroup group) => group == ShiftGroup.Trainers ? GroupTrainersShort : GroupStaffShort;
 
     public static LocalText LeaveName(LeaveType type) => type switch
     {

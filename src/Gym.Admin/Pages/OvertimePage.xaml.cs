@@ -32,7 +32,9 @@ public static class OvertimeText
 
     public static LocalText Paid { get; } = new("Paid", "مدفوع");
 
-    public static LocalText PaidHow { get; } = new("asked {0} · approved {1}", "مطلوب {0} · موافق {1}");
+    public static LocalText AskedValue { get; } = new("asked {0}", "مطلوب {0}");
+
+    public static LocalText ApprovedValue { get; } = new("approved {0}", "موافق {0}");
 
     public static LocalText StateRequested { get; } = new("Asked, not worked yet", "مطلوب ولم يُعمل بعد");
 
@@ -203,7 +205,7 @@ public partial class OvertimePage : PageView
             .OrderByDescending(r => r.Date).ThenBy(r => r.From)
             .Select(r => new RequestRowView(
                 r,
-                DateText.ShortDate(r.Date, language),
+                HrFormat.DayMonth(r.Date, language),
                 HrText.DayName(r.Date.DayOfWeek).For(language),
                 r.StaffName,
                 NameFlow(r.StaffName),
@@ -231,20 +233,35 @@ public partial class OvertimePage : PageView
         var approved = o.ApprovedAt is not null;
         return new OvertimeRowView(
             o,
-            DateText.ShortDate(o.Date, language),
+            HrFormat.DayMonth(o.Date, language),
             HrText.DayName(o.Date.DayOfWeek).For(language),
             o.StaffName,
             NameFlow(o.StaffName),
             o.ShiftStart is { } s && o.ShiftEnd is { } e ? HrFormat.TimeRange(s, e, language) : HrText.DayOff.For(language),
             HrFormat.MinutesOrDash(o.RecordedMinutes, language),
             HrFormat.MinutesOrDash(o.PaidMinutes, language),
-            BidiText.FixNumbers(
-                OvertimeText.PaidHow.Format(language, HrFormat.MinutesOrDash(o.RequestedMinutes, language), HrFormat.MinutesOrDash(o.ApprovedMinutes, language)),
-                language),
+            PaidHow(o, language),
             text.For(language),
             tone,
             o.RecordedMinutes > 0 && !approved && o.UnpaidMinutes > 0 ? Visibility.Visible : Visibility.Collapsed,
             approved ? Visibility.Visible : Visibility.Collapsed);
+    }
+
+    /// <summary>"asked 2 h · approved 20 min": the parts that are not 0.</summary>
+    private static string PaidHow(OvertimeDayDto o, AppLanguage language)
+    {
+        var parts = new List<string>();
+        if (o.RequestedMinutes > 0)
+        {
+            parts.Add(OvertimeText.AskedValue.Format(language, HrFormat.Minutes(o.RequestedMinutes, language)));
+        }
+
+        if (o.ApprovedMinutes > 0)
+        {
+            parts.Add(OvertimeText.ApprovedValue.Format(language, HrFormat.Minutes(o.ApprovedMinutes, language)));
+        }
+
+        return BidiText.FixNumbers(string.Join(" · ", parts), language);
     }
 
     private async Task NewRequestAsync()

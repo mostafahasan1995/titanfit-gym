@@ -40,6 +40,29 @@ public static class HrFormat
     public static string TimeRange(TimeOnly start, TimeOnly end, AppLanguage language) =>
         BidiText.FixNumbers($"{Time(start)}–{Time(end)}", language);
 
+    /// <summary>A compact time for the week grid: "7", "17:30" (whole hours without minutes).</summary>
+    public static string ShortTime(TimeOnly time) =>
+        time.Minute == 0 ? time.Hour.ToString(CultureInfo.InvariantCulture) : time.ToString("H:mm", CultureInfo.InvariantCulture);
+
+    /// <summary>"7–12", "12–17:30" (the week grid; in Arabic each time keeps its order).</summary>
+    public static string ShortRange(TimeOnly start, TimeOnly end, AppLanguage language) =>
+        BidiText.FixNumbers($"{ShortTime(start)}–{ShortTime(end)}", language);
+
+    /// <summary>"15 Nov" / "15 تشرين الثاني" (a day without its year, in tables).</summary>
+    public static string DayMonth(DateOnly day, AppLanguage language)
+    {
+        var date = DateText.ShortDate(day, language);
+        var year = day.Year.ToString(CultureInfo.InvariantCulture);
+        return date.EndsWith(year, StringComparison.Ordinal) ? date[..^year.Length].TrimEnd() : date;
+    }
+
+    /// <summary>"15 Nov · 07:40": the local day (without its year) and time of a UTC moment.</summary>
+    public static string DayMonthTime(DateTime utc, AppLanguage language)
+    {
+        var local = utc.ToLocalTime();
+        return DayMonth(DateOnly.FromDateTime(local), language) + " · " + local.ToString("HH:mm", CultureInfo.InvariantCulture);
+    }
+
     /// <summary>The local time of a UTC punch: "07:02".</summary>
     public static string LocalTime(DateTime utc) => DateText.Time(utc);
 
@@ -63,7 +86,7 @@ public static class HrFormat
     public static string PositionOf(EmployeeDto employee, AppLanguage language) =>
         employee.PositionId is null ? HrText.NoPosition.For(language) : Name(employee.PositionNameEn, employee.PositionNameAr, language);
 
-    /// <summary>"Staff – morning · 07:00–15:00 · Day off: Friday", or "No shift set".</summary>
+    /// <summary>"Staff – morning" and on the next line "07:00–15:00", or "No shift set".</summary>
     public static string ShiftOf(EmployeeDto employee, AppLanguage language)
     {
         if (employee.ShiftId is null)
@@ -72,7 +95,7 @@ public static class HrFormat
         }
 
         var name = Name(employee.ShiftNameEn, employee.ShiftNameAr, language);
-        return employee.ShiftStart is { } start && employee.ShiftEnd is { } end ? name + " · " + TimeRange(start, end, language) : name;
+        return employee.ShiftStart is { } start && employee.ShiftEnd is { } end ? name + "\n" + TimeRange(start, end, language) : name;
     }
 
     /// <summary>"Friday" or "None".</summary>
@@ -118,14 +141,7 @@ public static class HrFormat
         [DayOfWeek.Saturday, DayOfWeek.Sunday, DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday, DayOfWeek.Thursday, DayOfWeek.Friday];
 
     /// <summary>"Sat 5 Dec" / "سبت 5 كانون الأول" (the column head of the week).</summary>
-    public static string DayHead(DateOnly day, AppLanguage language)
-    {
-        var date = DateText.ShortDate(day, language);
-        var withoutYear = date.EndsWith(day.Year.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
-            ? date[..^day.Year.ToString(CultureInfo.InvariantCulture).Length].TrimEnd()
-            : date;
-        return HrText.DayShort(day.DayOfWeek).For(language) + " " + withoutYear;
-    }
+    public static string DayHead(DateOnly day, AppLanguage language) => HrText.DayShort(day.DayOfWeek).For(language) + " " + DayMonth(day, language);
 
     /// <summary>"5 – 11 Dec 2026" style: the first and the last day of a range.</summary>
     public static string DateRange(DateOnly from, DateOnly to, AppLanguage language) =>

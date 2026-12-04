@@ -33,11 +33,11 @@ public static class ScheduleText
 
     public static LocalText OnLeave { get; } = new("On leave this day: {0}", "في إجازة هذا اليوم: {0}");
 
-    public static LocalText KeepWeekly { get; } = new("As the weekly plan", "حسب الخطة الأسبوعية");
+    public static LocalText KeepWeekly { get; } = new("Weekly plan", "الخطة الأسبوعية");
 
-    public static LocalText OtherShift { get; } = new("Another shift this day", "وردية أخرى هذا اليوم");
+    public static LocalText OtherShift { get; } = new("Another shift", "وردية أخرى");
 
-    public static LocalText DayOffThisDay { get; } = new("Day off this day", "عطلة هذا اليوم");
+    public static LocalText DayOffThisDay { get; } = new("Day off", "عطلة");
 
     public static LocalText ShiftRequired { get; } = new("Choose the shift.", "اختر الوردية.");
 
@@ -227,10 +227,15 @@ public partial class SchedulePage : PageView
         sub.FontSize = 11;
         var button = new Button { Tag = day, Content = new StackPanel { Children = { main, sub } } };
         button.SetResourceReference(StyleProperty, "ScheduleCell");
+        // Compact times ("7–12", "17:30–23"): the group heading has the shift's name and its full times.
+        var times = day.Start is { } s && day.End is { } e ? HrFormat.ShortRange(s, e, language) : HrFormat.Name(day.ShiftNameEn, day.ShiftNameAr, language);
+        button.ToolTip = day.Start is { } start && day.End is { } end
+            ? HrFormat.Name(day.ShiftNameEn, day.ShiftNameAr, language) + " · " + HrFormat.TimeRange(start, end, language)
+            : null;
         if (day.Leave is { } leave)
         {
             main.Text = HrText.LeaveName(leave).For(language);
-            sub.Text = day.Start is { } s && day.End is { } e ? HrFormat.TimeRange(s, e, language) : "";
+            sub.Text = day.ShiftId is null ? "" : times;
             button.SetResourceReference(BackgroundProperty, "Brush.GoldSoft");
             button.SetResourceReference(BorderBrushProperty, "Brush.GoldLine");
         }
@@ -242,17 +247,18 @@ public partial class SchedulePage : PageView
         }
         else
         {
-            main.Text = day.Start is { } s && day.End is { } e ? HrFormat.TimeRange(s, e, language) : HrFormat.Name(day.ShiftNameEn, day.ShiftNameAr, language);
-            sub.Text = HrFormat.Name(day.ShiftNameEn, day.ShiftNameAr, language);
+            main.Text = times;
+            sub.Visibility = Visibility.Collapsed;
         }
 
         if (day.IsOverride)
         {
             button.SetResourceReference(BorderBrushProperty, "Brush.Accent");
             button.BorderThickness = new Thickness(2);
+            sub.Visibility = Visibility.Visible;
             sub.Text = string.IsNullOrWhiteSpace(day.Note) ? ScheduleText.Changed.For(language) : day.Note;
             sub.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Accent");
-            button.ToolTip = day.Note;
+            button.ToolTip = string.IsNullOrWhiteSpace(day.Note) ? button.ToolTip : day.Note;
         }
 
         if (day.Date == Today)
@@ -273,9 +279,8 @@ public partial class SchedulePage : PageView
         var language = Context.Language;
         var employee = employees.FirstOrDefault(e => e.Staff.Id == day.StaffId);
         var weekly = employee is null ? null : WeeklyPlan(employee, day.Date, language);
-        var keep = new RadioButton { Content = ScheduleText.KeepWeekly.For(language), GroupName = "ScheduleDay", Margin = new Thickness(0, 0, 0, 8) };
-        var other = new RadioButton { Content = ScheduleText.OtherShift.For(language), GroupName = "ScheduleDay", Margin = new Thickness(0, 0, 0, 8) };
-        var off = new RadioButton { Content = ScheduleText.DayOffThisDay.For(language), GroupName = "ScheduleDay" };
+        var (choices, options) = HrForms.Segmented("ScheduleDay", ScheduleText.KeepWeekly, ScheduleText.OtherShift, ScheduleText.DayOffThisDay);
+        var (keep, other, off) = (options[0], options[1], options[2]);
         var active = shifts.Where(s => s.IsActive || s.Id == day.ShiftId).ToList();
         var group = employee?.ShiftId is { } weeklyShift ? shifts.FirstOrDefault(s => s.Id == weeklyShift)?.Group : null;
         var shift = Forms.Pick(
@@ -302,10 +307,6 @@ public partial class SchedulePage : PageView
         off.Checked += (_, _) => Update();
         Update();
 
-        var choices = new StackPanel();
-        choices.Children.Add(keep);
-        choices.Children.Add(other);
-        choices.Children.Add(off);
         var parts = new List<UIElement>();
         if (weekly is not null)
         {
