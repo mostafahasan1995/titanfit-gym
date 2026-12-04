@@ -28,7 +28,8 @@ public sealed record CreateStaffRequest(
 
 /// <summary>
 /// An empty <see cref="Username"/> removes the login. With a <see cref="PositionId"/> (H1) the staff type is the
-/// position's; null keeps the position he has.
+/// position's; null keeps the position he has. <see cref="EndedOn"/> (H1): his last day when given; otherwise making him
+/// inactive ends his employment today (unless a last day was set), and making him active again clears it.
 /// </summary>
 public sealed record UpdateStaffRequest(
     string FullName,
@@ -37,7 +38,8 @@ public sealed record UpdateStaffRequest(
     string? Phone = null,
     string? Username = null,
     StaffRole? Role = null,
-    int? PositionId = null);
+    int? PositionId = null,
+    DateOnly? EndedOn = null);
 
 public sealed record ResetPasswordRequest(string NewPassword);
 

@@ -347,6 +347,36 @@ public sealed class HrFlowTests(ApiFactory fx) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task A_staff_member_made_active_again_works_on_his_position_and_shift_and_a_given_last_day_wins()
+    {
+        var admin = await fx.AdminAsync();
+        var (staffId, code) = await NewEmployeeAsync(admin, PositionCodes.Barista, "Back");
+        var before = await admin.GetEmployeeAsync(staffId);
+        fx.Time.Set(At(10, 19, 9)); // Monday 19 October
+        await admin.UpdateStaffAsync(staffId, new UpdateStaffRequest(before.Staff.FullName, before.Staff.Type, IsActive: false));
+        Assert.Equal(new DateOnly(2026, 10, 19), (await admin.GetEmployeeAsync(staffId)).EndedOn);
+
+        // Ticked active again two days later without a last day: no hidden end date, the same position and shift.
+        fx.Time.Set(At(10, 21, 6));
+        var back = await admin.UpdateStaffAsync(staffId, new UpdateStaffRequest(before.Staff.FullName, before.Staff.Type, IsActive: true));
+        var employee = await admin.GetEmployeeAsync(staffId);
+        Assert.True(back.IsActive);
+        Assert.Equal((null, before.PositionId, before.ShiftId, before.DayOff), (employee.EndedOn, employee.PositionId, employee.ShiftId, employee.DayOff));
+        await PunchAtAsync(admin, code, At(10, 21, 7, 10));
+        fx.Time.Set(At(10, 21, 9));
+        var today = Assert.Single(await admin.GetAttendanceDaysAsync(new DateOnly(2026, 10, 21), new DateOnly(2026, 10, 21), staffId));
+        Assert.Equal((AttendanceDayStatus.Present, before.ShiftStart, 10), (today.Status, today.ShiftStart, today.LateMinutes));
+        Assert.Contains((await admin.GetPayrollAsync(2026, 10)).Lines, l => l.StaffId == staffId && l.PositionId == before.PositionId);
+
+        // A last day given in the request wins, made inactive or active.
+        await admin.UpdateStaffAsync(staffId, new UpdateStaffRequest(before.Staff.FullName, before.Staff.Type, IsActive: false, EndedOn: new DateOnly(2026, 10, 30)));
+        Assert.Equal(new DateOnly(2026, 10, 30), (await admin.GetEmployeeAsync(staffId)).EndedOn);
+        await admin.UpdateStaffAsync(staffId, new UpdateStaffRequest(before.Staff.FullName, before.Staff.Type, IsActive: true, EndedOn: new DateOnly(2026, 12, 31)));
+        Assert.Equal(new DateOnly(2026, 12, 31), (await admin.GetEmployeeAsync(staffId)).EndedOn);
+        fx.Time.Set(TestTimeProvider.DefaultStart);
+    }
+
+    [Fact]
     public async Task Two_scans_at_the_same_moment_record_one_punch()
     {
         var admin = await fx.AdminAsync();
