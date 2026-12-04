@@ -1,7 +1,7 @@
 using System.Text;
 using System.Windows.Input;
 
-namespace Gym.Reception.Logic;
+namespace Gym.UI.Hardware;
 
 /// <summary>
 /// Tells a USB barcode scanner in keyboard (HID, "keyboard wedge") mode from a person typing. A scanner types its whole

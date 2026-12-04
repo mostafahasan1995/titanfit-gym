@@ -42,6 +42,9 @@ public interface ILiveConnection : IAsyncDisposable
     /// <summary>Data changed on the server (any write): a station pulls the changes into its local database.</summary>
     event Action<SyncChangedEvent>? SyncChanged;
 
+    /// <summary>A staff member punched in or out at an attendance kiosk (H1).</summary>
+    event Action<PunchDto>? StaffPunched;
+
     /// <summary>Raised when <see cref="Status"/> changes.</summary>
     event Action<LiveStatus>? StatusChanged;
 

@@ -22,7 +22,8 @@ public sealed record MemberDto(
     SubscriptionStatusDto? Membership,
     SubscriptionStatusDto? PrivateService,
     DateTime CreatedAt,
-    long Version = 0);
+    long Version = 0,
+    int FingerprintCount = 0);
 
 public sealed record MemberSummary(
     Guid Id,

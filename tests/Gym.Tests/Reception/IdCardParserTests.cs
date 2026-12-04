@@ -1,4 +1,4 @@
-using Gym.Reception.Logic;
+using Gym.UI.Hardware;
 using static Gym.Tests.Domain.Dates;
 
 namespace Gym.Tests.Reception;

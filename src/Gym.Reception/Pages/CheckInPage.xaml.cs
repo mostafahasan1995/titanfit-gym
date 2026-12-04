@@ -14,6 +14,7 @@ using Gym.Reception.Logic;
 using Gym.Reception.Views;
 using Gym.UI;
 using Gym.UI.Controls;
+using Gym.UI.Hardware;
 using Gym.UI.Shell;
 
 namespace Gym.Reception.Pages;

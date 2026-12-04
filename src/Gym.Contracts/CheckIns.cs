@@ -1,7 +1,10 @@
 namespace Gym.Contracts;
 
-/// <summary>Give either the scanned QR <see cref="Code"/> or the typed <see cref="MemberNo"/>.</summary>
-public sealed record CheckInRequest(string Station, string? Code = null, int? MemberNo = null);
+/// <summary>
+/// Give the scanned QR <see cref="Code"/>, the typed <see cref="MemberNo"/>, or the <see cref="FingerprintId"/> of the
+/// member's fingerprint the PC matched (H1).
+/// </summary>
+public sealed record CheckInRequest(string Station, string? Code = null, int? MemberNo = null, long? FingerprintId = null);
 
 public sealed record CheckInResultDto(
     long Id,

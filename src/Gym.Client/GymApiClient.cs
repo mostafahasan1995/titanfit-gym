@@ -306,6 +306,244 @@ public sealed class GymApiClient(HttpClient http) : IGymApi, ISyncTransport
     public Task<IReadOnlyList<MemberChangeDto>> GetMemberChangesAsync(Guid memberId, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<MemberChangeDto>>($"api/members/{memberId}/changes", ct);
 
+    // HR, attendance and finance (H1)
+
+    public Task<HrSettingsDto> GetHrSettingsAsync(CancellationToken ct = default) => GetAsync<HrSettingsDto>("api/hr/settings", ct);
+
+    public Task<HrSettingsDto> UpdateHrSettingsAsync(HrSettingsDto settings, CancellationToken ct = default) =>
+        SendAsync<HrSettingsDto>(HttpMethod.Put, "api/hr/settings", settings, ct);
+
+    public Task<IReadOnlyList<PositionDto>> GetPositionsAsync(bool includeInactive = false, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<PositionDto>>("api/positions" + Query(("includeInactive", includeInactive)), ct);
+
+    public Task<PositionDto> CreatePositionAsync(SavePositionRequest request, CancellationToken ct = default) =>
+        PostAsync<PositionDto>("api/positions", request, ct);
+
+    public Task<PositionDto> UpdatePositionAsync(int id, SavePositionRequest request, CancellationToken ct = default) =>
+        SendAsync<PositionDto>(HttpMethod.Put, FormattableString.Invariant($"api/positions/{id}"), request, ct);
+
+    public Task<IReadOnlyList<PositionTermsDto>> GetPositionTermsAsync(int positionId, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<PositionTermsDto>>(FormattableString.Invariant($"api/positions/{positionId}/terms"), ct);
+
+    public Task<PositionTermsDto> SetPositionTermsAsync(int positionId, SetPositionTermsRequest request, CancellationToken ct = default) =>
+        PostAsync<PositionTermsDto>(FormattableString.Invariant($"api/positions/{positionId}/terms"), request, ct);
+
+    public Task<IReadOnlyList<WorkShiftDto>> GetWorkShiftsAsync(bool includeInactive = false, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<WorkShiftDto>>("api/work-shifts" + Query(("includeInactive", includeInactive)), ct);
+
+    public Task<WorkShiftDto> CreateWorkShiftAsync(SaveWorkShiftRequest request, CancellationToken ct = default) =>
+        PostAsync<WorkShiftDto>("api/work-shifts", request, ct);
+
+    public Task<WorkShiftDto> UpdateWorkShiftAsync(int id, SaveWorkShiftRequest request, CancellationToken ct = default) =>
+        SendAsync<WorkShiftDto>(HttpMethod.Put, FormattableString.Invariant($"api/work-shifts/{id}"), request, ct);
+
+    public Task<IReadOnlyList<EmployeeDto>> GetEmployeesAsync(bool includeInactive = true, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<EmployeeDto>>("api/staff/hr" + Query(("includeInactive", includeInactive)), ct);
+
+    public Task<EmployeeDto> GetEmployeeAsync(int staffId, CancellationToken ct = default) =>
+        GetAsync<EmployeeDto>(FormattableString.Invariant($"api/staff/{staffId}/hr"), ct);
+
+    public Task<EmployeeDto> UpdateEmploymentAsync(int staffId, UpdateEmploymentRequest request, CancellationToken ct = default) =>
+        SendAsync<EmployeeDto>(HttpMethod.Put, FormattableString.Invariant($"api/staff/{staffId}/hr"), request, ct);
+
+    public Task<EmployeeDto> SetStaffPayAsync(int staffId, SaveStaffPayRequest request, CancellationToken ct = default) =>
+        SendAsync<EmployeeDto>(HttpMethod.Put, FormattableString.Invariant($"api/staff/{staffId}/pay"), request, ct);
+
+    public async Task<AttendanceCardDto?> GetAttendanceCardAsync(int staffId, CancellationToken ct = default)
+    {
+        try
+        {
+            return await GetAsync<AttendanceCardDto>(FormattableString.Invariant($"api/staff/{staffId}/attendance-card"), ct).ConfigureAwait(false);
+        }
+        catch (GymApiException e) when (e.StatusCode == HttpStatusCode.NotFound && e.Code == "no_attendance_card")
+        {
+            return null;
+        }
+    }
+
+    public Task<AttendanceCardDto> IssueAttendanceCardAsync(int staffId, CancellationToken ct = default) =>
+        PostAsync<AttendanceCardDto>(FormattableString.Invariant($"api/staff/{staffId}/attendance-card"), null, ct);
+
+    public Task<IReadOnlyList<ScheduleDayDto>> GetScheduleAsync(DateOnly from, DateOnly to, int? staffId = null, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<ScheduleDayDto>>("api/schedule" + Query(("from", from), ("to", to), ("staffId", staffId)), ct);
+
+    public Task<ScheduleDayDto> SetScheduleDayAsync(int staffId, DateOnly date, SetScheduleDayRequest request, CancellationToken ct = default) =>
+        SendAsync<ScheduleDayDto>(HttpMethod.Put, StaffDay("api/schedule", staffId, date), request, ct);
+
+    public Task ClearScheduleDayAsync(int staffId, DateOnly date, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, StaffDay("api/schedule", staffId, date), null, ct);
+
+    public Task<PunchResultDto> PunchAsync(PunchRequest request, CancellationToken ct = default) =>
+        PostAsync<PunchResultDto>("api/attendance/punches", request, ct);
+
+    public Task<AttendanceTodayDto> GetAttendanceTodayAsync(CancellationToken ct = default) => GetAsync<AttendanceTodayDto>("api/attendance/today", ct);
+
+    public Task<IReadOnlyList<PunchDto>> GetPunchesAsync(DateOnly from, DateOnly to, int? staffId = null, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<PunchDto>>("api/attendance/punches" + Query(("from", from), ("to", to), ("staffId", staffId)), ct);
+
+    public Task<IReadOnlyList<AttendanceDayDto>> GetAttendanceDaysAsync(
+        DateOnly from, DateOnly to, int? staffId = null, bool issuesOnly = false, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<AttendanceDayDto>>(
+            "api/attendance/days" + Query(("from", from), ("to", to), ("staffId", staffId), ("issuesOnly", issuesOnly)), ct);
+
+    public Task<AttendanceMonthDto> GetAttendanceMonthAsync(int year, int month, CancellationToken ct = default) =>
+        GetAsync<AttendanceMonthDto>(FormattableString.Invariant($"api/attendance/months/{year}/{month}"), ct);
+
+    public Task<PunchDto> AddManualPunchAsync(ManualPunchRequest request, CancellationToken ct = default) =>
+        PostAsync<PunchDto>("api/attendance/punches/manual", request, ct);
+
+    public Task<PunchDto> MovePunchAsync(long id, MovePunchRequest request, CancellationToken ct = default) =>
+        SendAsync<PunchDto>(HttpMethod.Put, FormattableString.Invariant($"api/attendance/punches/{id}"), request, ct);
+
+    public Task VoidPunchAsync(long id, VoidPunchRequest request, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Post, FormattableString.Invariant($"api/attendance/punches/{id}/void"), request, ct);
+
+    public Task<IReadOnlyList<PunchCorrectionDto>> GetPunchCorrectionsAsync(
+        DateOnly? from = null, DateOnly? to = null, int? staffId = null, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<PunchCorrectionDto>>("api/attendance/corrections" + Query(("from", from), ("to", to), ("staffId", staffId)), ct);
+
+    public Task<PunchResultDto> KioskPunchAsync(PunchRequest request, CancellationToken ct = default) =>
+        PostAsync<PunchResultDto>("api/attendance/kiosk/punch", request, ct);
+
+    public Task<AttendanceTodayDto> GetKioskTodayAsync(CancellationToken ct = default) => GetAsync<AttendanceTodayDto>("api/attendance/kiosk/today", ct);
+
+    public Task<IReadOnlyList<FingerprintTemplateDto>> GetKioskFingerprintsAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<FingerprintTemplateDto>>("api/attendance/kiosk/fingerprints", ct);
+
+    public Task<IReadOnlyList<OvertimeDayDto>> GetOvertimeAsync(DateOnly from, DateOnly to, int? staffId = null, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<OvertimeDayDto>>("api/overtime" + Query(("from", from), ("to", to), ("staffId", staffId)), ct);
+
+    public Task<OvertimeRequestDto> CreateOvertimeRequestAsync(CreateOvertimeRequest request, CancellationToken ct = default) =>
+        PostAsync<OvertimeRequestDto>("api/overtime/requests", request, ct);
+
+    public Task DeleteOvertimeRequestAsync(int id, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, FormattableString.Invariant($"api/overtime/requests/{id}"), null, ct);
+
+    public Task<OvertimeDayDto> ApproveOvertimeAsync(int staffId, DateOnly date, ApproveOvertimeRequest request, CancellationToken ct = default) =>
+        SendAsync<OvertimeDayDto>(HttpMethod.Put, StaffDay("api/overtime/approvals", staffId, date), request, ct);
+
+    public Task RemoveOvertimeApprovalAsync(int staffId, DateOnly date, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, StaffDay("api/overtime/approvals", staffId, date), null, ct);
+
+    public Task<IReadOnlyList<LeaveDto>> GetLeavesAsync(DateOnly? from = null, DateOnly? to = null, int? staffId = null, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<LeaveDto>>("api/leaves" + Query(("from", from), ("to", to), ("staffId", staffId)), ct);
+
+    public Task<LeaveDto> CreateLeaveAsync(SaveLeaveRequest request, CancellationToken ct = default) => PostAsync<LeaveDto>("api/leaves", request, ct);
+
+    public Task<LeaveDto> UpdateLeaveAsync(int id, SaveLeaveRequest request, CancellationToken ct = default) =>
+        SendAsync<LeaveDto>(HttpMethod.Put, FormattableString.Invariant($"api/leaves/{id}"), request, ct);
+
+    public Task DeleteLeaveAsync(int id, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, FormattableString.Invariant($"api/leaves/{id}"), null, ct);
+
+    public async Task UploadLeaveAttachmentAsync(int id, byte[] image, string contentType, CancellationToken ct = default)
+    {
+        using var content = new ByteArrayContent(image);
+        content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        using var response = await SendCoreAsync(HttpMethod.Put, FormattableString.Invariant($"api/leaves/{id}/attachment"), content, ct).ConfigureAwait(false);
+    }
+
+    public async Task<byte[]?> GetLeaveAttachmentAsync(int id, CancellationToken ct = default)
+    {
+        try
+        {
+            return await GetBytesAsync(FormattableString.Invariant($"api/leaves/{id}/attachment"), ct).ConfigureAwait(false);
+        }
+        catch (GymApiException e) when (e.StatusCode == HttpStatusCode.NotFound && e.Code == "no_attachment")
+        {
+            return null;
+        }
+    }
+
+    public Task<IReadOnlyList<LeaveBalanceDto>> GetLeaveBalancesAsync(int year, int? staffId = null, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<LeaveBalanceDto>>("api/leaves/balances" + Query(("year", year), ("staffId", staffId)), ct);
+
+    public Task<IReadOnlyList<AbsenceDto>> GetAbsencesAsync(DateOnly from, DateOnly to, int? staffId = null, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<AbsenceDto>>("api/absences" + Query(("from", from), ("to", to), ("staffId", staffId)), ct);
+
+    public Task<AbsenceDto> SetAbsenceJustificationAsync(int staffId, DateOnly date, JustifyAbsenceRequest request, CancellationToken ct = default) =>
+        SendAsync<AbsenceDto>(HttpMethod.Put, StaffDay("api/absences", staffId, date), request, ct);
+
+    public Task<IReadOnlyList<PenaltyDto>> GetPenaltiesAsync(int? staffId = null, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<PenaltyDto>>("api/penalties" + Query(("staffId", staffId)), ct);
+
+    public Task<IReadOnlyList<PenaltyStatusDto>> GetPenaltyOverviewAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<PenaltyStatusDto>>("api/penalties/overview", ct);
+
+    public Task<PenaltyDto> CreatePenaltyAsync(CreatePenaltyRequest request, CancellationToken ct = default) =>
+        PostAsync<PenaltyDto>("api/penalties", request, ct);
+
+    public Task DeletePenaltyAsync(int id, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, FormattableString.Invariant($"api/penalties/{id}"), null, ct);
+
+    public Task<IReadOnlyList<PayAdjustmentDto>> GetPayAdjustmentsAsync(int year, int month, int? staffId = null, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<PayAdjustmentDto>>("api/pay-adjustments" + Query(("year", year), ("month", month), ("staffId", staffId)), ct);
+
+    public Task<PayAdjustmentDto> CreatePayAdjustmentAsync(SavePayAdjustmentRequest request, CancellationToken ct = default) =>
+        PostAsync<PayAdjustmentDto>("api/pay-adjustments", request, ct);
+
+    public Task DeletePayAdjustmentAsync(int id, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, FormattableString.Invariant($"api/pay-adjustments/{id}"), null, ct);
+
+    public Task<IReadOnlyList<PayrollSummaryDto>> GetPayrollsAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<PayrollSummaryDto>>("api/payroll", ct);
+
+    public Task<PayrollDto> GetPayrollAsync(int year, int month, CancellationToken ct = default) =>
+        GetAsync<PayrollDto>(FormattableString.Invariant($"api/payroll/{year}/{month}"), ct);
+
+    public Task<PayrollDto> PayPayrollAsync(int year, int month, PayPayrollRequest request, CancellationToken ct = default) =>
+        PostAsync<PayrollDto>(FormattableString.Invariant($"api/payroll/{year}/{month}/pay"), request, ct);
+
+    public Task<PayslipDto> GetPayslipAsync(int year, int month, int staffId, CancellationToken ct = default) =>
+        GetAsync<PayslipDto>(FormattableString.Invariant($"api/payroll/{year}/{month}/staff/{staffId}"), ct);
+
+    public Task<IReadOnlyList<ExpenseCategoryDto>> GetExpenseCategoriesAsync(bool includeInactive = false, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<ExpenseCategoryDto>>("api/expense-categories" + Query(("includeInactive", includeInactive)), ct);
+
+    public Task<ExpenseCategoryDto> CreateExpenseCategoryAsync(SaveExpenseCategoryRequest request, CancellationToken ct = default) =>
+        PostAsync<ExpenseCategoryDto>("api/expense-categories", request, ct);
+
+    public Task<ExpenseCategoryDto> UpdateExpenseCategoryAsync(int id, SaveExpenseCategoryRequest request, CancellationToken ct = default) =>
+        SendAsync<ExpenseCategoryDto>(HttpMethod.Put, FormattableString.Invariant($"api/expense-categories/{id}"), request, ct);
+
+    public Task<IReadOnlyList<ExpenseDto>> GetExpensesAsync(DateOnly from, DateOnly to, int? categoryId = null, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<ExpenseDto>>("api/expenses" + Query(("from", from), ("to", to), ("categoryId", categoryId)), ct);
+
+    public Task<ExpenseDto> CreateExpenseAsync(SaveExpenseRequest request, CancellationToken ct = default) => PostAsync<ExpenseDto>("api/expenses", request, ct);
+
+    public Task<ExpenseDto> UpdateExpenseAsync(long id, SaveExpenseRequest request, CancellationToken ct = default) =>
+        SendAsync<ExpenseDto>(HttpMethod.Put, FormattableString.Invariant($"api/expenses/{id}"), request, ct);
+
+    public Task DeleteExpenseAsync(long id, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, FormattableString.Invariant($"api/expenses/{id}"), null, ct);
+
+    public Task<ProfitReportDto> GetProfitReportAsync(DateOnly from, DateOnly to, CancellationToken ct = default) =>
+        GetAsync<ProfitReportDto>("api/reports/profit" + Query(("from", from), ("to", to)), ct);
+
+    public Task<IReadOnlyList<PermissionDto>> GetPermissionsAsync(CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<PermissionDto>>("api/permissions", ct);
+
+    public Task<IReadOnlyList<PermissionDto>> SetPermissionsAsync(SetPermissionsRequest request, CancellationToken ct = default) =>
+        SendAsync<IReadOnlyList<PermissionDto>>(HttpMethod.Put, "api/permissions", request, ct);
+
+    public Task<IReadOnlyList<FingerprintDto>> GetStaffFingerprintsAsync(int staffId, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<FingerprintDto>>(FormattableString.Invariant($"api/staff/{staffId}/fingerprints"), ct);
+
+    public Task<FingerprintDto> EnrollStaffFingerprintAsync(int staffId, EnrollFingerprintRequest request, CancellationToken ct = default) =>
+        PostAsync<FingerprintDto>(FormattableString.Invariant($"api/staff/{staffId}/fingerprints"), request, ct);
+
+    public Task<IReadOnlyList<FingerprintDto>> GetMemberFingerprintsAsync(Guid memberId, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<FingerprintDto>>($"api/members/{memberId}/fingerprints", ct);
+
+    public Task<FingerprintDto> EnrollMemberFingerprintAsync(Guid memberId, EnrollFingerprintRequest request, CancellationToken ct = default) =>
+        PostAsync<FingerprintDto>($"api/members/{memberId}/fingerprints", request, ct);
+
+    public Task DeleteFingerprintAsync(long id, CancellationToken ct = default) =>
+        SendAsync(HttpMethod.Delete, FormattableString.Invariant($"api/fingerprints/{id}"), null, ct);
+
+    public Task<IReadOnlyList<FingerprintTemplateDto>> GetFingerprintTemplatesAsync(FingerprintOwner owner, CancellationToken ct = default) =>
+        GetAsync<IReadOnlyList<FingerprintTemplateDto>>("api/fingerprints/templates" + Query(("owner", owner)), ct);
+
     // Sync (stations)
 
     public Task<SyncChangesDto> GetSyncChangesAsync(string scope, long since, int limit, CancellationToken ct = default) =>
@@ -363,6 +601,10 @@ public sealed class GymApiClient(HttpClient http) : IGymApi, ISyncTransport
 
         throw error;
     }
+
+    /// <summary><c>{prefix}/{staffId}/{yyyy-MM-dd}</c>.</summary>
+    private static string StaffDay(string prefix, int staffId, DateOnly date) =>
+        string.Create(CultureInfo.InvariantCulture, $"{prefix}/{staffId}/{date:yyyy-MM-dd}");
 
     private static bool IsLoginUrl(string url) =>
         url.StartsWith("api/auth/login", StringComparison.OrdinalIgnoreCase)

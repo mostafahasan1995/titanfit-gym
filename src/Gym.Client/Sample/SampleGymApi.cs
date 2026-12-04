@@ -8,7 +8,8 @@ namespace Gym.Client.Sample;
 /// <summary>
 /// An in-memory <see cref="IGymApi"/> with realistic sample data (members in every status, plans, staff and ratings,
 /// private trainers with clients, products in the 4 categories with stock and low-stock items, sales, shifts,
-/// check-ins). Used by the smoke screenshots so CI renders real screens without a server.
+/// check-ins; HR, attendance, payroll and expenses, see <c>SampleGymApi.Hr.cs</c>). Used by the smoke screenshots so CI
+/// renders real screens without a server.
 /// <para>
 /// Reads follow the server's rules (status from <see cref="SubscriptionRules.GetStatus"/>, stock = sum of movements).
 /// Writes change the data in memory and publish the live events to <see cref="Live"/>. Roles are not checked.
@@ -282,10 +283,14 @@ public sealed partial class SampleGymApi : IGymApi
     public Task<CheckInResultDto> CheckInAtAsync(CheckInRequest request, DateTime utc)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var row = request.Code is { Length: > 0 } code
+        var row = request.FingerprintId is { } fingerprintId
+            ? fingerprints.FirstOrDefault(f => f.Id == fingerprintId)?.MemberId is { } owner ? members.FirstOrDefault(m => m.Id == owner) : null
+            : request.Code is { Length: > 0 } code
             ? members.FirstOrDefault(m => m.QrCode == code)
             : members.FirstOrDefault(m => m.MemberNo == request.MemberNo);
-        var method = request.Code is { Length: > 0 } ? CheckInMethod.QrCode : CheckInMethod.MemberNo;
+        var method = request.FingerprintId is not null ? CheckInMethod.Fingerprint
+            : request.Code is { Length: > 0 } ? CheckInMethod.QrCode
+            : CheckInMethod.MemberNo;
         var result = NewCheckIn(row, DateTime.SpecifyKind(utc, DateTimeKind.Utc), request.Station, method);
         if (result.Admitted)
         {
@@ -410,10 +415,12 @@ public sealed partial class SampleGymApi : IGymApi
         ArgumentNullException.ThrowIfNull(request);
         CheckUsername(request.Username, null);
         var hasLogin = !string.IsNullOrWhiteSpace(request.Username);
+        var position = request.PositionId is { } positionId ? Position(positionId) : null;
         var created = new StaffDto(
-            NextId(), request.FullName, request.Phone, request.Type, true, hasLogin ? request.Username : null,
-            hasLogin ? request.Role : null, hasLogin, DateTime.UtcNow, null);
+            NextId(), request.FullName, request.Phone, position?.StaffType ?? request.Type, true, hasLogin ? request.Username : null,
+            hasLogin ? request.Role : null, hasLogin, DateTime.UtcNow, null, position?.Id);
         staff.Add(created);
+        employees[created.Id] = new EmployeeRow { StaffId = created.Id, PositionId = position?.Id, HiredOn = Today };
         if (hasLogin && request.Password is { } password)
         {
             passwords[created.Id] = password;
@@ -428,10 +435,17 @@ public sealed partial class SampleGymApi : IGymApi
         var old = Staff(id);
         CheckUsername(request.Username, id);
         var hasLogin = !string.IsNullOrWhiteSpace(request.Username);
+        var position = request.PositionId is { } positionId ? Position(positionId) : null;
+        if (position is not null)
+        {
+            Employee(id).PositionId = position.Id;
+        }
+
         var updated = old with
         {
             FullName = request.FullName,
-            Type = request.Type,
+            Type = position?.StaffType ?? request.Type,
+            PositionId = position?.Id ?? old.PositionId,
             IsActive = request.IsActive,
             Phone = request.Phone,
             Username = hasLogin ? request.Username : null,
@@ -976,7 +990,8 @@ public sealed partial class SampleGymApi : IGymApi
         m.PrivateTrainerId is { } trainerId ? members.FirstOrDefault(t => t.Id == trainerId)?.FullName : null,
         StatusOf(m.Id, SubscriptionKind.Membership),
         StatusOf(m.Id, SubscriptionKind.PrivateTraining),
-        m.CreatedAt);
+        m.CreatedAt,
+        FingerprintCount: fingerprints.Count(f => f.MemberId == m.Id));
 
     private int StockOf(int productId) => movements.Where(m => m.ProductId == productId).Sum(m => m.Quantity);
 

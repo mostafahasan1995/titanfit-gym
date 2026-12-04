@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Gym.Domain;
 
-namespace Gym.Reception.Logic;
+namespace Gym.UI.Hardware;
 
 /// <summary>
 /// The data of a Syrian ID card (docs/PLAN.md, "ID fields"): first name, father's name, surname, mother's name,

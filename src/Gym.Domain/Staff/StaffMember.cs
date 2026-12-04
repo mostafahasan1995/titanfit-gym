@@ -9,6 +9,9 @@ public enum StaffType
 
     /// <summary>A gym employee who trains members. Usually has no login. Rated monthly by management.</summary>
     ClubTrainer = 3,
+
+    /// <summary>Any other job (cleaning, bar, chef, barista, waiter, supervisor): the position says which (H1).</summary>
+    Other = 4,
 }
 
 /// <summary>What a login may do in the system (the API authorization roles).</summary>

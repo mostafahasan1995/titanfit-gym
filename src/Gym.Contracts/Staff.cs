@@ -10,25 +10,34 @@ public sealed record StaffDto(
     StaffRole? Role,
     bool CanLogIn,
     DateTime CreatedAt,
-    DateTime? LastLoginAt);
+    DateTime? LastLoginAt,
+    int? PositionId = null);
 
-/// <summary>New staff member. The login is optional: leave <see cref="Username"/> empty for none.</summary>
+/// <summary>
+/// New staff member. The login is optional: leave <see cref="Username"/> empty for none. With a
+/// <see cref="PositionId"/> (H1) the staff type is the position's.
+/// </summary>
 public sealed record CreateStaffRequest(
     string FullName,
     StaffType Type,
     string? Phone = null,
     string? Username = null,
     string? Password = null,
-    StaffRole? Role = null);
+    StaffRole? Role = null,
+    int? PositionId = null);
 
-/// <summary>An empty <see cref="Username"/> removes the login.</summary>
+/// <summary>
+/// An empty <see cref="Username"/> removes the login. With a <see cref="PositionId"/> (H1) the staff type is the
+/// position's; null keeps the position he has.
+/// </summary>
 public sealed record UpdateStaffRequest(
     string FullName,
     StaffType Type,
     bool IsActive = true,
     string? Phone = null,
     string? Username = null,
-    StaffRole? Role = null);
+    StaffRole? Role = null,
+    int? PositionId = null);
 
 public sealed record ResetPasswordRequest(string NewPassword);
 

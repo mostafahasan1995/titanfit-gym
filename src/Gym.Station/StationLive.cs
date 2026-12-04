@@ -36,6 +36,18 @@ internal sealed class StationLive : ILiveConnection
         server.SaleCompleted += e => Hold(() => SaleCompleted?.Invoke(e));
         server.SettingsChanged += e => Hold(() => SettingsChanged?.Invoke(e));
         server.ExchangeRateChanged += e => Hold(() => ExchangeRateChanged?.Invoke(e));
+        server.StaffPunched += e =>
+        {
+            // Like a check-in: this PC's own punch is already on its screen.
+            if (!string.IsNullOrEmpty(e.StationId) && string.Equals(e.StationId, engine.Store.StationId, StringComparison.Ordinal))
+            {
+                engine.RequestSync();
+            }
+            else
+            {
+                Hold(() => StaffPunched?.Invoke(e));
+            }
+        };
         server.SyncChanged += e =>
         {
             engine.RequestSync();
@@ -74,6 +86,8 @@ internal sealed class StationLive : ILiveConnection
 
     public event Action<SyncChangedEvent>? SyncChanged;
 
+    public event Action<PunchDto>? StaffPunched;
+
     public event Action<LiveStatus>? StatusChanged;
 
     public LiveStatus Status => server.Status;
@@ -87,6 +101,8 @@ internal sealed class StationLive : ILiveConnection
     // The changes made on this PC.
 
     public void PublishCheckIn(CheckInResultDto checkIn) => CheckInRecorded?.Invoke(checkIn);
+
+    public void PublishPunch(PunchDto punch) => StaffPunched?.Invoke(punch);
 
     public void PublishMemberChanged(Guid memberId, MemberChangeKind kind) => MemberChanged?.Invoke(new MemberChangedEvent(memberId, kind));
 

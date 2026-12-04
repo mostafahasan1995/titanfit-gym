@@ -1,10 +1,13 @@
 namespace Gym.Domain;
 
-/// <summary>How the member was identified at the door. Fingerprint and face come later (biometrics).</summary>
+/// <summary>How the member was identified at the door. Face comes later (biometrics).</summary>
 public enum CheckInMethod
 {
     QrCode = 0,
     MemberNo = 1,
+
+    /// <summary>The member's enrolled fingerprint, matched on the reception PC (H1; the reader model is still open).</summary>
+    Fingerprint = 2,
 }
 
 public enum CheckInResult

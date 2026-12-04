@@ -100,6 +100,7 @@ public sealed partial class SampleGymApi
             productsConverted++;
         }
 
+        ConvertHrPrices(to, Convert);
         for (var i = 0; i < shifts.Count; i++)
         {
             if (shifts[i].ClosedAt is null && shifts[i].CashCurrency != to)

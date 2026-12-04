@@ -4,6 +4,7 @@ using System.Windows.Media.Imaging;
 using Gym.Domain;
 using Gym.Reception.Hardware;
 using Gym.Reception.Logic;
+using Gym.UI.Hardware;
 
 namespace Gym.Tests.Reception;
 

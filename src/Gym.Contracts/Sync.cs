@@ -31,11 +31,14 @@ public static class SyncOpKinds
     public const string StockAdjust = "stock.adjust";
     public const string ShiftOpen = "shift.open";
 
+    /// <summary>A staff punch at the reception attendance kiosk (H1; <see cref="AttendancePunchOp"/>).</summary>
+    public const string AttendancePunch = "attendance.punch";
+
     /// <summary>The scope an operation belongs to (who may send it), or null for an unknown kind.</summary>
     public static string? ScopeOf(string? kind) => kind switch
     {
         CheckIn or MemberCreate or MemberUpdate or MemberRenew or MemberQr or MemberPhoto or TrainerLink or TrainerUnlink or TrainerService
-            => SyncScopeNames.Reception,
+            or AttendancePunch => SyncScopeNames.Reception,
         SaleCreate or StockIn or StockAdjust or ShiftOpen => SyncScopeNames.Cafeteria,
         _ => null,
     };
@@ -70,7 +73,8 @@ public sealed record SyncOpOutcome(
     long? ReceiptNumber = null,
     int? ShiftId = null,
     string? PhotoFile = null,
-    bool Changed = true);
+    bool Changed = true,
+    long? PunchId = null);
 
 /// <summary>
 /// The result of one operation: applied (again: <see cref="Duplicate"/>), or refused with the error code and message (it
@@ -126,6 +130,12 @@ public sealed record MemberPhotoOp(Guid MemberId, string ContentType, byte[] Dat
 public sealed record TrainerLinkOp(Guid TrainerId, Guid MemberId);
 
 public sealed record TrainerServiceOp(Guid TrainerId, int Months, PaymentRequest? Payment = null, DateOnly? ExpectedStart = null, PinnedPrice? Price = null);
+
+/// <summary>
+/// A staff punch made at the reception kiosk (also offline): applied as of the operation's time, with the 2-minute same
+/// punch rule; the server's punch id comes back in <see cref="SyncOpOutcome.PunchId"/>.
+/// </summary>
+public sealed record AttendancePunchOp(PunchRequest Punch);
 
 /// <summary>A sale with the station's receipt number (<see cref="LocalNumber"/>, printed at once).</summary>
 public sealed record SaleCreateOp(CreateSaleRequest Sale, string? LocalNumber = null, IReadOnlyList<SaleLinePrice>? Prices = null);
