@@ -69,7 +69,7 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:StaffText.ColumnStatus}}" Width="104">
+                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:StaffText.ColumnStatus}}" Width="118">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <controls:StatusPill Tone="{Binding Tone}" Text="{Binding StatusText}" HorizontalAlignment="Left" />
