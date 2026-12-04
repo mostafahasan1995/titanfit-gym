@@ -37,7 +37,7 @@ public partial class PrivateTrainersPage : PageView
         liveRefresh.Tick += async (_, _) =>
         {
             liveRefresh.Stop();
-            if (gate.IsAllowed)
+            if (gate is { IsAllowed: true })
             {
                 await ReloadAsync(CancellationToken.None).ConfigureAwait(true);
             }

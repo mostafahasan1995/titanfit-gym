@@ -9,7 +9,7 @@ public enum KioskSampleState
     /// <summary>Waiting for a scan, today's list loaded.</summary>
     Waiting,
 
-    /// <summary>Clocked in on time (3 minutes after the shift start).</summary>
+    /// <summary>Clocked in on time (2 minutes before the shift start).</summary>
     In,
 
     /// <summary>Clocked in 25 minutes after the shift start.</summary>
@@ -83,7 +83,7 @@ public static class KioskSmoke
                 await sample.VoidPunchAsync(punch.Id, new VoidPunchRequest("Smoke screenshot")).ConfigureAwait(true);
             }
 
-            result = await sample.PunchAtAsync(request, At(pick.Start, state == KioskSampleState.In ? 3 : 25)).ConfigureAwait(true);
+            result = await sample.PunchAtAsync(request, At(pick.Start, state == KioskSampleState.In ? -2 : 25)).ConfigureAwait(true);
         }
         else
         {
