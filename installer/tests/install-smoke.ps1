@@ -8,7 +8,8 @@
        "Back up now" through the API (file in the protected backups folder) and restore-backup.ps1; the installed
        Admin app's --self-test (SkiaSharp, HarfBuzz, the dashboard chart); the exchange rate reminder: its logon start
        (HKLM Run), the rate status without a login from this PC, "Keep same rate", and Gym.Admin.exe --rate-reminder --check;
-       the staff attendance kiosk's Start menu shortcut "TitanFit Attendance" (Gym.Admin.exe --attendance-kiosk).
+       the staff attendance kiosk's Start menu shortcut "TitanFit Attendance" and Gym.Admin.exe --attendance-kiosk --check
+       (its local-only endpoints answer this PC without a login).
     2. Server setup again (upgrade): config, data and login are kept.
     3. Station setup, silent: a bad /SERVERURL is refused; a good one writes station.json; apps and shortcuts; the
        Visual C++ runtime step in its log (ran with exit code 0 / 1638 / 3010, or skipped because the installed
@@ -273,6 +274,28 @@ function Assert-ReminderCheck([string]$When, [string[]]$Expected) {
         Assert-True (@($lines | Where-Object { $_.Contains($text) }).Count -ge 1) "rate reminder check ($When) says: $text"
     }
     Assert-True (-not (Get-Process -Name 'Gym.Admin' -ErrorAction SilentlyContinue)) "no Gym.Admin process left running ($When)"
+}
+
+# Runs the installed Gym.Admin.exe --attendance-kiosk --check (no window): the staff attendance kiosk's local-only
+# endpoints answer this PC without a login; exit code 0 and the expected lines.
+function Assert-KioskCheck([string[]]$Expected) {
+    $exe = Join-Path $appDir 'Admin\Gym.Admin.exe'
+    $out = Join-Path $LogDir 'attendance-kiosk-check.txt'
+    $process = Start-Process -FilePath $exe -ArgumentList '--attendance-kiosk', '--check' -NoNewWindow -PassThru `
+        -RedirectStandardOutput $out -RedirectStandardError "$out.err"
+    $null = $process.Handle
+    if (-not $process.WaitForExit(120000)) {
+        $process.Kill()
+        throw 'FAILED: Gym.Admin.exe --attendance-kiosk --check timed out'
+    }
+    $process.WaitForExit()
+    $lines = @(Get-Content $out -ErrorAction SilentlyContinue) + @(Get-Content "$out.err" -ErrorAction SilentlyContinue)
+    $lines | ForEach-Object { Write-Host "    | $_" }
+    Assert-True ($process.ExitCode -eq 0) "Gym.Admin.exe --attendance-kiosk --check exit code $($process.ExitCode)"
+    foreach ($text in $Expected) {
+        Assert-True (@($lines | Where-Object { $_.Contains($text) }).Count -ge 1) "attendance kiosk check says: $text"
+    }
+    Assert-True (-not (Get-Process -Name 'Gym.Admin' -ErrorAction SilentlyContinue)) 'no Gym.Admin process left running (attendance kiosk check)'
 }
 
 function Assert-ServicesGone {
@@ -605,6 +628,9 @@ try {
     $kept = Send-Json '/api/exchange-rates/keep' @{} $created.Body.token
     Assert-True ($kept.Status -eq 201 -and $kept.Body.kept -eq $true -and $kept.Body.sypPerUsd -eq 11500) "POST /api/exchange-rates/keep: the same rate kept for today (HTTP $($kept.Status))"
     Assert-ReminderCheck 'rate kept today' @('state Today', 'None (today''s rate was entered or kept)')
+
+    # The staff attendance kiosk on the server PC (Start menu "TitanFit Attendance"): no login, this PC only.
+    Assert-KioskCheck @('PASS  kiosk today: ', ' 0 in now, 0 recent punches', 'PASS  kiosk fingerprints: 0 staff templates')
 
     $dump = Join-Path $env:RUNNER_TEMP 'titanfit-smoke.dump'
     [void](Invoke-Pg 'pg_dump' @('-d', 'titanfit', '-Fc', '-f', $dump))
