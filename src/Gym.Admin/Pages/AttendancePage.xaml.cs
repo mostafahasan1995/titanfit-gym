@@ -122,7 +122,7 @@ public static class AttendanceText
 
     public static LocalText ShortBy { get; } = new("{0} short", "ناقص {0}");
 
-    public static LocalText OnTarget { get; } = new("On target", "ضمن المطلوب");
+    public static LocalText OnTarget { get; } = new("On target", "مكتمل");
 
     public static LocalText MissingOutsValue { get; } = new("{0} days without an out", "{0} أيام بلا خروج");
 

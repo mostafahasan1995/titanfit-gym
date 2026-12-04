@@ -133,7 +133,7 @@ public static class LeaveText
         "{0} absences · {1} not reviewed · {2} not justified. A day not justified (also not reviewed yet) is deducted in the payroll and reminded on the Penalties page.",
         "{0} غياب · {1} لم يُراجَع · {2} غير مبرَّر. اليوم غير المبرَّر (وغير المراجَع بعد) يُخصم في الرواتب ويظهر تذكير به في صفحة العقوبات.");
 
-    public static LocalText ReviewTitle { get; } = new("Absence · {0} · {1}", "غياب · {0} · {1}");
+    public static LocalText ReviewTitle { get; } = new("Absence · {1} · {0}", "غياب · {0} · {1}");
 
     public static LocalText ReviewText { get; } = new(
         "Planned {0}, no punch and no leave.",
@@ -380,7 +380,7 @@ public partial class LeavePage : PageView
                 _ => PillTone.Good,
             },
             string.IsNullOrWhiteSpace(l.Reason) ? "" : l.Reason,
-            l.From == l.To ? DateText.ShortDate(l.From, language) : HrFormat.DateRange(l.From, l.To, language),
+            LeaveDays(l, language),
             BidiText.FixNumbers(LeaveText.DaysCount.Format(language, NumberText.Format(l.Days)), language),
             l.HasAttachment ? Visibility.Visible : Visibility.Collapsed)).ToList();
         LeaveGrid.ItemsSource = leaveRows;
@@ -411,6 +411,13 @@ public partial class LeavePage : PageView
         var absenceRows = shown.Select(a => AbsenceRow(a, language)).ToList();
         AbsencesGrid.ItemsSource = absenceRows;
         AbsencesEmpty.Visibility = absenceRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>"9 Dec" or "9 Dec – 10 Dec" (the year is the period's; another year is written out).</summary>
+    private static string LeaveDays(LeaveDto l, AppLanguage language)
+    {
+        string Day(DateOnly d) => d.Year == Today.Year ? HrFormat.DayMonth(d, language) : DateText.ShortDate(d, language);
+        return l.From == l.To ? Day(l.From) : BidiText.FixNumbers(HrText.Range.Format(language, Day(l.From), Day(l.To)), language);
     }
 
     private static (PillTone Tone, LocalText Text) AbsenceState(AbsenceDto a) =>

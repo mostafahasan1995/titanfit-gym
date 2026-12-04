@@ -203,7 +203,7 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:HrText.Staff}}" Width="1.4*" MinWidth="104">
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:HrText.Staff}}" Width="1.2*" MinWidth="96">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <StackPanel VerticalAlignment="Center">
@@ -214,7 +214,7 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:AttendanceText.InOut}}" Width="1*" MinWidth="80">
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:AttendanceText.InOut}}" Width="1.25*" MinWidth="92">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <StackPanel VerticalAlignment="Center">

@@ -28,7 +28,7 @@ public static class OvertimeText
         "Nothing waits for a decision. Overtime asked for beforehand is paid by itself.",
         "لا شيء بانتظار القرار. الإضافي المطلوب مسبقًا يُدفع تلقائيًا.");
 
-    public static LocalText Recorded { get; } = new("Outside the shift", "خارج الوردية");
+    public static LocalText Recorded { get; } = new("Recorded", "المسجَّل");
 
     public static LocalText Paid { get; } = new("Paid", "مدفوع");
 
