@@ -15,6 +15,13 @@
   <ItemGroup>
     <!-- Check-ins by hour on the dashboard (SkiaSharp rendering, MIT). -->
     <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" Version="2.2.0" />
+    <!-- The staff attendance QR card (H1), the same generator as the member QR in the Reception app (MIT). -->
+    <PackageReference Include="QRCoder" Version="1.9.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The unit tests check the sidebar blocks (AdminApp, AdminHr). -->
+    <InternalsVisibleTo Include="Gym.Tests" />
   </ItemGroup>
 
   <ItemGroup>

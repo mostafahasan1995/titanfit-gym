@@ -30,10 +30,12 @@ internal static class AdminApp
             new("members", UiIcons.Users, AdminText.Members, context => new MembersPage(context)),
             new("plans", UiIcons.Tag, AdminText.Plans, context => new PlansPage(context)),
             new("cafeteria-items", UiIcons.Box, AdminText.CafeteriaItems, context => new CafeteriaItemsPage(context)),
-            new("staff", UiIcons.Staff, AdminText.Staff, context => new StaffPage(context)),
             new("settings", UiIcons.Settings, AdminText.Settings, context => new SettingsPage(context)),
             new("reports", UiIcons.Reports, AdminText.Reports, context => new ReportsPage(context)),
             new("backups", UiIcons.Database, AdminText.Backups, context => new BackupsPage(context)),
+
+            // HR (H1): staff, positions and shifts, schedule, attendance, overtime, leave (the "HR" group of the sidebar).
+            .. AdminHr.Pages,
 
             // Finance (H1, Admin only): penalties, bonuses and deductions, payroll, expenses, profit, permissions (the "Finance" group).
             .. AdminFinance.Pages,
@@ -57,6 +59,9 @@ internal static class AdminApp
             new("settings-rules", "settings", view => Open(() => ((SettingsPage)view).ShowSectionForSmoke(SettingsSection.Rules))),
             new("settings-system", "settings", view => Open(() => ((SettingsPage)view).ShowSectionForSmoke(SettingsSection.System))),
 
+            // HR (H1): the HR pages' dialogs and states.
+            .. AdminHr.SmokeStates,
+
             // Finance (H1): the finance pages' dialogs and states.
             .. AdminFinance.SmokeStates,
 
@@ -74,6 +79,7 @@ internal static class AdminApp
             new("cafeteria-items-syp", "cafeteria-items", _ => Task.CompletedTask),
             new("members-syp", "members", _ => Task.CompletedTask),
             new("reports-sales-syp", "reports", view => ((ReportsPage)view).ShowForSmokeAsync(sales: true)),
+            .. AdminHr.SypStates,
             .. AdminFinance.SypStates,
             new("settings-switch-usd", "settings", view => ((SettingsPage)view).OpenSwitchForSmokeAsync(Currency.Usd, "11600")),
             new("settings-usd-again", "settings", view => ((SettingsPage)view).SwitchForSmokeAsync(Currency.Usd)),
