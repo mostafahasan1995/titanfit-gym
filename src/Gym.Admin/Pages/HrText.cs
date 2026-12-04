@@ -320,6 +320,32 @@ public static class HrErrors
 
     public static LocalText ReaderNotConnected { get; } = new("Fingerprint reader not connected", "قارئ البصمة غير موصول");
 
+    public static LocalText InvalidNationalNo { get; } = new("The national number has 11 digits.", "الرقم الوطني من 11 رقمًا.");
+
+    public static LocalText DuplicateCardCode { get; } = new("This card code is already in use. Issue a new card.", "رمز البطاقة هذا مستخدم. أصدر بطاقة جديدة.");
+
+    public static LocalText NoAttendanceCard { get; } = new("This person has no attendance card yet. Issue one.", "ليس لهذا الموظف بطاقة دوام بعد. أصدر بطاقة.");
+
+    public static LocalText InvalidDates { get; } = new("Check the days: the last day cannot be before the first.", "تحقّق من الأيام: لا يمكن أن يكون اليوم الأخير قبل الأول.");
+
+    public static LocalText InvalidMinutes { get; } = new("Check the minutes.", "تحقّق من الدقائق.");
+
+    public static LocalText InvalidRange { get; } = new("The period is too long. Pick at most 3 months.", "الفترة طويلة جدًا. اختر 3 أشهر على الأكثر.");
+
+    public static LocalText InvalidMonth { get; } = new("Pick a valid month.", "اختر شهرًا صحيحًا.");
+
+    public static LocalText InvalidTemplate { get; } = new("The reader sent an unreadable fingerprint. Try the finger again.", "أرسل القارئ بصمة غير مقروءة. أعد المحاولة بالإصبع.");
+
+    public static LocalText NotAllowed { get; } = new("This login may not do this.", "حساب الدخول هذا لا يملك هذه الصلاحية.");
+
+    public static LocalText NoAttachment { get; } = new("This leave has no photo.", "لا توجد صورة لهذه الإجازة.");
+
+    public static LocalText InvalidAmount { get; } = new("Check the amount.", "تحقّق من المبلغ.");
+
+    public static LocalText Gone { get; } = new(
+        "This was changed or removed meanwhile. The page shows the latest data now.",
+        "تغيّر هذا أو حُذف في الأثناء. تعرض الصفحة الآن آخر البيانات.");
+
     private static readonly Dictionary<string, LocalText> ByCode = new(StringComparer.Ordinal)
     {
         ["payroll_paid"] = PayrollPaid,
@@ -335,6 +361,25 @@ public static class HrErrors
         ["attachment_too_large"] = AttachmentTooBig,
         ["invalid_attachment"] = AttachmentType,
         ["fingerprint_reader_not_connected"] = ReaderNotConnected,
+        ["invalid_national_no"] = InvalidNationalNo,
+        ["duplicate_card_code"] = DuplicateCardCode,
+        ["no_attendance_card"] = NoAttendanceCard,
+        ["invalid_dates"] = InvalidDates,
+        ["invalid_minutes"] = InvalidMinutes,
+        ["invalid_range"] = InvalidRange,
+        ["invalid_month"] = InvalidMonth,
+        ["invalid_template"] = InvalidTemplate,
+        ["not_allowed"] = NotAllowed,
+        ["no_attachment"] = NoAttachment,
+        ["photo_too_large"] = AttachmentTooBig,
+        ["unsupported_photo_type"] = AttachmentType,
+        ["invalid_amount"] = InvalidAmount,
+        ["staff_not_found"] = Gone,
+        ["position_not_found"] = Gone,
+        ["work_shift_not_found"] = Gone,
+        ["leave_not_found"] = Gone,
+        ["overtime_request_not_found"] = Gone,
+        ["fingerprint_not_found"] = Gone,
     };
 
     /// <summary>The message for an HR error code, then the Admin and shared ones.</summary>

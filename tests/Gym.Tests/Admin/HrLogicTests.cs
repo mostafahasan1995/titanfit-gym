@@ -319,6 +319,23 @@ public sealed class HrLogicTests
         Assert.All(AdminHr.SmokeStates, s => Assert.Contains(pages, p => p.Id == s.PageId));
     }
 
+    [Theory]
+    [InlineData("payroll_paid")]
+    [InlineData("duplicate_national_no")]
+    [InlineData("invalid_range")]
+    [InlineData("no_attendance_card")]
+    [InlineData("not_absent")]
+    public void Server_HR_errors_have_their_own_messages(string code)
+    {
+        var error = new Gym.Client.GymApiException(System.Net.HttpStatusCode.Conflict, code, "server text");
+
+        Assert.NotEqual("server text", HrErrors.Describe(error, AppLanguage.English));
+        Assert.DoesNotContain("server text", HrErrors.Describe(error, AppLanguage.Arabic), StringComparison.Ordinal);
+        Assert.Equal(
+            Gym.Admin.Logic.AdminErrors.LastAdmin.En,
+            HrErrors.Describe(new Gym.Client.GymApiException(System.Net.HttpStatusCode.Conflict, "last_admin", "x"), AppLanguage.English));
+    }
+
     [Fact]
     public void The_staff_QR_card_reads_back_as_the_same_code()
     {
