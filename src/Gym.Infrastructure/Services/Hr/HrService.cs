@@ -272,7 +272,7 @@ public sealed class HrService(GymDbContext db, GymClock clock, SettingsService s
         var days = new List<ScheduleDayDto>();
         for (var day = from; day <= to; day = day.AddDays(1))
         {
-            days.AddRange(people.Where(p => calendar.IsEmployed(p, day)).Select(p => ScheduleDay(calendar, p, day)));
+            days.AddRange(people.Where(p => calendar.IsEmployed(p, day)).Select(p => ToScheduleDto(calendar, p, day)));
         }
 
         return days.OrderBy(d => d.Date).ThenBy(d => d.StaffName, StringComparer.Ordinal).ToList();
@@ -306,7 +306,7 @@ public sealed class HrService(GymDbContext db, GymClock clock, SettingsService s
         change.SetAt = clock.UtcNow;
         await db.SaveChangesOrConflictAsync(ct);
         var calendar = await HrCalendar.LoadAsync(db, clock, date, date, ct, withPunches: false);
-        return ScheduleDay(calendar, calendar.Staff(staffId), date);
+        return ToScheduleDto(calendar, calendar.Staff(staffId), date);
     }
 
     public async Task ClearScheduleDayAsync(int staffId, DateOnly date, CancellationToken ct = default)
@@ -365,7 +365,7 @@ public sealed class HrService(GymDbContext db, GymClock clock, SettingsService s
         }
     }
 
-    private static ScheduleDayDto ScheduleDay(HrCalendar calendar, StaffMember person, DateOnly day)
+    private static ScheduleDayDto ToScheduleDto(HrCalendar calendar, StaffMember person, DateOnly day)
     {
         var (shift, dayOff, change) = calendar.PlanOn(person, day);
         return new ScheduleDayDto(
