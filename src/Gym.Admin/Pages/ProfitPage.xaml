@@ -1,0 +1,151 @@
+<!--
+    Profit report (H1, Admin only): revenue (subscriptions, private training, cafeteria) − expenses by category = profit
+    for a period (this month, last month, the last 6 months, this year or custom dates), with a column chart per month
+    (LiveCharts2, theme colours). Export CSV (UTF-8 with BOM) and Print, like the other reports. The page scrolls as a
+    whole below its MinHeight (read-only).
+-->
+<shell:PageView x:Class="Gym.Admin.Pages.ProfitPage" MinHeight="600"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Gym.UI;assembly=Gym.UI"
+                xmlns:shell="clr-namespace:Gym.UI.Shell;assembly=Gym.UI"
+                xmlns:controls="clr-namespace:Gym.UI.Controls;assembly=Gym.UI"
+                xmlns:pages="clr-namespace:Gym.Admin.Pages">
+    <shell:PageView.Resources>
+        <Style x:Key="LegendSwatch" TargetType="Border">
+            <Setter Property="Width" Value="12" />
+            <Setter Property="Height" Value="12" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+        </Style>
+    </shell:PageView.Resources>
+
+    <DockPanel>
+        <!-- Period and the export buttons -->
+        <Border DockPanel.Dock="Top" Style="{DynamicResource Card}" Padding="18,12" Margin="0,0,0,16">
+            <StackPanel>
+                <controls:SplitRow Gap="16">
+                    <Border HorizontalAlignment="Left" VerticalAlignment="Center" Padding="4" CornerRadius="12" BorderThickness="1"
+                            Background="{DynamicResource Brush.Panel}" BorderBrush="{DynamicResource Brush.Line}">
+                        <WrapPanel>
+                            <RadioButton x:Name="ThisMonthButton" Style="{DynamicResource Lang.Toggle}" GroupName="ProfitPeriod"
+                                         Content="{ui:Loc {x:Static pages:ReportsText.ThisMonth}}" Checked="OnPresetChecked" />
+                            <RadioButton x:Name="LastMonthButton" Style="{DynamicResource Lang.Toggle}" GroupName="ProfitPeriod" Margin="4,0,0,0"
+                                         Content="{ui:Loc {x:Static pages:ReportsText.LastMonth}}" Checked="OnPresetChecked" />
+                            <RadioButton x:Name="SixMonthsButton" Style="{DynamicResource Lang.Toggle}" GroupName="ProfitPeriod" Margin="4,0,0,0"
+                                         Content="{ui:Loc {x:Static pages:ProfitText.LastSixMonths}}" Checked="OnPresetChecked" />
+                            <RadioButton x:Name="YearButton" Style="{DynamicResource Lang.Toggle}" GroupName="ProfitPeriod" Margin="4,0,0,0"
+                                         Content="{ui:Loc {x:Static pages:ProfitText.ThisYear}}" Checked="OnPresetChecked" />
+                            <RadioButton x:Name="CustomButton" Style="{DynamicResource Lang.Toggle}" GroupName="ProfitPeriod" Margin="4,0,0,0"
+                                         Content="{ui:Loc {x:Static pages:ReportsText.Custom}}" Checked="OnPresetChecked" />
+                        </WrapPanel>
+                    </Border>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Style="{DynamicResource Button.Secondary}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Receipt}"
+                                Content="{ui:Loc {x:Static pages:ReportsText.ExportCsv}}" Click="OnExportClick" />
+                        <Button Style="{DynamicResource Button.Secondary}" Margin="10,0,0,0" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Printer}"
+                                Content="{ui:Loc {x:Static pages:ReportsText.Print}}" Click="OnPrintClick" />
+                    </StackPanel>
+                </controls:SplitRow>
+                <controls:SplitRow Gap="16" Margin="0,10,0,0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Style="{DynamicResource Text.Strong}" FontSize="16" Text="{ui:Loc {x:Static pages:ProfitText.Title}}" />
+                        <TextBlock x:Name="RangeText" Style="{DynamicResource Text.Caption}" Margin="0,2,0,0" TextWrapping="Wrap" TextTrimming="None" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Style="{DynamicResource Text.Label}" VerticalAlignment="Center" Margin="0,0,8,0"
+                                   Text="{ui:Loc {x:Static pages:ReportsText.From}}" />
+                        <DatePicker x:Name="FromPicker" Width="170" SelectedDateChanged="OnDateChanged"
+                                    ui:ThemeAssist.Placeholder="{ui:Loc {x:Static ui:CommonText.PickDate}}" />
+                        <TextBlock Style="{DynamicResource Text.Label}" VerticalAlignment="Center" Margin="12,0,8,0"
+                                   Text="{ui:Loc {x:Static pages:ReportsText.To}}" />
+                        <DatePicker x:Name="ToPicker" Width="170" SelectedDateChanged="OnDateChanged"
+                                    ui:ThemeAssist.Placeholder="{ui:Loc {x:Static ui:CommonText.PickDate}}" />
+                    </StackPanel>
+                </controls:SplitRow>
+                <TextBlock x:Name="RangeErrorText" Margin="0,6,0,0" FontSize="13" TextWrapping="Wrap" Visibility="Collapsed"
+                           FontFamily="{DynamicResource Font.Body}" Foreground="{DynamicResource Brush.Bad}"
+                           Text="{ui:Loc {x:Static pages:ReportsText.RangeInvalid}}" />
+            </StackPanel>
+        </Border>
+
+        <!-- Revenue − expenses = profit -->
+        <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="-6,0,-6,16">
+            <Border Style="{DynamicResource Card}" Padding="18,12" Margin="6,0" CornerRadius="16">
+                <StackPanel>
+                    <TextBlock Style="{DynamicResource Text.Caption}" Text="{ui:Loc {x:Static pages:ProfitText.Revenue}}" />
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,6,0,0">
+                        <TextBlock x:Name="RevenueText" Style="{DynamicResource Text.Number}" FontSize="24" TextTrimming="None"
+                                   Foreground="{DynamicResource Brush.Gold}" />
+                    </Viewbox>
+                </StackPanel>
+            </Border>
+            <Border Style="{DynamicResource Card}" Padding="18,12" Margin="6,0" CornerRadius="16">
+                <StackPanel>
+                    <TextBlock Style="{DynamicResource Text.Caption}" Text="{ui:Loc {x:Static pages:ProfitText.Expenses}}" />
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,6,0,0">
+                        <TextBlock x:Name="ExpensesValue" Style="{DynamicResource Text.Number}" FontSize="24" TextTrimming="None"
+                                   Foreground="{DynamicResource Brush.Bad}" />
+                    </Viewbox>
+                </StackPanel>
+            </Border>
+            <Border x:Name="ProfitCard" Style="{DynamicResource Card}" Padding="18,12" Margin="6,0" CornerRadius="16">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <controls:Icon x:Name="ProfitIcon" Size="16" Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="ProfitLabel" Style="{DynamicResource Text.Caption}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,6,0,0">
+                        <TextBlock x:Name="ProfitValue" Style="{DynamicResource Text.Number}" FontSize="24" TextTrimming="None" />
+                    </Viewbox>
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="20" />
+                <ColumnDefinition Width="0.8*" MinWidth="280" MaxWidth="440" />
+            </Grid.ColumnDefinitions>
+
+            <!-- By month -->
+            <Border Style="{DynamicResource Card}" Padding="18,14">
+                <DockPanel>
+                    <controls:SplitRow DockPanel.Dock="Top" Gap="12" Margin="0,0,0,8">
+                        <TextBlock Style="{DynamicResource Text.H2}" FontSize="17" Text="{ui:Loc {x:Static pages:ProfitText.ByMonth}}" />
+                        <WrapPanel VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                                <Border Style="{StaticResource LegendSwatch}" Background="{DynamicResource Brush.AccentInk}" />
+                                <TextBlock Style="{DynamicResource Text.Caption}" Text="{ui:Loc {x:Static pages:ProfitText.Revenue}}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+                                <Border Style="{StaticResource LegendSwatch}" Background="{DynamicResource Brush.Bad}" />
+                                <TextBlock Style="{DynamicResource Text.Caption}" Text="{ui:Loc {x:Static pages:ProfitText.Expenses}}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <Border Style="{StaticResource LegendSwatch}" Background="{DynamicResource Brush.Gold}" />
+                                <TextBlock Style="{DynamicResource Text.Caption}" Text="{ui:Loc {x:Static pages:ProfitText.Profit}}" />
+                            </StackPanel>
+                        </WrapPanel>
+                    </controls:SplitRow>
+                    <TextBlock DockPanel.Dock="Bottom" Style="{DynamicResource Text.Caption}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
+                               TextTrimming="None" Text="{ui:Loc {x:Static pages:ProfitText.ConvertedNote}}" />
+                    <Border x:Name="ChartHost" MinHeight="160" FlowDirection="LeftToRight" />
+                </DockPanel>
+            </Border>
+
+            <!-- Revenue − expenses by category = profit -->
+            <Border Grid.Column="2" Style="{DynamicResource Card}" Padding="20,14">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Style="{DynamicResource Text.H2}" FontSize="17" Margin="0,0,0,10"
+                               Text="{ui:Loc {x:Static pages:ProfitText.Formula}}" TextWrapping="Wrap" TextTrimming="None" />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <StackPanel x:Name="BreakdownPanel" />
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</shell:PageView>
