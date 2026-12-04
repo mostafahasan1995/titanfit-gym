@@ -619,8 +619,6 @@ public partial class StaffKioskView : UserControl
         InNowTitle.Text = todayLoaded
             ? BidiText.FixNumbers(KioskText.InNow.Format(language, whoIsIn.Count), language)
             : KioskText.InNowTitle.For(language);
-        MoreText.Text = BidiText.FixNumbers(KioskText.MoreIn.Format(language, whoIsIn.Hidden), language);
-        MoreText.Visibility = whoIsIn.Hidden > 0 ? Visibility.Visible : Visibility.Collapsed;
         var empty = rows.Count == 0;
         NobodyText.Text = (todayLoaded || loadProblem is null ? KioskText.NobodyIn : KioskText.ListNotLoaded).For(language);
         NobodyText.Visibility = empty && (todayLoaded || loadProblem is not null) ? Visibility.Visible : Visibility.Collapsed;

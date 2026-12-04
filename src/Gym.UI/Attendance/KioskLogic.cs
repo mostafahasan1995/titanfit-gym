@@ -266,22 +266,18 @@ public sealed record PresentStaff(int StaffId, string Name, DateTime Since, Punc
 
 /// <summary>
 /// Who is in right now (today): each staff member's latest punch of the day; in when it is an "in". Loaded from the kiosk's
-/// today list (the latest punches; people whose punch is older than the list are counted from the server's number) and
-/// kept up to date with every punch (the kiosk's own and the live ones). The same punch twice changes nothing.
+/// today list (all of today's punches) and kept up to date with every punch (the kiosk's own and the live ones). The same
+/// punch twice changes nothing.
 /// </summary>
 public sealed class WhoIsIn
 {
     private readonly Dictionary<int, PunchDto> latest = [];
-    private int hidden;
 
     /// <summary>The local day of the list.</summary>
     public DateOnly Day { get; private set; } = DateOnly.FromDateTime(DateTime.Today);
 
-    /// <summary>People in now whose "in" is older than the list (only counted).</summary>
-    public int Hidden => hidden;
-
-    /// <summary>Everyone in now: the listed ones and the hidden ones.</summary>
-    public int Count => Present.Count + hidden;
+    /// <summary>Everyone in now.</summary>
+    public int Count => Present.Count;
 
     /// <summary>The people in now, the latest "in" first.</summary>
     public IReadOnlyList<PresentStaff> Present => latest.Values
@@ -296,13 +292,10 @@ public sealed class WhoIsIn
         ArgumentNullException.ThrowIfNull(today);
         Day = today.Date;
         latest.Clear();
-        hidden = 0;
         foreach (var punch in today.Recent)
         {
             Keep(punch);
         }
-
-        hidden = Math.Max(0, today.PresentCount - Present.Count);
     }
 
     /// <summary>A new punch (this kiosk's or a live one). True when the list changed.</summary>
@@ -314,19 +307,7 @@ public sealed class WhoIsIn
             return false;
         }
 
-        var known = latest.ContainsKey(punch.StaffId);
-        if (!Keep(punch))
-        {
-            return false;
-        }
-
-        // An "out" of someone whose "in" was older than the list: one of the hidden people left.
-        if (!known && punch.Direction == PunchDirection.Out && hidden > 0)
-        {
-            hidden--;
-        }
-
-        return true;
+        return Keep(punch);
     }
 
     private bool Keep(PunchDto punch)

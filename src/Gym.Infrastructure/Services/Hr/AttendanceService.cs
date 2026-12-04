@@ -9,7 +9,6 @@ namespace Gym.Infrastructure.Services;
 public sealed class AttendanceService(GymDbContext db, GymClock clock)
 {
     public const int MaxRangeDays = 93;
-    public const int RecentPunches = 20;
 
     /// <summary>A scan at the kiosk at the clock's time. Nothing is recorded for an unknown card or an inactive staff member.</summary>
     public async Task<PunchResultDto> PunchAsync(PunchRequest request, CancellationToken ct = default)
@@ -101,14 +100,17 @@ public sealed class AttendanceService(GymDbContext db, GymClock clock)
             figures.WorkedMinutes);
     }
 
-    /// <summary>Who is in now (an odd number of punches today) and today's latest punches, newest first.</summary>
+    /// <summary>
+    /// Who is in now (an odd number of punches today) and every punch of today, newest first (no cap: the kiosk lists
+    /// everyone who is in, also the ones who came in first thing in the morning; a day has a few dozen punches).
+    /// </summary>
     public async Task<AttendanceTodayDto> TodayAsync(CancellationToken ct = default)
     {
         var today = clock.Today;
         var calendar = await HrCalendar.LoadAsync(db, clock, today, today, ct);
         var punches = calendar.AllPunches().ToList();
         var present = punches.GroupBy(p => p.StaffId).Count(g => g.Count() % 2 == 1);
-        return new AttendanceTodayDto(today, present, punches.OrderByDescending(p => p.At).ThenByDescending(p => p.Id).Take(RecentPunches).ToList());
+        return new AttendanceTodayDto(today, present, punches.OrderByDescending(p => p.At).ThenByDescending(p => p.Id).ToList());
     }
 
     public async Task<IReadOnlyList<PunchDto>> PunchesAsync(DateOnly from, DateOnly to, int? staffId, CancellationToken ct = default)

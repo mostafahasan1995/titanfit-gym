@@ -256,7 +256,7 @@ public sealed partial class SampleGymApi
         var today = punches.Where(p => !p.Voided && LocalDay(p.At) == Today).ToList();
         var present = today.GroupBy(p => p.StaffId).Count(g => g.Count() % 2 == 1);
         return Task.FromResult(new AttendanceTodayDto(
-            Today, present, today.OrderByDescending(p => p.At).ThenByDescending(p => p.Id).Take(20).Select(ToPunch).ToList()));
+            Today, present, today.OrderByDescending(p => p.At).ThenByDescending(p => p.Id).Select(ToPunch).ToList()));
     }
 
     public Task<IReadOnlyList<PunchDto>> GetPunchesAsync(DateOnly from, DateOnly to, int? staffId = null, CancellationToken ct = default) =>

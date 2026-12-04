@@ -67,6 +67,29 @@ public sealed class HrFlowTests(ApiFactory fx) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task The_kiosks_today_list_has_every_punch_of_the_day()
+    {
+        var admin = await fx.AdminAsync();
+        var (staffId, code) = await NewEmployeeAsync(admin, PositionCodes.Waiter, "Busy day");
+
+        // 25 scans 3 minutes apart (more than any short list): in, out, ... in.
+        for (var i = 0; i < 25; i++)
+        {
+            await PunchAtAsync(admin, code, At(11, 25, 8).AddMinutes(3 * i));
+        }
+
+        var kiosk = await fx.Anonymous().GetKioskTodayAsync();
+        var reception = await admin.GetAttendanceTodayAsync();
+
+        Assert.Equal(new DateOnly(2026, 11, 25), kiosk.Date);
+        Assert.Equal(25, kiosk.Recent.Count(p => p.StaffId == staffId));
+        Assert.Equal(kiosk.Recent.Count, reception.Recent.Count);
+        var latest = kiosk.Recent.First(p => p.StaffId == staffId);
+        Assert.Equal((PunchDirection.In, At(11, 25, 9, 12).UtcDateTime), (latest.Direction, latest.At));
+        Assert.True(kiosk.PresentCount >= 1);
+    }
+
+    [Fact]
     public async Task A_month_of_attendance_becomes_a_payroll_that_is_paid_once_as_a_salaries_expense()
     {
         var admin = await fx.AdminAsync();

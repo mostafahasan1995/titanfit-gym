@@ -48,7 +48,7 @@ public sealed record PunchResultDto(
     int OvertimeMinutes = 0,
     int WorkedMinutesToday = 0);
 
-/// <summary>Today at the kiosk: who is in now (punched in, not out) and the latest punches, newest first.</summary>
+/// <summary>Today at the kiosk: who is in now (punched in, not out) and all of today's punches, newest first.</summary>
 public sealed record AttendanceTodayDto(DateOnly Date, int PresentCount, IReadOnlyList<PunchDto> Recent);
 
 /// <summary>
