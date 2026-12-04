@@ -94,7 +94,11 @@ public static class FinanceForms
         "deduction_required" => FinanceErrorText.DeductionRequired,
         "invalid_amount" => FinanceErrorText.InvalidAmount,
         "invalid_permission" => FinanceErrorText.InvalidPermission,
-        "penalty_not_found" or "pay_adjustment_not_found" or "expense_not_found" or "expense_category_not_found" => FinanceErrorText.NotFound,
+        "invalid_month" => FinanceErrorText.InvalidMonth,
+        "invalid_range" => FinanceErrorText.InvalidRange,
+        "invalid_dates" => FinanceErrorText.InvalidDates,
+        "payslip_not_found" => FinanceErrorText.PayslipNotFound,
+        "penalty_not_found" or "pay_adjustment_not_found" or "expense_not_found" or "expense_category_not_found" or "staff_not_found" => FinanceErrorText.NotFound,
         _ => null,
     };
 

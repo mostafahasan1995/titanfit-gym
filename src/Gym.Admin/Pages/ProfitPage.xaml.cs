@@ -229,7 +229,7 @@ public partial class ProfitPage : PageView
         [
             new Axis
             {
-                Labels = months.Select(m => ProfitTables.ChartLabel(m.Year, m.Month)).ToArray(),
+                Labels = months.Select(m => ProfitTables.ChartLabel(m.Year, m.Month, compact: months.Count > 6)).ToArray(),
                 LabelsPaint = new SolidColorPaint(Sk("Color.TextSecondary")),
                 TextSize = 12,
                 SeparatorsPaint = null,

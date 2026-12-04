@@ -39,8 +39,14 @@ public static class ProfitTables
         };
     }
 
-    /// <summary>"11/2026": the chart's month labels (digits only, the same in both languages).</summary>
-    public static string ChartLabel(int year, int month) => string.Create(CultureInfo.InvariantCulture, $"{month:00}/{year}");
+    /// <summary>
+    /// "11/2026": the chart's month labels (digits only, the same in both languages); "11/26" when the chart has more
+    /// than six months, so twelve labels fit side by side.
+    /// </summary>
+    public static string ChartLabel(int year, int month, bool compact = false) =>
+        compact
+            ? string.Create(CultureInfo.InvariantCulture, $"{month:00}/{year % 100:00}")
+            : string.Create(CultureInfo.InvariantCulture, $"{month:00}/{year}");
 
     /// <summary>Profit (0 or more) or loss.</summary>
     public static LocalText ProfitLabel(decimal profit) => profit < 0m ? ProfitText.Loss : ProfitText.Profit;

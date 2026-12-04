@@ -13,7 +13,11 @@ internal static class AdminFinance
     public static IReadOnlyList<ShellPage> Pages { get; } =
     [
         new("penalties", UiIcons.Alert, FinanceText.Penalties, context => new PenaltiesPage(context)) { Group = FinanceText.Group },
-        new("pay-adjustments", FinanceIcons.PlusMinus, FinanceText.PayAdjustments, context => new PayAdjustmentsPage(context)) { Group = FinanceText.Group },
+        new("pay-adjustments", FinanceIcons.PlusMinus, FinanceText.PayAdjustmentsNav, context => new PayAdjustmentsPage(context))
+        {
+            Title = FinanceText.PayAdjustments,
+            Group = FinanceText.Group,
+        },
         new("payroll", FinanceIcons.Wallet, FinanceText.Payroll, context => new PayrollPage(context)) { Group = FinanceText.Group },
         new("expenses", UiIcons.Receipt, FinanceText.Expenses, context => new ExpensesPage(context)) { Group = FinanceText.Group },
         new("profit", FinanceIcons.TrendUp, FinanceText.Profit, context => new ProfitPage(context)) { Group = FinanceText.Group },

@@ -179,6 +179,11 @@ public sealed class FinanceLogicTests
     {
         Assert.Equal(FinanceErrorText.PayrollPaid, FinanceForms.ErrorFor("payroll_paid"));
         Assert.Equal(FinanceErrorText.ExpenseFromPayroll, FinanceForms.ErrorFor("expense_from_payroll"));
+        foreach (var code in new[] { "deduction_required", "invalid_amount", "invalid_permission", "invalid_month", "invalid_range", "invalid_dates", "penalty_not_found" })
+        {
+            Assert.NotNull(FinanceForms.ErrorFor(code));
+        }
+
         Assert.Null(FinanceForms.ErrorFor("something_else"));
         var paid = new GymApiException(HttpStatusCode.Conflict, "payroll_paid", "paid");
         Assert.Equal(FinanceErrorText.PayrollPaid.Ar, FinanceForms.Describe(paid, AppLanguage.Arabic));
@@ -328,6 +333,7 @@ public sealed class FinanceLogicTests
         Assert.Equal((new DateOnly(2026, 1, 1), Today), ProfitTables.Period(ProfitPreset.ThisYear, Today));
         Assert.Equal((new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30)), ProfitTables.Period(ProfitPreset.LastMonth, Today));
         Assert.Equal("11/2026", ProfitTables.ChartLabel(2026, 11));
+        Assert.Equal("01/27", ProfitTables.ChartLabel(2027, 1, compact: true));
 
         var report = new ProfitReportDto(
             new DateOnly(2026, 11, 1), Today, Currency.Usd, 900m, 100m, 200m,

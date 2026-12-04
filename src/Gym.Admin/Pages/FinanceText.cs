@@ -14,6 +14,9 @@ public static class FinanceText
 
     public static LocalText PayAdjustments { get; } = new("Bonuses & deductions", "المكافآت والخصومات");
 
+    /// <summary>The sidebar label of Bonuses &amp; deductions (the English title does not fit the sidebar).</summary>
+    public static LocalText PayAdjustmentsNav { get; } = new("Pay adjustments", "المكافآت والخصومات");
+
     public static LocalText Payroll { get; } = new("Payroll", "الرواتب");
 
     public static LocalText Expenses { get; } = new("Expenses", "المصاريف");
@@ -97,7 +100,17 @@ public static class FinanceErrorText
 
     public static LocalText DeductionRequired { get; } = new("Give the amount or the days to deduct.", "حدّد المبلغ أو عدد الأيام للخصم.");
 
-    public static LocalText InvalidAmount { get; } = new("Give an amount above 0 and the reason.", "أدخل مبلغًا أكبر من 0 والسبب.");
+    public static LocalText InvalidAmount { get; } = new("Enter a valid amount (or days) above 0.", "أدخل مبلغًا (أو عدد أيام) صحيحًا أكبر من 0.");
+
+    public static LocalText InvalidMonth { get; } = new("This month is not valid.", "هذا الشهر غير صالح.");
+
+    public static LocalText InvalidRange { get; } = new("The period is too long. Pick a shorter one.", "الفترة طويلة جدًا. اختر فترة أقصر.");
+
+    public static LocalText InvalidDates { get; } = new("Check the dates: the end is before the start.", "تحقّق من التواريخ: النهاية قبل البداية.");
+
+    public static LocalText PayslipNotFound { get; } = new(
+        "This staff member is not in that month's payroll.",
+        "هذا الموظف غير موجود في رواتب ذلك الشهر.");
 
     public static LocalText InvalidPermission { get; } = new("This permission cannot be changed.", "لا يمكن تغيير هذه الصلاحية.");
 
