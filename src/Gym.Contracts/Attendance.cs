@@ -160,14 +160,19 @@ public sealed record OvertimeDayDto(
     IReadOnlyList<OvertimeRequestDto> Requests,
     string? ApprovedBy = null,
     DateTime? ApprovedAt = null,
-    string? ApprovalNote = null)
+    string? ApprovalNote = null,
+    int? RecordedWhenApproved = null)
 {
     public int PaidMinutes => Math.Min(RecordedMinutes, RequestedMinutes + ApprovedMinutes);
 
     public int UnpaidMinutes => RecordedMinutes - PaidMinutes;
 
-    /// <summary>Recorded minutes not covered by a request and not decided yet.</summary>
-    public bool AwaitsDecision => UnpaidMinutes > 0 && ApprovedAt is null;
+    /// <summary>
+    /// Recorded minutes not covered by a request and not decided yet: never approved, or more minutes were recorded after
+    /// the approval (<see cref="RecordedWhenApproved"/>: a late "out" arrived, a punch was corrected). A deliberate partial
+    /// approval of what was recorded then stays decided.
+    /// </summary>
+    public bool AwaitsDecision => UnpaidMinutes > 0 && (ApprovedAt is null || RecordedMinutes > (RecordedWhenApproved ?? RecordedMinutes));
 }
 
 /// <summary>

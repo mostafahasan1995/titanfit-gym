@@ -60,6 +60,13 @@ public sealed class DatabaseInitializer(GymDbContext db)
                 });
             }
 
+            // Staff made inactive before H1 have no last day: their employment ends at their last sign-in (or when they were
+            // added), so they do not count as absent in every later month.
+            foreach (var gone in await db.Staff.Where(s => !s.IsActive && s.EndedOn == null).ToListAsync(ct))
+            {
+                gone.EndedOn = DateOnly.FromDateTime((gone.LastLoginAt ?? gone.CreatedAt).ToLocalTime());
+            }
+
             var byCode = positions.Where(p => p.Code is not null).ToDictionary(p => p.Code!, p => p.Id);
             foreach (var staff in await db.Staff.Where(s => s.PositionId == null && s.Type != StaffType.Other).ToListAsync(ct))
             {

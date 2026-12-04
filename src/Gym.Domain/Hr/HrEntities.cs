@@ -258,6 +258,9 @@ public class OvertimeApproval
 
     public int Minutes { get; set; }
 
+    /// <summary>The minutes recorded that day when it was approved: more recorded later (a late out, a correction) waits for a decision again.</summary>
+    public int? RecordedMinutes { get; set; }
+
     public string? Note { get; set; }
 
     public int ApprovedById { get; set; }
@@ -329,7 +332,10 @@ public class Penalty
 
     public decimal? DeductionDays { get; set; }
 
-    /// <summary>What it takes off the payroll of its month (the amount, or days × the day's pay at that time).</summary>
+    /// <summary>
+    /// What it takes off the payroll of its month: the amount, or days × the day's pay in that month's payroll (computed
+    /// with the draft, kept here when the month is paid).
+    /// </summary>
     public decimal DeductionValue { get; set; }
 
     public Currency Currency { get; set; } = Currency.Usd;
@@ -446,6 +452,9 @@ public class PayrollLine
 
     /// <summary>The notices, by name, comma separated.</summary>
     public string Notices { get; set; } = "";
+
+    /// <summary>The payslip's details when the month was paid (JSON: overtime, bonuses and deductions, penalties, absences, leave).</summary>
+    public string? Details { get; set; }
 }
 
 /// <summary>An expense category. Salaries is filled by the payroll. Server only.</summary>

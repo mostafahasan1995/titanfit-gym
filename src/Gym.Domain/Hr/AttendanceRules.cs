@@ -102,12 +102,15 @@ public static class AttendanceRules
         : !dayIsPast ? AttendanceDayStatus.Upcoming
         : AttendanceDayStatus.Absent;
 
-    /// <summary>The overtime minutes worked inside the windows asked for beforehand (not counting the shift itself).</summary>
+    /// <summary>
+    /// The overtime minutes worked inside the windows asked for beforehand (not counting the shift itself). Overlapping
+    /// requests count once (their union).
+    /// </summary>
     public static int RequestedMinutes(IReadOnlyList<DateTime> punches, ShiftWindow? shift, IEnumerable<(DateTime From, DateTime To)> requests)
     {
         ArgumentNullException.ThrowIfNull(punches);
         ArgumentNullException.ThrowIfNull(requests);
-        var windows = requests.ToList();
+        var windows = Union(requests);
         var minutes = 0;
         for (var i = 0; i + 1 < punches.Count; i += 2)
         {
@@ -122,6 +125,26 @@ public static class AttendanceRules
         }
 
         return minutes;
+    }
+
+    /// <summary>Time ranges merged so that none overlap or touch (in order): each minute is in at most one of them.</summary>
+    public static List<(DateTime From, DateTime To)> Union(IEnumerable<(DateTime From, DateTime To)> ranges)
+    {
+        ArgumentNullException.ThrowIfNull(ranges);
+        var merged = new List<(DateTime From, DateTime To)>();
+        foreach (var (from, to) in ranges.Where(r => r.To > r.From).OrderBy(r => r.From))
+        {
+            if (merged.Count > 0 && from <= merged[^1].To)
+            {
+                merged[^1] = (merged[^1].From, to > merged[^1].To ? to : merged[^1].To);
+            }
+            else
+            {
+                merged.Add((from, to));
+            }
+        }
+
+        return merged;
     }
 
     /// <summary>Overtime that is paid: what was asked for beforehand plus what was approved afterwards, never more than recorded.</summary>

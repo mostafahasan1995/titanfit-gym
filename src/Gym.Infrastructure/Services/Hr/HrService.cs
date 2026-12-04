@@ -81,6 +81,11 @@ public sealed class HrService(GymDbContext db, GymClock clock, SettingsService s
         var currency = await settings.GetInputCurrencyAsync(ct);
         PayrollRules.CheckTerms(request.MonthlySalary, currency, request.MonthlyHours, request.OvertimeMultiplier, request.AnnualLeaveDays);
         var month = PayrollRules.MonthOf(request.EffectiveMonth);
+        if (await db.PayrollRuns.AnyAsync(r => r.Year == month.Year && r.Month == month.Month, ct))
+        {
+            throw new ConflictException("payroll_paid", "That month's payroll is paid: new terms can start from a later month.");
+        }
+
         var terms = await db.PositionTerms.FirstOrDefaultAsync(t => t.PositionId == positionId && t.EffectiveMonth == month, ct);
         if (terms is null)
         {

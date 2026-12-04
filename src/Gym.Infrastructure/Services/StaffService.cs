@@ -137,6 +137,12 @@ public sealed class StaffService(GymDbContext db, GymClock clock, IPasswordHashe
         {
             staff.IsActive = request.IsActive;
             staff.RotateSecurityStamp();
+
+            // Made inactive: his employment ends today unless a last day was set (H1: his worked days stay in the payroll).
+            if (!request.IsActive && staff.EndedOn is null)
+            {
+                staff.EndedOn = clock.Today;
+            }
         }
 
         if (StaffMember.NormalizeUsername(request.Username) is null)
