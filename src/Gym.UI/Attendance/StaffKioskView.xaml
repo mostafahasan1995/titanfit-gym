@@ -81,6 +81,8 @@
                     Background="{DynamicResource Brush.Panel}" BorderBrush="{DynamicResource Brush.Line}">
                 <Grid>
                     <ScrollViewer x:Name="WaitingPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <!-- Centred in the card when it fits, scrolling when it does not. -->
+                        <Grid MinHeight="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}">
                         <StackPanel VerticalAlignment="Center" Margin="24,20" MaxWidth="620">
                             <!-- The server PC kiosk: not the server PC, or the server does not answer. -->
                             <Border x:Name="ProblemBanner" Visibility="Collapsed" CornerRadius="14" Padding="16,12" BorderThickness="1" Margin="0,0,0,18"
@@ -167,6 +169,7 @@
                                 </Border>
                             </WrapPanel>
                         </StackPanel>
+                        </Grid>
                     </ScrollViewer>
 
                     <DockPanel x:Name="ResultPanel" Visibility="Collapsed">
