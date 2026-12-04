@@ -12,6 +12,7 @@ using Gym.Reception.Hardware;
 using Gym.Reception.Logic;
 using Gym.Reception.Views;
 using Gym.UI;
+using Gym.UI.Attendance;
 using Gym.UI.Controls;
 using Gym.UI.Hardware;
 using Gym.UI.Shell;
@@ -29,6 +30,7 @@ public partial class MembersPage : PageView
     private readonly KeyboardWedge wedge = new();
     private readonly DispatcherTimer liveRefresh;
     private readonly List<MemberRow> rows = [];
+    private readonly PageGate gate;
     private SubscriptionStatus? filter;
     private Guid? selectedId;
     private MemberDto? member;
@@ -62,11 +64,30 @@ public partial class MembersPage : PageView
         });
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+
+        // H1: the manager's permissions (members.view for the page; renew, edit, QR for the actions) and the fingerprint.
+        gate = new PageGate(this, PermissionNames.MembersView, ReceptionText.Members);
+        gate.Access.Changed += async (_, _) =>
+        {
+            ApplyPermissions();
+            if (IsVisible)
+            {
+                await OnShownAsync(CancellationToken.None).ConfigureAwait(true);
+            }
+        };
+        FingerprintDevice.Reader.StateChanged += (_, _) => Dispatcher.InvokeAsync(ShowFingerprint);
         ShowDetails();
     }
 
     public override async Task OnShownAsync(CancellationToken cancellationToken)
     {
+        if (!await gate.CheckAsync(cancellationToken).ConfigureAwait(true))
+        {
+            ScanToggle.IsChecked = false;
+            return;
+        }
+
+        ApplyPermissions();
         await SearchAsync(cancellationToken).ConfigureAwait(true);
         if (selectedId is { } id)
         {
@@ -84,6 +105,24 @@ public partial class MembersPage : PageView
         ShowCount();
         ShowDetails();
         ScanCamera.ApplyLanguage();
+        gate.ApplyLanguage();
+        ApplyPermissions();
+    }
+
+    /// <summary>Smoke screenshots: a member with enrolled fingerprints (the fingerprint line in the details).</summary>
+    internal async Task ShowFingerprintSampleAsync()
+    {
+        var page = await Context.Api.SearchMembersAsync(pageSize: 60).ConfigureAwait(true);
+        foreach (var pick in page.Items)
+        {
+            if ((await Context.Api.GetMemberAsync(pick.Id).ConfigureAwait(true)).FingerprintCount > 0)
+            {
+                Search.Text = pick.FullName;
+                await SearchAsync(CancellationToken.None).ConfigureAwait(true);
+                await LoadDetailsAsync(pick.Id).ConfigureAwait(true);
+                return;
+            }
+        }
     }
 
     /// <summary>Smoke screenshots: an expired member with the renew dialog open (paid in <paramref name="currency"/>).</summary>
@@ -279,6 +318,7 @@ public partial class MembersPage : PageView
         TypePill.Visibility = m.Type == MemberType.PrivateTrainer ? Visibility.Visible : Visibility.Collapsed;
         TypePill.Text = ReceptionText.TypeTrainer.For(language);
         RenewButton.Content = (m.Membership is null ? ReceptionText.FirstPayment : ReceptionText.Renew).For(language);
+        ShowFingerprint();
 
         FactsGrid.Children.Clear();
         AddFact(ReceptionText.FatherName, m.FatherName);
@@ -375,6 +415,55 @@ public partial class MembersPage : PageView
         }
     }).ConfigureAwait(true);
 
+    private async void OnEnrollFingerClick(object sender, RoutedEventArgs e) => await RunAsync(async m =>
+    {
+        if (await FingerprintDialogs.EnrollAsync(Context, FingerprintDevice.Reader, m.Id).ConfigureAwait(true))
+        {
+            await RefreshAsync().ConfigureAwait(true);
+        }
+    }).ConfigureAwait(true);
+
+    private async void OnFingerprintsClick(object sender, RoutedEventArgs e) => await RunAsync(async m =>
+    {
+        if (await FingerprintDialogs.ManageAsync(Context, m).ConfigureAwait(true))
+        {
+            await RefreshAsync().ConfigureAwait(true);
+        }
+    }).ConfigureAwait(true);
+
+    /// <summary>The actions the manager allows reception (an admin may do everything); the others are off with the reason.</summary>
+    private void ApplyPermissions()
+    {
+        var access = gate.Access;
+        var renew = access.Allows(PermissionNames.MembersRenew);
+        var edit = access.Allows(PermissionNames.MembersEdit);
+        var qr = access.Allows(PermissionNames.MembersQr);
+        PageGate.ApplyAction(RenewButton, renew);
+        PageGate.ApplyAction(QrButton, qr);
+        PageGate.ApplyAction(PhoneButton, edit);
+        PageGate.ApplyAction(PhotoButton, edit);
+        PermissionNote.Visibility = renew && edit && qr ? Visibility.Collapsed : Visibility.Visible;
+        ShowFingerprint();
+    }
+
+    /// <summary>"Fingerprint: not enrolled / N fingers enrolled", Enroll (needs the reader and members.edit), Fingerprints (admin).</summary>
+    private void ShowFingerprint()
+    {
+        var language = Context.Language;
+        var count = member?.FingerprintCount ?? 0;
+        var ready = FingerprintDevice.Reader.State == FingerprintReaderState.Ready;
+        var edit = gate.Access.Allows(PermissionNames.MembersEdit);
+        FingerprintText.Text = BidiText.FixNumbers(ReceptionHrText.Enrolment(count, language), language);
+        FingerprintReaderText.Text = ready ? "" : "· " + KioskText.ReaderNotConnected.For(language);
+        FingerprintReaderText.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
+        EnrollFingerButton.IsEnabled = ready && edit;
+        ToolTipService.SetShowOnDisabled(EnrollFingerButton, true);
+        EnrollFingerButton.ToolTip = !edit ? ReceptionHrText.ActionNotAllowed.For(language)
+            : !ready ? KioskText.ReaderNotConnected.For(language)
+            : null;
+        FingerprintsButton.Visibility = Context.Session.IsAdmin && count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private async Task RunAsync(Func<MemberDto, Task> action)
     {
         if (member is not { } m)
@@ -403,7 +492,7 @@ public partial class MembersPage : PageView
 
     private void OnLiveChange()
     {
-        if (IsVisible)
+        if (IsVisible && gate.IsAllowed)
         {
             liveRefresh.Stop();
             liveRefresh.Start();

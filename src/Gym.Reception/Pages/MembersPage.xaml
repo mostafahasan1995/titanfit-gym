@@ -9,6 +9,7 @@
                 xmlns:shell="clr-namespace:Gym.UI.Shell;assembly=Gym.UI"
                 xmlns:controls="clr-namespace:Gym.UI.Controls;assembly=Gym.UI"
                 xmlns:views="clr-namespace:Gym.Reception.Views"
+                xmlns:att="clr-namespace:Gym.UI.Attendance;assembly=Gym.UI"
                 xmlns:local="clr-namespace:Gym.Reception">
     <Grid>
         <Grid.ColumnDefinitions>
@@ -114,12 +115,31 @@
                                 <WrapPanel Margin="0,8,0,0">
                                     <Button x:Name="RenewButton" Style="{DynamicResource Button.Gold}" Margin="0,0,8,0" Padding="14,0" FontSize="14" Click="OnRenewClick"
                                             ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Renew}" Content="{ui:Loc {x:Static local:ReceptionText.Renew}}" />
-                                    <Button Margin="0,0,8,0" Padding="14,0" FontSize="14" Click="OnQrClick" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Qr}"
+                                    <Button x:Name="QrButton" Margin="0,0,8,0" Padding="14,0" FontSize="14" Click="OnQrClick" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Qr}"
                                             Content="{ui:Loc {x:Static local:ReceptionText.ShowQr}}" />
-                                    <Button Margin="0,0,8,0" Padding="14,0" FontSize="14" Click="OnPhoneClick" ui:ThemeAssist.Icon="{x:Static local:ReceptionIcons.Phone}"
+                                    <Button x:Name="PhoneButton" Margin="0,0,8,0" Padding="14,0" FontSize="14" Click="OnPhoneClick" ui:ThemeAssist.Icon="{x:Static local:ReceptionIcons.Phone}"
                                             Content="{ui:Loc {x:Static local:ReceptionText.EditPhone}}" />
-                                    <Button Padding="14,0" FontSize="14" Click="OnPhotoClick" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Camera}"
+                                    <Button x:Name="PhotoButton" Padding="14,0" FontSize="14" Click="OnPhotoClick" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Camera}"
                                             Content="{ui:Loc {x:Static local:ReceptionText.ChangePhoto}}" />
+                                </WrapPanel>
+                                <!-- H1: what the manager does not allow reception (the buttons above are off), and the fingerprint. -->
+                                <TextBlock x:Name="PermissionNote" Style="{DynamicResource Text.Caption}" Margin="0,8,0,0" TextWrapping="Wrap"
+                                           Visibility="Collapsed" Text="{ui:Loc {x:Static local:ReceptionHrText.SomeActionsNotAllowed}}" />
+                                <WrapPanel x:Name="FingerprintRow" Margin="0,10,0,0">
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,12,6" VerticalAlignment="Center">
+                                        <controls:Icon Data="{x:Static att:KioskIcons.Fingerprint}" Size="20" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Brush.Accent}" />
+                                        <TextBlock Margin="8,0,0,0" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                   Text="{ui:Loc {x:Static local:ReceptionHrText.Fingerprint}}" />
+                                        <TextBlock x:Name="FingerprintText" Margin="6,0,0,0" FontSize="14" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Brush.TextTertiary}" />
+                                        <TextBlock x:Name="FingerprintReaderText" Margin="10,0,0,0" FontSize="13" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource Brush.TextSecondary}" />
+                                    </StackPanel>
+                                    <Button x:Name="EnrollFingerButton" Margin="0,0,8,6" Padding="14,0" FontSize="14" Click="OnEnrollFingerClick"
+                                            ui:ThemeAssist.Icon="{x:Static att:KioskIcons.Fingerprint}" Content="{ui:Loc {x:Static local:ReceptionHrText.Enroll}}" />
+                                    <Button x:Name="FingerprintsButton" Margin="0,0,8,6" Padding="14,0" FontSize="14" Click="OnFingerprintsClick" Visibility="Collapsed"
+                                            ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Trash}" Content="{ui:Loc {x:Static local:ReceptionHrText.ManageFingerprints}}" />
                                 </WrapPanel>
                             </StackPanel>
                         </Grid>

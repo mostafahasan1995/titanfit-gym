@@ -27,6 +27,7 @@ public partial class PrivateTrainersPage : PageView
     private ImageSource? trainerPhoto;
     private decimal monthlyFee;
     private int detailVersion;
+    private readonly PageGate gate;
 
     public PrivateTrainersPage(PageContext context)
         : base(context)
@@ -36,7 +37,10 @@ public partial class PrivateTrainersPage : PageView
         liveRefresh.Tick += async (_, _) =>
         {
             liveRefresh.Stop();
-            await ReloadAsync(CancellationToken.None).ConfigureAwait(true);
+            if (gate.IsAllowed)
+            {
+                await ReloadAsync(CancellationToken.None).ConfigureAwait(true);
+            }
         };
         Context.Live.MemberChanged += change => Dispatcher.InvokeAsync(() =>
         {
@@ -52,12 +56,28 @@ public partial class PrivateTrainersPage : PageView
             ShowDetails();
         });
         System.ComponentModel.PropertyChangedEventManager.AddHandler(ExchangeRates.Current, OnRateChanged, string.Empty);
+
+        // H1: the manager's permission for private trainers.
+        gate = new PageGate(this, PermissionNames.PrivateTrainers, ReceptionText.PrivateTrainers);
+        gate.Access.Changed += async (_, _) =>
+        {
+            if (IsVisible)
+            {
+                await OnShownAsync(CancellationToken.None).ConfigureAwait(true);
+            }
+        };
         ShowDetails();
     }
 
     private TrainerRow? Selected => trainers.FirstOrDefault(t => t.Trainer.Id == selectedId);
 
-    public override Task OnShownAsync(CancellationToken cancellationToken) => ReloadAsync(cancellationToken);
+    public override async Task OnShownAsync(CancellationToken cancellationToken)
+    {
+        if (await gate.CheckAsync(cancellationToken).ConfigureAwait(true))
+        {
+            await ReloadAsync(cancellationToken).ConfigureAwait(true);
+        }
+    }
 
     public override void OnLanguageChanged()
     {
@@ -72,6 +92,7 @@ public partial class PrivateTrainersPage : PageView
         }
 
         ShowDetails();
+        gate.ApplyLanguage();
     }
 
     /// <summary>Smoke screenshots: the pay dialog for the selected trainer (paid in <paramref name="currency"/>).</summary>

@@ -10,6 +10,7 @@ using Gym.Reception.Hardware;
 using Gym.Reception.Logic;
 using Gym.Reception.Views;
 using Gym.UI;
+using Gym.UI.Attendance;
 using Gym.UI.Controls;
 using Gym.UI.Hardware;
 using Gym.UI.Shell;
@@ -36,6 +37,8 @@ public partial class NewMemberPage : PageView
     private MemberDto? saved;
     private IdCardFields? lastScan;
     private bool cameraOwned;
+    private (FingerPosition Finger, FingerprintEnrollment Enrollment)? pendingFinger;
+    private readonly PageGate gate;
 
     public NewMemberPage(PageContext context)
         : base(context)
@@ -52,12 +55,32 @@ public partial class NewMemberPage : PageView
         };
         Unloaded += (_, _) => StopCamera();
         System.ComponentModel.PropertyChangedEventManager.AddHandler(ExchangeRates.Current, OnRateChanged, string.Empty);
+
+        // H1: the manager's permission for new members, and the fingerprint (members.edit, the reader).
+        gate = new PageGate(this, PermissionNames.MembersCreate, ReceptionText.NewMember);
+        gate.Access.Changed += async (_, _) =>
+        {
+            ShowFingerprint();
+            if (IsVisible)
+            {
+                await OnShownAsync(CancellationToken.None).ConfigureAwait(true);
+            }
+        };
+        FingerprintDevice.Reader.StateChanged += (_, _) => Dispatcher.InvokeAsync(ShowFingerprint);
         ShowPhoto();
         ShowScanStatus();
+        ShowFingerprint();
     }
 
     public override async Task OnShownAsync(CancellationToken cancellationToken)
     {
+        if (!await gate.CheckAsync(cancellationToken).ConfigureAwait(true))
+        {
+            StopCamera();
+            return;
+        }
+
+        ShowFingerprint();
         plans = await Context.Api.GetPlansAsync(ct: cancellationToken).ConfigureAwait(true);
         serviceFee = (await Context.Api.GetSettingsAsync(cancellationToken).ConfigureAwait(true)).PrivateTrainingMonthlyFee;
         selectedPlan = plans.FirstOrDefault(p => p.Id == selectedPlan?.Id) ?? plans.FirstOrDefault(p => p.Months == 1) ?? plans.FirstOrDefault();
@@ -88,6 +111,8 @@ public partial class NewMemberPage : PageView
         ShowPhoto();
         ShowScanStatus();
         ShowBirthDateHint();
+        ShowFingerprint();
+        gate.ApplyLanguage();
         if (saved is not null)
         {
             ShowSaved();
@@ -262,6 +287,34 @@ public partial class NewMemberPage : PageView
         PhotoButton.Content = (photo is null ? ReceptionText.TakePhoto : ReceptionText.Retake).For(language);
         PhotoButton.SetResourceReference(StyleProperty, photo is null ? "Button.Primary" : "Button.Secondary");
         PhotoStatus.Text = photo is null ? ReceptionText.PhotoHint.For(language) : ReceptionText.PhotoTaken.For(language);
+    }
+
+    // Fingerprint (H1): read before saving, enrolled on the server right after the member is created.
+
+    private async void OnEnrollFingerClick(object sender, RoutedEventArgs e)
+    {
+        if (await FingerprintDialogs.ReadAsync(Context, FingerprintDevice.Reader).ConfigureAwait(true) is { } read)
+        {
+            pendingFinger = read;
+            ShowFingerprint();
+        }
+    }
+
+    private void ShowFingerprint()
+    {
+        var language = Context.Language;
+        var ready = FingerprintDevice.Reader.State == FingerprintReaderState.Ready;
+        var edit = gate.Access.Allows(PermissionNames.MembersEdit);
+        FingerprintStatus.Text = pendingFinger is { } finger
+            ? ReceptionHrText.EnrolledPending.Format(language, ReceptionHrText.FingerName(finger.Finger).For(language))
+            : ReceptionHrText.NotEnrolled.For(language);
+        FingerprintReaderText.Text = ready ? "" : KioskText.ReaderNotConnected.For(language);
+        FingerprintReaderText.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
+        EnrollFingerButton.IsEnabled = ready && edit && saved is null;
+        ToolTipService.SetShowOnDisabled(EnrollFingerButton, true);
+        EnrollFingerButton.ToolTip = !edit ? ReceptionHrText.ActionNotAllowed.For(language)
+            : !ready ? KioskText.ReaderNotConnected.For(language)
+            : null;
     }
 
     // Type and plan
@@ -473,6 +526,11 @@ public partial class NewMemberPage : PageView
             }
         }
 
+        if (pendingFinger is { } read)
+        {
+            await FingerprintDialogs.SaveAsync(Context, member.Id, read.Finger, read.Enrollment).ConfigureAwait(true);
+        }
+
         saved = member;
         StopCamera();
         ShowSaved();
@@ -499,6 +557,7 @@ public partial class NewMemberPage : PageView
         ServicePanel.IsEnabled = false;
         CurrencyChoice.IsEnabled = false;
         PhotoButton.IsEnabled = false;
+        ShowFingerprint();
     }
 
     private void OnAnotherClick(object sender, RoutedEventArgs e)
@@ -506,6 +565,7 @@ public partial class NewMemberPage : PageView
         saved = null;
         photo = null;
         lastScan = null;
+        pendingFinger = null;
         foreach (var box in new[] { ScanBox, FirstBox, FatherBox, LastBox, MotherBox, BirthDateBox, BirthPlaceBox, NationalNoBox, phone.Box })
         {
             box.Clear();
@@ -532,6 +592,7 @@ public partial class NewMemberPage : PageView
         UpdateSummary();
         ShowPhoto();
         ShowScanStatus();
+        ShowFingerprint();
         if (!Context.IsSample)
         {
             StartCamera();

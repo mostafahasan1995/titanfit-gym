@@ -1,4 +1,5 @@
 using System.Windows;
+using Gym.Admin.Kiosk;
 using Gym.Admin.Pages;
 using Gym.Admin.Reminder;
 using Gym.Client.Sample;
@@ -76,6 +77,9 @@ internal static class AdminApp
         [
             new("rate-reminder", sample => ReminderForSmokeAsync(sample, update: false)),
             new("rate-reminder-update", sample => ReminderForSmokeAsync(sample, update: true)),
+
+            // H1: the staff attendance kiosk on the server PC (Gym.Admin.exe --attendance-kiosk), filling the screen.
+            .. AttendanceKioskSmoke.Windows,
         ],
         SelfTestChecks = AdminSelfTest.Checks,
     };

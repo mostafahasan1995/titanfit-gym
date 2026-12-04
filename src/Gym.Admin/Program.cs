@@ -1,3 +1,4 @@
+using Gym.Admin.Kiosk;
 using Gym.Admin.Reminder;
 using Gym.UI;
 
@@ -12,6 +13,12 @@ internal static class Program
         app.InitializeComponent();
 
         // The daily exchange rate reminder (started at logon by the Server setup): no main window.
-        return RateReminderHost.IsRequested(args) ? RateReminderHost.Run(app, args) : AppHost.Run(app, args, AdminApp.Definition);
+        if (RateReminderHost.IsRequested(args))
+        {
+            return RateReminderHost.Run(app, args);
+        }
+
+        // The staff attendance kiosk on the server PC, without a login (Start menu "TitanFit Attendance").
+        return AttendanceKioskHost.IsRequested(args) ? AttendanceKioskHost.Run(app, args) : AppHost.Run(app, args, AdminApp.Definition);
     }
 }

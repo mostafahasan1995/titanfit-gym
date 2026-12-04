@@ -7,7 +7,8 @@
        server.json is readable only by SYSTEM and Administrators, firewall rule, first admin, login, pg_dump,
        "Back up now" through the API (file in the protected backups folder) and restore-backup.ps1; the installed
        Admin app's --self-test (SkiaSharp, HarfBuzz, the dashboard chart); the exchange rate reminder: its logon start
-       (HKLM Run), the rate status without a login from this PC, "Keep same rate", and Gym.Admin.exe --rate-reminder --check.
+       (HKLM Run), the rate status without a login from this PC, "Keep same rate", and Gym.Admin.exe --rate-reminder --check;
+       the staff attendance kiosk's Start menu shortcut "TitanFit Attendance" (Gym.Admin.exe --attendance-kiosk).
     2. Server setup again (upgrade): config, data and login are kept.
     3. Station setup, silent: a bad /SERVERURL is refused; a good one writes station.json; apps and shortcuts; the
        Visual C++ runtime step in its log (ran with exit code 0 / 1638 / 3010, or skipped because the installed
@@ -567,6 +568,10 @@ try {
     foreach ($tool in 'pg_dump', 'pg_restore', 'psql') { Assert-True (Test-Path "$pgBin\$tool.exe") "$tool.exe installed" }
     Assert-True (Test-Path "$appDir\Admin\Gym.Admin.exe") 'Admin app installed (default component)'
     Assert-True ((Test-Path "$startMenu\TitanFit Admin.lnk") -and (Test-Path "$desktop\TitanFit Admin.lnk")) 'Admin app shortcuts (Start menu + desktop)'
+    $kioskLink = "$startMenu\TitanFit Attendance.lnk"
+    Assert-True (Test-Path $kioskLink) 'Staff attendance kiosk shortcut (Start menu): TitanFit Attendance'
+    $kioskShortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($kioskLink)
+    Assert-True (($kioskShortcut.TargetPath -eq "$appDir\Admin\Gym.Admin.exe") -and ($kioskShortcut.Arguments -eq '--attendance-kiosk')) "Staff attendance kiosk shortcut runs $($kioskShortcut.TargetPath) $($kioskShortcut.Arguments)"
     Assert-SelfTest "$appDir\Admin\Gym.Admin.exe" @('SkiaSharp native library', 'HarfBuzz native library', 'Dashboard chart')
     Assert-True ((Get-Content -Raw $stationJson | ConvertFrom-Json).serverUrl -eq 'http://localhost:5080') 'station.json for the Admin app on the server: http://localhost:5080'
     $dataRootAcl = Get-Acl $dataRoot
