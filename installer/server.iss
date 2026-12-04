@@ -174,6 +174,8 @@ Root: HKLM; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 [Icons]
 Name: "{group}\TitanFit Admin"; Filename: "{app}\Admin\Gym.Admin.exe"; IconFilename: "{app}\Setup\titanfit.ico"; Components: admin
 Name: "{autodesktop}\TitanFit Admin"; Filename: "{app}\Admin\Gym.Admin.exe"; IconFilename: "{app}\Setup\titanfit.ico"; Components: admin
+; The staff attendance kiosk on this PC (the fingerprint reader sits at the admin desk): no login, local-only endpoints.
+Name: "{group}\TitanFit Attendance"; Filename: "{app}\Admin\Gym.Admin.exe"; Parameters: "--attendance-kiosk"; IconFilename: "{app}\Setup\titanfit.ico"; Components: admin
 
 [Run]
 ; The rate reminder for the user who installs, at once (other users get it at their next logon). Not in silent installs.

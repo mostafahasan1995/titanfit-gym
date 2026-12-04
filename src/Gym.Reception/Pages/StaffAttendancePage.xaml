@@ -1,0 +1,10 @@
+<!--
+    Staff attendance (H1): the shared kiosk (Gym.UI StaffKioskView) with this PC's webcam. It only waits for a scan;
+    every employee clocks in and out here, the receptionist too. Full screen moves the kiosk into its own window.
+-->
+<shell:PageView x:Class="Gym.Reception.Pages.StaffAttendancePage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:shell="clr-namespace:Gym.UI.Shell;assembly=Gym.UI">
+    <ContentControl x:Name="KioskHost" Focusable="False" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+</shell:PageView>

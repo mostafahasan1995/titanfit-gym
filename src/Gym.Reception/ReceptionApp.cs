@@ -1,10 +1,13 @@
 using System.Windows;
 using Gym.Client.Sample;
+using Gym.Contracts;
 using Gym.Domain;
 using Gym.Reception.Pages;
+using Gym.Reception.Views;
 using Gym.Infrastructure.Persistence;
 using Gym.Station;
 using Gym.UI;
+using Gym.UI.Attendance;
 using Gym.UI.Shell;
 
 namespace Gym.Reception;
@@ -31,6 +34,9 @@ internal static class ReceptionApp
             new("new-member", UiIcons.UserPlus, ReceptionText.NewMember, context => new NewMemberPage(context)),
             new("members", UiIcons.Users, ReceptionText.Members, context => new MembersPage(context)) { Title = ReceptionText.MembersTitle },
             new("private-trainers", UiIcons.Dumbbell, ReceptionText.PrivateTrainers, context => new PrivateTrainersPage(context)),
+
+            // H1: the staff attendance kiosk (every employee clocks in and out here, the receptionist too).
+            new("staff-attendance", KioskIcons.Fingerprint, KioskText.Title, context => new StaffAttendancePage(context)),
         ],
         SmokeStates =
         [
@@ -49,6 +55,15 @@ internal static class ReceptionApp
             new("private-trainers-pay", "private-trainers", view => ((PrivateTrainersPage)view).ShowPaySampleAsync()),
             new("private-trainers-pay-syp", "private-trainers", view => ((PrivateTrainersPage)view).ShowPaySampleAsync(Currency.Syp)),
 
+            // H1: the staff attendance kiosk's results (punches at fixed times on the sample data) and a member's fingerprint.
+            new("staff-attendance-in", "staff-attendance", view => ((StaffAttendancePage)view).ShowSampleAsync(KioskSampleState.In)),
+            new("staff-attendance-late", "staff-attendance", view => ((StaffAttendancePage)view).ShowSampleAsync(KioskSampleState.Late)),
+            new("staff-attendance-out", "staff-attendance", view => ((StaffAttendancePage)view).ShowSampleAsync(KioskSampleState.Out)),
+            new("staff-attendance-same", "staff-attendance", view => ((StaffAttendancePage)view).ShowSampleAsync(KioskSampleState.SamePunch)),
+            new("staff-attendance-unknown", "staff-attendance", view => ((StaffAttendancePage)view).ShowSampleAsync(KioskSampleState.UnknownCard)),
+            new("staff-attendance-inactive", "staff-attendance", view => ((StaffAttendancePage)view).ShowSampleAsync(KioskSampleState.Inactive)),
+            new("members-fingerprint", "members", view => ((MembersPage)view).ShowFingerprintSampleAsync()),
+
             // The exchange rate states: the chip in the header turns amber (an older rate) or goes away (no rate). The
             // station apps show no warning banner (owner, 2026-12-01); the Admin app and the 11:00 reminder do.
             new("rate-stale", "check-in", view => SimulateRateAsync(view, ExchangeRateState.Stale)),
@@ -59,12 +74,31 @@ internal static class ReceptionApp
             new("members-renew-syp-mode", "members", view => ((MembersPage)view).ShowRenewSampleAsync()),
             new("private-trainers-pay-syp-mode", "private-trainers", view => ((PrivateTrainersPage)view).ShowPaySampleAsync()),
             new("check-in-syp-mode", "check-in", _ => Task.CompletedTask),
+
+            // H1, last (they stay for the shots after them): the manager switched some reception permissions off.
+            new("members-permissions-limited", "members", view => DenyAsync(
+                view, PermissionNames.MembersRenew, PermissionNames.MembersEdit, PermissionNames.MembersQr)),
+            new("private-trainers-not-allowed", "private-trainers", view => DenyAsync(view, PermissionNames.PrivateTrainers)),
         ],
         SelfTestChecks = ReceptionSelfTest.Checks,
 
         // Local-first (owner, 2026-12-01): this PC works on its own encrypted copy, also when the server cannot be reached.
         OpenLocalFirst = settings => StationApp.Open(settings.ServerUri, ModelScope.Reception, [StaffRole.Reception, StaffRole.Admin]),
     };
+
+    /// <summary>
+    /// Smoke screenshots: the manager unticks these permissions of the Reception role (Admin > Permissions); the pages
+    /// read them again at once (like after the live change).
+    /// </summary>
+    private static async Task DenyAsync(FrameworkElement view, params string[] names)
+    {
+        if (view is PageView page)
+        {
+            await page.Context.Api.SetPermissionsAsync(
+                new SetPermissionsRequest(StaffRole.Reception, names.Select(name => new PermissionSetting(name, false)).ToList())).ConfigureAwait(true);
+            await ReceptionAccess.For(page.Context).RefreshAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
 
     /// <summary>
     /// Smoke screenshots: the sample's exchange rate becomes an older day's (the warning banner, the last rate still

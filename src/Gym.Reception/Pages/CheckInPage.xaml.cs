@@ -13,6 +13,7 @@ using Gym.Reception.Hardware;
 using Gym.Reception.Logic;
 using Gym.Reception.Views;
 using Gym.UI;
+using Gym.UI.Attendance;
 using Gym.UI.Controls;
 using Gym.UI.Hardware;
 using Gym.UI.Shell;
@@ -32,6 +33,7 @@ public partial class CheckInPage : PageView
     private readonly KeyboardWedge wedge = new();
     private readonly SemaphoreSlim checkInGate = new(1, 1);
     private readonly ObservableCollection<RecentCheckIn> recent = [];
+    private readonly PageGate gate;
     private CheckInResultDto? shown;
     private MemberDto? shownMember;
     private SubscriptionDto? shownSubscription;
@@ -53,6 +55,18 @@ public partial class CheckInPage : PageView
         Context.Live.MemberChanged += change => Dispatcher.InvokeAsync(() => OnMemberChanged(change));
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+
+        // H1: the manager's permissions (check-in for the page, members.renew for Renew on the card).
+        gate = new PageGate(this, PermissionNames.CheckIn, ReceptionText.CheckIn);
+        gate.Access.Changed += async (_, _) =>
+        {
+            RenderCard();
+            if (IsVisible)
+            {
+                await OnShownAsync(CancellationToken.None).ConfigureAwait(true);
+            }
+        };
+        FingerprintDevice.Reader.StateChanged += (_, _) => Dispatcher.InvokeAsync(ShowFingerprintMethod);
         ApplyTexts();
     }
 
@@ -66,6 +80,12 @@ public partial class CheckInPage : PageView
 
     public override async Task OnShownAsync(CancellationToken cancellationToken)
     {
+        if (!await gate.CheckAsync(cancellationToken).ConfigureAwait(true))
+        {
+            StopCamera();
+            return;
+        }
+
         await LoadRecentAsync(cancellationToken).ConfigureAwait(true);
         if (Context.IsSample)
         {
@@ -88,6 +108,7 @@ public partial class CheckInPage : PageView
     {
         ApplyTexts();
         Camera.ApplyLanguage();
+        gate.ApplyLanguage();
         foreach (var item in recent)
         {
             item.ApplyLanguage();
@@ -152,7 +173,18 @@ public partial class CheckInPage : PageView
     {
         var language = Context.Language;
         TodayCountText.Text = BidiText.FixNumbers(ReceptionText.TodayCount.Format(language, membersToday.Count), language);
+        ShowFingerprintMethod();
         RenderCard();
+    }
+
+    /// <summary>The fingerprint as a way in: waiting for the reader until one is connected (H1).</summary>
+    private void ShowFingerprintMethod()
+    {
+        var ready = FingerprintDevice.Reader.State == FingerprintReaderState.Ready;
+        FingerprintMethodText.Text = (ready ? ReceptionHrText.CheckInFingerprintReady : ReceptionHrText.CheckInFingerprintWaiting).For(Context.Language);
+        var brush = ready ? "Brush.Good" : "Brush.TextSecondary";
+        FingerprintMethodText.SetResourceReference(TextBlock.ForegroundProperty, brush);
+        FingerprintMethodIcon.SetResourceReference(Icon.ForegroundProperty, brush);
     }
 
     // Camera
@@ -479,7 +511,7 @@ public partial class CheckInPage : PageView
         }
 
         ResultNote.Text = BidiText.FixNumbers(card.Note, language);
-        RenewButton.Visibility = card.ShowRenew ? Visibility.Visible : Visibility.Collapsed;
+        RenewButton.Visibility = card.ShowRenew && gate.Access.Allows(PermissionNames.MembersRenew) ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void OnRenewClick(object sender, RoutedEventArgs e)

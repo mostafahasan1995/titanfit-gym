@@ -9,6 +9,7 @@
                 xmlns:shell="clr-namespace:Gym.UI.Shell;assembly=Gym.UI"
                 xmlns:controls="clr-namespace:Gym.UI.Controls;assembly=Gym.UI"
                 xmlns:views="clr-namespace:Gym.Reception.Views"
+                xmlns:att="clr-namespace:Gym.UI.Attendance;assembly=Gym.UI"
                 xmlns:local="clr-namespace:Gym.Reception">
     <Grid>
         <Grid.ColumnDefinitions>
@@ -82,7 +83,8 @@
 
         <!-- Details -->
         <Grid Grid.Column="2">
-            <!-- The details fill the visible height; on a short window they scroll (the tables keep at least 200 px). -->
+            <!-- The details fill the visible height; on a short window they scroll (the tables keep at least 200 px: the code
+                 raises MinHeight when the header card grows, e.g. with the fingerprint line and the permissions note of H1). -->
             <ScrollViewer x:Name="DetailsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"
                           Visibility="{Binding Visibility, ElementName=DetailsPanel}">
                 <Grid x:Name="DetailsPanel" Visibility="Collapsed" MinHeight="560" Height="{Binding ViewportHeight, ElementName=DetailsScroll}">
@@ -94,7 +96,7 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <Border Grid.Row="0" Style="{DynamicResource Card}" Padding="20">
+                    <Border x:Name="HeaderCard" Grid.Row="0" Style="{DynamicResource Card}" Padding="20">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -112,20 +114,34 @@
                                     <TextBlock x:Name="DetailStatus" Style="{DynamicResource Text.Caption}" FontSize="14" VerticalAlignment="Center" Margin="0,0,0,6" />
                                 </WrapPanel>
                                 <WrapPanel Margin="0,8,0,0">
-                                    <Button x:Name="RenewButton" Style="{DynamicResource Button.Gold}" Margin="0,0,8,0" Padding="14,0" FontSize="14" Click="OnRenewClick"
+                                    <Button x:Name="RenewButton" Style="{DynamicResource Button.Gold}" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnRenewClick"
                                             ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Renew}" Content="{ui:Loc {x:Static local:ReceptionText.Renew}}" />
-                                    <Button Margin="0,0,8,0" Padding="14,0" FontSize="14" Click="OnQrClick" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Qr}"
+                                    <Button x:Name="QrButton" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnQrClick" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Qr}"
                                             Content="{ui:Loc {x:Static local:ReceptionText.ShowQr}}" />
-                                    <Button Margin="0,0,8,0" Padding="14,0" FontSize="14" Click="OnPhoneClick" ui:ThemeAssist.Icon="{x:Static local:ReceptionIcons.Phone}"
+                                    <Button x:Name="PhoneButton" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnPhoneClick" ui:ThemeAssist.Icon="{x:Static local:ReceptionIcons.Phone}"
                                             Content="{ui:Loc {x:Static local:ReceptionText.EditPhone}}" />
-                                    <Button Padding="14,0" FontSize="14" Click="OnPhotoClick" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Camera}"
+                                    <Button x:Name="PhotoButton" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnPhotoClick" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Camera}"
                                             Content="{ui:Loc {x:Static local:ReceptionText.ChangePhoto}}" />
+                                    <!-- H1: the member's fingerprint (enrol with the reader; an admin may remove one). -->
+                                    <Button x:Name="EnrollFingerButton" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnEnrollFingerClick"
+                                            ui:ThemeAssist.Icon="{x:Static att:KioskIcons.Fingerprint}" Content="{ui:Loc {x:Static local:ReceptionHrText.Enroll}}" />
+                                    <Button x:Name="FingerprintsButton" Margin="0,0,0,8" Padding="14,0" FontSize="14" Click="OnFingerprintsClick" Visibility="Collapsed"
+                                            ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Trash}" Content="{ui:Loc {x:Static local:ReceptionHrText.ManageFingerprints}}" />
                                 </WrapPanel>
+                                <DockPanel x:Name="FingerprintRow" Margin="0,2,0,0">
+                                    <controls:Icon DockPanel.Dock="Left" Data="{x:Static att:KioskIcons.Fingerprint}" Size="18" VerticalAlignment="Top"
+                                                   Foreground="{DynamicResource Brush.Accent}" />
+                                    <TextBlock x:Name="FingerprintText" Margin="8,0,0,0" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Brush.TextTertiary}" />
+                                </DockPanel>
+                                <!-- H1: what the manager does not allow reception (those buttons are off). -->
+                                <TextBlock x:Name="PermissionNote" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           Visibility="Collapsed" Text="{ui:Loc {x:Static local:ReceptionHrText.SomeActionsNotAllowed}}" />
                             </StackPanel>
                         </Grid>
                     </Border>
 
-                    <Border Grid.Row="2" Style="{DynamicResource Card}" Padding="20,16">
+                    <Border x:Name="FactsCard" Grid.Row="2" Style="{DynamicResource Card}" Padding="20,16">
                         <UniformGrid x:Name="FactsGrid" Columns="4" Rows="2" />
                     </Border>
 

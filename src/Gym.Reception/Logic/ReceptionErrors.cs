@@ -36,6 +36,8 @@ public static class ReceptionErrors
         "unsupported_photo_type" or "invalid_photo" => ReceptionText.ErrorPhotoInvalid,
         "plan_not_found" or "plan_inactive" => ReceptionText.ErrorPlanGone,
         "member_not_found" => ReceptionText.ErrorMemberGone,
+        "not_allowed" => ReceptionHrText.ErrorNotAllowed,
+        "invalid_template" => ReceptionHrText.ErrorInvalidTemplate,
         _ => null,
     };
 }
