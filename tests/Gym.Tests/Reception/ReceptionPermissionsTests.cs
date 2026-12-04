@@ -1,3 +1,5 @@
+using System.Net;
+using Gym.Client;
 using Gym.Contracts;
 using Gym.Domain;
 using Gym.Reception;
@@ -62,6 +64,18 @@ public sealed class ReceptionPermissionsTests
         Assert.True(ReceptionPermissions.Same(none, allTicked));
         Assert.True(ReceptionPermissions.Same(oneOff, oneOffLater));
         Assert.False(ReceptionPermissions.Same(none, oneOff));
+    }
+
+    [Fact]
+    public void A_refusal_by_permission_says_who_decides()
+    {
+        var refused = new GymApiException(HttpStatusCode.Forbidden, "not_allowed", "Not allowed.");
+
+        Assert.Equal(ReceptionHrText.ErrorNotAllowed.En, ReceptionErrors.Describe(refused, AppLanguage.English));
+        Assert.Equal(ReceptionHrText.ErrorNotAllowed.Ar, ReceptionErrors.Describe(refused, AppLanguage.Arabic));
+        Assert.Equal(
+            ReceptionHrText.ErrorInvalidTemplate.En,
+            ReceptionErrors.Describe(new GymApiException(HttpStatusCode.BadRequest, "invalid_template", "Bad template."), AppLanguage.English));
     }
 
     [Theory]

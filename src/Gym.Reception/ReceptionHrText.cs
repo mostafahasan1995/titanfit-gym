@@ -20,6 +20,16 @@ public static class ReceptionHrText
 
     public static LocalText ActionNotAllowed { get; } = new("Not allowed by the manager", "غير مسموح من المدير");
 
+    /// <summary>The server or this PC refused with 403 <c>not_allowed</c> (the manager unticked it).</summary>
+    public static LocalText ErrorNotAllowed { get; } = new(
+        "Not allowed: the manager has not allowed this for reception. Ask the manager (Admin app, Permissions).",
+        "غير مسموح: لم يسمح المدير بهذا لموظفي الاستقبال. راجع المدير (تطبيق الإدارة، الصلاحيات).");
+
+    /// <summary><c>invalid_template</c>: the reader's template was refused (empty, too large or another format).</summary>
+    public static LocalText ErrorInvalidTemplate { get; } = new(
+        "The fingerprint was not read well. Enroll the finger again.",
+        "لم تُقرأ البصمة جيدًا. سجّل الإصبع مرة أخرى.");
+
     public static LocalText SomeActionsNotAllowed { get; } = new(
         "Some actions are not allowed for reception (the manager decides in the Admin app).",
         "بعض الإجراءات غير مسموحة لموظفي الاستقبال (يحددها المدير من تطبيق الإدارة).");
