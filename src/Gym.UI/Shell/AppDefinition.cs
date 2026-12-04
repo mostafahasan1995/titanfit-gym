@@ -133,6 +133,12 @@ public sealed record ShellPage(string Id, Geometry Icon, LocalText Label, Func<P
 {
     /// <summary>The header title when it differs from the sidebar label.</summary>
     public LocalText? Title { get; init; }
+
+    /// <summary>
+    /// Optional sidebar group ("HR"): the sidebar shows the group name once above the first page of a run of pages with
+    /// the same group. Pages without a group come first, as before.
+    /// </summary>
+    public LocalText? Group { get; init; }
 }
 
 /// <summary>

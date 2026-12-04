@@ -39,7 +39,7 @@ public partial class AppShell : UserControl
                 FitTitle();
             }
         };
-        navItems = app.Pages.Select((p, i) => new NavItem(i, p.Icon)).ToList();
+        navItems = app.Pages.Select((p, i) => new NavItem(i, p.Icon, StartsGroup(app.Pages, i))).ToList();
         NavList.ItemsSource = navItems;
         ThemeToggle.ThemeRequested += (_, theme) => ThemeRequested?.Invoke(this, theme);
         PropertyChangedEventManager.AddHandler(ExchangeRates.Current, OnRateChanged, string.Empty);
@@ -89,6 +89,8 @@ public partial class AppShell : UserControl
             navItems[i].IsActive = i == index;
         }
 
+        BringNavIntoView(index);
+
         UpdateHeader();
         try
         {
@@ -132,6 +134,7 @@ public partial class AppShell : UserControl
         for (var i = 0; i < navItems.Count; i++)
         {
             navItems[i].Label = App.Pages[i].Label.For(language);
+            navItems[i].GroupLabel = App.Pages[i].Group?.For(language) ?? "";
         }
 
         UpdateStation();
@@ -462,6 +465,29 @@ public partial class AppShell : UserControl
         shownCancellation = null;
     }
 
+    /// <summary>True for the first page of a sidebar group (its name is shown above it).</summary>
+    private static bool StartsGroup(IReadOnlyList<ShellPage> pages, int index) =>
+        pages[index].Group is { } group && (index == 0 || pages[index - 1].Group != group);
+
+    /// <summary>A long sidebar scrolls: keeps the current page's item in view (with its group name).</summary>
+    private void BringNavIntoView(int index)
+    {
+        if (index < 0)
+        {
+            return;
+        }
+
+        Dispatcher.InvokeAsync(
+            () =>
+            {
+                if (NavList.ItemContainerGenerator.ContainerFromIndex(index) is FrameworkElement item)
+                {
+                    item.BringIntoView();
+                }
+            },
+            System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
     private int IndexOf(ShellPage page)
     {
         for (var i = 0; i < App.Pages.Count; i++)
@@ -570,9 +596,10 @@ public partial class AppShell : UserControl
     private void OnServerSettingsClick(object sender, RoutedEventArgs e) => ServerSettingsRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>A sidebar entry.</summary>
-    internal sealed class NavItem(int index, Geometry icon) : INotifyPropertyChanged
+    internal sealed class NavItem(int index, Geometry icon, bool startsGroup = false) : INotifyPropertyChanged
     {
         private string label = "";
+        private string groupLabel = "";
         private bool isActive;
 
         public event PropertyChangedEventHandler? PropertyChanged;
@@ -580,6 +607,22 @@ public partial class AppShell : UserControl
         public int Index { get; } = index;
 
         public Geometry Icon { get; } = icon;
+
+        /// <summary>The group name shown above this item (only on the first page of a group).</summary>
+        public string GroupLabel
+        {
+            get => groupLabel;
+            set
+            {
+                if (groupLabel != value)
+                {
+                    groupLabel = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GroupLabel)));
+                }
+            }
+        }
+
+        public Visibility GroupVisibility { get; } = startsGroup ? Visibility.Visible : Visibility.Collapsed;
 
         public string Label
         {
