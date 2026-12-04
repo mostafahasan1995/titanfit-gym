@@ -1,0 +1,75 @@
+<!--
+    Work schedule (H1): one week (Saturday to Friday) of every staff member, grouped by his weekly shift. Each day shows
+    the planned shift, the day off or the leave; a day the manager changed is marked (accent frame, its note). Tap a day
+    to change it: another shift, a day off, or back to the weekly plan.
+-->
+<shell:PageView x:Class="Gym.Admin.Pages.SchedulePage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Gym.UI;assembly=Gym.UI"
+                xmlns:shell="clr-namespace:Gym.UI.Shell;assembly=Gym.UI"
+                xmlns:controls="clr-namespace:Gym.UI.Controls;assembly=Gym.UI"
+                xmlns:pages="clr-namespace:Gym.Admin.Pages">
+    <shell:PageView.Resources>
+        <!-- A day of the week grid: a flat tile that opens the change dialog. -->
+        <Style x:Key="ScheduleCell" TargetType="Button">
+            <Setter Property="MinHeight" Value="46" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="Padding" Value="6,3" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Background" Value="{DynamicResource Brush.Panel2}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" />
+                            <Border x:Name="Over" CornerRadius="10" Background="{DynamicResource Brush.Hover}" Visibility="Collapsed" />
+                            <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Stretch" VerticalAlignment="Center" />
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Over" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </shell:PageView.Resources>
+
+    <DockPanel>
+        <controls:SplitRow DockPanel.Dock="Top" Gap="16" Margin="0,0,0,12">
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="PreviousButton" Style="{DynamicResource Button.Icon}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.ChevronLeft}" Click="OnPreviousClick" />
+                <Button Style="{DynamicResource Button.Secondary}" Margin="8,0" Content="{ui:Loc {x:Static pages:HrText.ThisWeek}}" Click="OnThisWeekClick" />
+                <Button x:Name="NextButton" Style="{DynamicResource Button.Icon}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.ChevronRight}" Click="OnNextClick" />
+                <TextBlock x:Name="WeekText" Style="{DynamicResource Text.H2}" Margin="14,0,0,0" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Style="{DynamicResource Text.Caption}" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="None" MaxWidth="380"
+                       Text="{ui:Loc {x:Static pages:ScheduleText.Hint}}" />
+        </controls:SplitRow>
+
+        <Border Style="{DynamicResource Card}" Padding="14,12,6,10">
+            <DockPanel>
+                <!-- The day heads stay in view; the scroll bar is always there, so the columns line up. -->
+                <Grid x:Name="HeadGrid" DockPanel.Dock="Top" Margin="0,0,10,6" />
+                <Grid>
+                    <ScrollViewer VerticalScrollBarVisibility="Visible" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <Grid x:Name="WeekGrid" />
+                    </ScrollViewer>
+                    <controls:EmptyState x:Name="EmptyWeek" Icon="{x:Static pages:HrIcons.CalendarWeek}" Visibility="Collapsed" VerticalAlignment="Center"
+                                         Title="{ui:Loc {x:Static pages:ScheduleText.EmptyTitle}}" Text="{ui:Loc {x:Static pages:ScheduleText.EmptyText}}" />
+                </Grid>
+            </DockPanel>
+        </Border>
+    </DockPanel>
+</shell:PageView>

@@ -59,10 +59,15 @@
                     <ItemsControl x:Name="NavList" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <RadioButton Style="{DynamicResource Nav.Item}" GroupName="ShellNav" Margin="0,0,0,4"
-                                             Content="{Binding Label}" Tag="{Binding Icon}"
-                                             IsChecked="{Binding IsActive, Mode=TwoWay}"
-                                             Checked="OnNavChecked" />
+                                <StackPanel>
+                                    <!-- The group name above the first page of a group (e.g. "HR"). -->
+                                    <TextBlock Style="{DynamicResource Text.Overline}" Margin="12,12,8,6" Text="{Binding GroupLabel}"
+                                               Visibility="{Binding GroupVisibility}" TextWrapping="Wrap" TextTrimming="None" />
+                                    <RadioButton Style="{DynamicResource Nav.Item}" GroupName="ShellNav" Margin="0,0,0,4"
+                                                 Content="{Binding Label}" Tag="{Binding Icon}"
+                                                 IsChecked="{Binding IsActive, Mode=TwoWay}"
+                                                 Checked="OnNavChecked" />
+                                </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

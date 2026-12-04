@@ -1,0 +1,423 @@
+<!--
+    Staff attendance (H1), four parts:
+    1. Today: who is in, who is expected and not here yet, who came late, the earlier days still without an "out", and the
+       latest punches; refreshed live on every punch (StaffPunched).
+    2. Days: each staff member's days (shift, in and out, worked, late, early leave, overtime, status), with "issues only";
+       the selected day's punches with the corrections: add a punch, move one, remove one (each with a note, audited).
+    3. Month: worked against the target hours, late minutes, overtime paid and waiting, absences, leave days; a "fewer
+       hours" notice (no deduction).
+    4. Corrections log: who changed which punch, when, before and after, and the note.
+-->
+<shell:PageView x:Class="Gym.Admin.Pages.AttendancePage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Gym.UI;assembly=Gym.UI"
+                xmlns:shell="clr-namespace:Gym.UI.Shell;assembly=Gym.UI"
+                xmlns:controls="clr-namespace:Gym.UI.Controls;assembly=Gym.UI"
+                xmlns:pages="clr-namespace:Gym.Admin.Pages">
+    <shell:PageView.Resources>
+        <Style x:Key="Segment" TargetType="Border">
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Background" Value="{DynamicResource Brush.Panel}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style x:Key="BoardTitle" TargetType="TextBlock" BasedOn="{StaticResource Text.Strong}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <!-- A list on the today board: name, then a detail, then a chip. -->
+        <DataTemplate x:Key="BoardRow">
+            <Border BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,0,1" Padding="0,7">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Style="{DynamicResource Button.Ghost}" Content="{Binding ActionText}" Visibility="{Binding ActionVisibility}"
+                            Tag="{Binding}" Click="OnBoardActionClick" Margin="8,0,0,0" />
+                    <controls:StatusPill DockPanel.Dock="Right" Tone="{Binding Tone}" Text="{Binding Chip}" Visibility="{Binding ChipVisibility}"
+                                         VerticalAlignment="Center" Margin="8,0,0,0" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}" FlowDirection="{Binding NameFlow}" HorizontalAlignment="Left" Style="{DynamicResource Text.Strong}" FontSize="14"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Detail}" Style="{DynamicResource Text.Caption}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </DataTemplate>
+    </shell:PageView.Resources>
+
+    <DockPanel>
+        <controls:SplitRow DockPanel.Dock="Top" Gap="16" Margin="0,0,0,12">
+            <Border Style="{StaticResource Segment}" HorizontalAlignment="Left">
+                <WrapPanel>
+                    <RadioButton x:Name="TodayTab" Style="{DynamicResource Lang.Toggle}" GroupName="AttendanceSection" MinWidth="96" IsChecked="True"
+                                 Content="{ui:Loc {x:Static pages:HrText.Today}}" Checked="OnSectionChecked" />
+                    <RadioButton x:Name="DaysTab" Style="{DynamicResource Lang.Toggle}" GroupName="AttendanceSection" MinWidth="96" Margin="4,0,0,0"
+                                 Content="{ui:Loc {x:Static pages:AttendanceText.TabDays}}" Checked="OnSectionChecked" />
+                    <RadioButton x:Name="MonthTab" Style="{DynamicResource Lang.Toggle}" GroupName="AttendanceSection" MinWidth="96" Margin="4,0,0,0"
+                                 Content="{ui:Loc {x:Static pages:AttendanceText.TabMonth}}" Checked="OnSectionChecked" />
+                    <RadioButton x:Name="CorrectionsTab" Style="{DynamicResource Lang.Toggle}" GroupName="AttendanceSection" MinWidth="96" Margin="4,0,0,0"
+                                 Content="{ui:Loc {x:Static pages:AttendanceText.TabCorrections}}" Checked="OnSectionChecked" />
+                </WrapPanel>
+            </Border>
+            <Button x:Name="AddPunchButton" Style="{DynamicResource Button.Secondary}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Plus}"
+                    Content="{ui:Loc {x:Static pages:AttendanceText.AddPunch}}" Click="OnAddPunchClick" />
+        </controls:SplitRow>
+
+        <Grid>
+            <!-- 1. Today -->
+            <ScrollViewer x:Name="TodaySection" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <StackPanel Margin="0,0,6,0">
+                    <controls:ResponsiveColumns Columns="4" MinColumnWidth="160" Gap="12" RowGap="12">
+                        <Border Style="{DynamicResource Card}" Padding="16,12">
+                            <StackPanel>
+                                <TextBlock Style="{DynamicResource Text.Overline}" Text="{ui:Loc {x:Static pages:AttendanceText.InNow}}" />
+                                <TextBlock x:Name="InNowCount" Style="{DynamicResource Text.Number}" FontSize="26" Foreground="{DynamicResource Brush.Good}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{DynamicResource Card}" Padding="16,12">
+                            <StackPanel>
+                                <TextBlock Style="{DynamicResource Text.Overline}" Text="{ui:Loc {x:Static pages:AttendanceText.NotHereYet}}" />
+                                <TextBlock x:Name="NotHereCount" Style="{DynamicResource Text.Number}" FontSize="26" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{DynamicResource Card}" Padding="16,12">
+                            <StackPanel>
+                                <TextBlock Style="{DynamicResource Text.Overline}" Text="{ui:Loc {x:Static pages:AttendanceText.LateToday}}" />
+                                <TextBlock x:Name="LateCount" Style="{DynamicResource Text.Number}" FontSize="26" Foreground="{DynamicResource Brush.Warning}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{DynamicResource Card}" Padding="16,12">
+                            <StackPanel>
+                                <TextBlock Style="{DynamicResource Text.Overline}" Text="{ui:Loc {x:Static pages:AttendanceText.MissingOutEarlier}}" />
+                                <TextBlock x:Name="MissingCount" Style="{DynamicResource Text.Number}" FontSize="26" Foreground="{DynamicResource Brush.Bad}" />
+                            </StackPanel>
+                        </Border>
+                    </controls:ResponsiveColumns>
+
+                    <controls:ResponsiveColumns Columns="2" MinColumnWidth="300" Gap="12" RowGap="12" Margin="0,12,0,0">
+                        <Border Style="{DynamicResource Card}" Padding="16,12">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <controls:Icon Data="{x:Static ui:UiIcons.Check}" Size="18" Foreground="{DynamicResource Brush.Good}" VerticalAlignment="Center" />
+                                    <TextBlock Style="{StaticResource BoardTitle}" Margin="8,0,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.InNow}}" />
+                                </StackPanel>
+                                <ItemsControl x:Name="InNowList" ItemTemplate="{StaticResource BoardRow}" Focusable="False" />
+                                <TextBlock x:Name="InNowEmpty" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.NobodyIn}}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{DynamicResource Card}" Padding="16,12">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <controls:Icon Data="{x:Static ui:UiIcons.Clock}" Size="18" Foreground="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Center" />
+                                    <TextBlock Style="{StaticResource BoardTitle}" Margin="8,0,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.NotHereYet}}" />
+                                </StackPanel>
+                                <ItemsControl x:Name="NotHereList" ItemTemplate="{StaticResource BoardRow}" Focusable="False" />
+                                <TextBlock x:Name="NotHereEmpty" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.EveryoneHere}}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{DynamicResource Card}" Padding="16,12">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <controls:Icon Data="{x:Static ui:UiIcons.Alert}" Size="18" Foreground="{DynamicResource Brush.Bad}" VerticalAlignment="Center" />
+                                    <TextBlock Style="{StaticResource BoardTitle}" Margin="8,0,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.MissingOutEarlier}}" />
+                                </StackPanel>
+                                <ItemsControl x:Name="MissingList" ItemTemplate="{StaticResource BoardRow}" Focusable="False" />
+                                <TextBlock x:Name="MissingEmpty" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.NoMissingOut}}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{DynamicResource Card}" Padding="16,12">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <controls:Icon Data="{x:Static ui:UiIcons.Clock}" Size="18" Foreground="{DynamicResource Brush.Warning}" VerticalAlignment="Center" />
+                                    <TextBlock Style="{StaticResource BoardTitle}" Margin="8,0,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.LateToday}}" />
+                                </StackPanel>
+                                <ItemsControl x:Name="LateList" ItemTemplate="{StaticResource BoardRow}" Focusable="False" />
+                                <TextBlock x:Name="LateEmpty" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.NobodyLate}}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{DynamicResource Card}" Padding="16,12">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <controls:Icon Data="{x:Static pages:HrIcons.Fingerprint}" Size="18" Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center" />
+                                    <TextBlock Style="{StaticResource BoardTitle}" Margin="8,0,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.LatestPunches}}" />
+                                </StackPanel>
+                                <ItemsControl x:Name="RecentList" ItemTemplate="{StaticResource BoardRow}" Focusable="False" />
+                                <TextBlock x:Name="RecentEmpty" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.NoPunchesToday}}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{DynamicResource Card}" Padding="16,12">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                    <controls:Icon Data="{x:Static ui:UiIcons.Logout}" Size="18" Foreground="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Center" />
+                                    <TextBlock Style="{StaticResource BoardTitle}" Margin="8,0,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.Left}}" />
+                                </StackPanel>
+                                <ItemsControl x:Name="LeftList" ItemTemplate="{StaticResource BoardRow}" Focusable="False" />
+                                <TextBlock x:Name="LeftEmpty" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" Text="{ui:Loc {x:Static pages:AttendanceText.NobodyLeft}}" />
+                            </StackPanel>
+                        </Border>
+                    </controls:ResponsiveColumns>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 2. Days, with the selected day's punches and corrections -->
+            <DockPanel x:Name="DaysSection" Visibility="Collapsed">
+                <controls:SplitRow DockPanel.Dock="Top" Gap="12" Margin="0,0,0,10">
+                    <Border Style="{StaticResource Segment}" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="WeekButton" Style="{DynamicResource Lang.Toggle}" GroupName="AttendanceDays" IsChecked="True"
+                                         Content="{ui:Loc {x:Static pages:HrText.ThisWeek}}" Checked="OnDaysPeriodChecked" />
+                            <RadioButton x:Name="MonthButton" Style="{DynamicResource Lang.Toggle}" GroupName="AttendanceDays" Margin="4,0,0,0"
+                                         Content="{ui:Loc {x:Static pages:HrText.ThisMonth}}" Checked="OnDaysPeriodChecked" />
+                            <RadioButton x:Name="LastMonthButton" Style="{DynamicResource Lang.Toggle}" GroupName="AttendanceDays" Margin="4,0,0,0"
+                                         Content="{ui:Loc {x:Static pages:HrText.LastMonth}}" Checked="OnDaysPeriodChecked" />
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Orientation="Horizontal">
+                        <ComboBox x:Name="StaffFilter" Width="190" SelectionChanged="OnStaffFilterChanged" />
+                        <CheckBox x:Name="IssuesBox" Margin="14,0,0,0" VerticalAlignment="Center" Content="{ui:Loc {x:Static pages:AttendanceText.IssuesOnly}}"
+                                  Checked="OnIssuesChanged" Unchecked="OnIssuesChanged" />
+                    </StackPanel>
+                </controls:SplitRow>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="0.55*" MinWidth="260" MaxWidth="380" />
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{DynamicResource Card}" Padding="10,10,10,6">
+                        <Grid>
+                            <DataGrid x:Name="DaysGrid" SelectionChanged="OnDaySelected">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:HrText.Day}}" Width="0.9*" MinWidth="76">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Date}" Style="{DynamicResource Text.Strong}" FontSize="13" />
+                                                    <TextBlock Text="{Binding Weekday}" Style="{DynamicResource Text.Caption}" FontSize="12" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:HrText.Staff}}" Width="1.4*" MinWidth="104">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}" FlowDirection="{Binding NameFlow}" HorizontalAlignment="Left" Style="{DynamicResource Text.Strong}"
+                                                               FontSize="13" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding Shift}" Style="{DynamicResource Text.Caption}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:AttendanceText.InOut}}" Width="1*" MinWidth="80">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding InOut}" Style="{DynamicResource Text.Body}" FontSize="13" />
+                                                    <TextBlock Text="{Binding Worked}" Style="{DynamicResource Text.Caption}" FontSize="12" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:HrText.Status}}" Width="1.3*" MinWidth="104">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <controls:StatusPill Tone="{Binding Tone}" Text="{Binding StatusText}" HorizontalAlignment="Left" />
+                                                    <TextBlock Text="{Binding Issues}" Style="{DynamicResource Text.Caption}" FontSize="12" Margin="0,2,0,0"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <controls:EmptyState x:Name="DaysEmpty" Icon="{x:Static ui:UiIcons.Check}" Visibility="Collapsed" VerticalAlignment="Center"
+                                                 Title="{ui:Loc {x:Static pages:AttendanceText.NoIssuesTitle}}" Text="{ui:Loc {x:Static pages:HrText.NothingToShow}}" />
+                        </Grid>
+                    </Border>
+
+                    <!-- The selected day: its figures and punches; corrections with a note. -->
+                    <Border Grid.Column="2" Style="{DynamicResource Card}" Padding="16">
+                        <Grid>
+                            <DockPanel x:Name="DayPanel">
+                                <Button DockPanel.Dock="Bottom" Style="{DynamicResource Button.Secondary}" Margin="0,10,0,0" HorizontalAlignment="Left"
+                                        ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Plus}"
+                                        Content="{ui:Loc {x:Static pages:AttendanceText.AddPunchThisDay}}" Click="OnAddPunchThisDayClick" />
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                                    <StackPanel Margin="0,0,6,0">
+                                        <TextBlock x:Name="DayName" Style="{DynamicResource Text.H2}" TextWrapping="Wrap" TextTrimming="None" HorizontalAlignment="Left" />
+                                        <TextBlock x:Name="DayDate" Style="{DynamicResource Text.Caption}" Margin="0,2,0,0" TextWrapping="Wrap" TextTrimming="None" />
+                                        <controls:StatusPill x:Name="DayStatus" HorizontalAlignment="Left" Margin="0,8,0,0" />
+                                        <TextBlock x:Name="DayFigures" Style="{DynamicResource Text.Body}" FontSize="13" Margin="0,8,0,0" TextWrapping="Wrap" TextTrimming="None"
+                                                   Foreground="{DynamicResource Brush.TextTertiary}" />
+                                        <TextBlock Style="{DynamicResource Text.Overline}" Margin="0,12,0,4" Text="{ui:Loc {x:Static pages:AttendanceText.Punches}}" />
+                                        <ItemsControl x:Name="PunchList" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,0,1" Padding="0,6">
+                                                        <StackPanel>
+                                                            <DockPanel>
+                                                                <TextBlock DockPanel.Dock="Left" Text="{Binding Time}" Style="{DynamicResource Text.Number}" FontSize="16"
+                                                                           VerticalAlignment="Center" FlowDirection="LeftToRight" Margin="0,0,10,0" />
+                                                                <StackPanel VerticalAlignment="Center">
+                                                                    <TextBlock Text="{Binding Direction}" Style="{DynamicResource Text.Strong}" FontSize="13" />
+                                                                    <TextBlock Text="{Binding Method}" Style="{DynamicResource Text.Caption}" FontSize="12" TextWrapping="Wrap" TextTrimming="None" />
+                                                                </StackPanel>
+                                                            </DockPanel>
+                                                            <TextBlock Text="{Binding Note}" Visibility="{Binding NoteVisibility}" Style="{DynamicResource Text.Caption}" FontSize="12"
+                                                                       Margin="0,3,0,0" TextWrapping="Wrap" TextTrimming="None" Foreground="{DynamicResource Brush.Accent}" />
+                                                            <WrapPanel Margin="0,2,0,0">
+                                                                <Button Style="{DynamicResource Button.Ghost}" Content="{ui:Loc {x:Static pages:AttendanceText.Move}}" Tag="{Binding}"
+                                                                        Click="OnMovePunchClick" Margin="0,0,6,0" />
+                                                                <Button Style="{DynamicResource Button.Ghost}" Content="{ui:Loc {x:Static pages:AttendanceText.Remove}}" Tag="{Binding}"
+                                                                        Click="OnVoidPunchClick" Foreground="{DynamicResource Brush.Bad}" />
+                                                            </WrapPanel>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock x:Name="NoPunches" Style="{DynamicResource Text.Caption}" Text="{ui:Loc {x:Static pages:AttendanceText.NoPunches}}" />
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </DockPanel>
+                            <controls:EmptyState x:Name="NoDay" Icon="{x:Static pages:HrIcons.Fingerprint}" Visibility="Collapsed" VerticalAlignment="Center"
+                                                 Title="{ui:Loc {x:Static pages:AttendanceText.SelectDay}}" Text="{ui:Loc {x:Static pages:AttendanceText.SelectDayText}}" />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </DockPanel>
+
+            <!-- 3. Month summary -->
+            <DockPanel x:Name="MonthSection" Visibility="Collapsed">
+                <controls:SplitRow DockPanel.Dock="Top" Gap="12" Margin="0,0,0,10">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{DynamicResource Text.Label}" VerticalAlignment="Center" Margin="0,0,10,0" Text="{ui:Loc {x:Static pages:AttendanceText.MonthLabel}}" />
+                        <ComboBox x:Name="MonthPicker" Width="200" SelectionChanged="OnMonthChanged" />
+                    </StackPanel>
+                    <TextBlock x:Name="MonthSummary" Style="{DynamicResource Text.Caption}" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="None" MaxWidth="460" />
+                </controls:SplitRow>
+                <Border Style="{DynamicResource Card}" Padding="10,10,10,6">
+                    <DataGrid x:Name="MonthGrid">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:HrText.Staff}}" Width="1.5*" MinWidth="110">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FlowDirection="{Binding NameFlow}" HorizontalAlignment="Left" Style="{DynamicResource Text.Strong}" FontSize="13"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Position}" Style="{DynamicResource Text.Caption}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:AttendanceText.WorkedTarget}}" Width="1.5*" MinWidth="116">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Worked}" Style="{DynamicResource Text.Body}" FontSize="13" />
+                                            <TextBlock Text="{Binding Target}" Style="{DynamicResource Text.Caption}" FontSize="12" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:AttendanceText.LateEarly}}" Width="0.9*" MinWidth="70">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Late}" Style="{DynamicResource Text.Body}" FontSize="13" />
+                                            <TextBlock Text="{Binding Early}" Style="{DynamicResource Text.Caption}" FontSize="12" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:HrText.Overtime}}" Width="1.1*" MinWidth="86">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding OvertimePaid}" Style="{DynamicResource Text.Body}" FontSize="13" />
+                                            <TextBlock Text="{Binding OvertimeWaiting}" Style="{DynamicResource Text.Caption}" FontSize="12" Foreground="{DynamicResource Brush.Warning}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:AttendanceText.AbsenceLeave}}" Width="1.1*" MinWidth="86">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Absences}" Style="{DynamicResource Text.Body}" FontSize="13" />
+                                            <TextBlock Text="{Binding Leave}" Style="{DynamicResource Text.Caption}" FontSize="12" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:AttendanceText.Notices}}" Width="1.2*" MinWidth="100">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <controls:StatusPill Tone="{Binding NoticeTone}" Text="{Binding Notice}" HorizontalAlignment="Left" />
+                                            <TextBlock Text="{Binding MissingOuts}" Visibility="{Binding MissingVisibility}" Style="{DynamicResource Text.Caption}" FontSize="12"
+                                                       Margin="0,2,0,0" Foreground="{DynamicResource Brush.Bad}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
+            </DockPanel>
+
+            <!-- 4. Corrections log -->
+            <Border x:Name="CorrectionsSection" Visibility="Collapsed" Style="{DynamicResource Card}" Padding="10,10,10,6">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="8,0,0,8">
+                        <TextBlock Style="{DynamicResource Text.H2}" Text="{ui:Loc {x:Static pages:AttendanceText.CorrectionsTitle}}" />
+                        <TextBlock Style="{DynamicResource Text.Caption}" Margin="0,2,0,0" TextWrapping="Wrap" TextTrimming="None"
+                                   Text="{ui:Loc {x:Static pages:AttendanceText.CorrectionsHint}}" />
+                    </StackPanel>
+                    <DataGrid x:Name="CorrectionsGrid">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:AttendanceText.When}}" Width="1*" MinWidth="96">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding When}" Style="{DynamicResource Text.Body}" FontSize="13" />
+                                            <TextBlock Text="{Binding By}" Style="{DynamicResource Text.Caption}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:HrText.Staff}}" Width="1.1*" MinWidth="96">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}" FlowDirection="{Binding NameFlow}" HorizontalAlignment="Left" Style="{DynamicResource Text.Strong}" FontSize="13"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:AttendanceText.Change}}" Width="1.3*" MinWidth="110">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <controls:StatusPill Tone="{Binding Tone}" Text="{Binding Action}" HorizontalAlignment="Left" />
+                                            <TextBlock Text="{Binding BeforeAfter}" Style="{DynamicResource Text.Caption}" FontSize="12" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:HrText.Note}}" Width="2*" MinWidth="120">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Note}" Style="{DynamicResource Text.Body}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap"
+                                                   TextTrimming="CharacterEllipsis" MaxHeight="44" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</shell:PageView>

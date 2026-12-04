@@ -1,0 +1,238 @@
+<!--
+    Leave and absence (H1), three parts:
+    1. Leave: annual (paid, from the yearly balance), sick (paid, a reason or a photo of the medical report) and unpaid;
+       add, edit, delete; the report photo.
+    2. Balances: each employee's annual leave of the year (the position's days + his extra days, used, left), sick and
+       unpaid days. Annual leave over the balance is allowed (left below 0).
+    3. Absences: planned working days with no punch and no leave. Justified: nothing deducted. Not justified (also not
+       reviewed yet): one day deducted in the payroll and a reminder on the Penalties page.
+-->
+<shell:PageView x:Class="Gym.Admin.Pages.LeavePage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Gym.UI;assembly=Gym.UI"
+                xmlns:shell="clr-namespace:Gym.UI.Shell;assembly=Gym.UI"
+                xmlns:controls="clr-namespace:Gym.UI.Controls;assembly=Gym.UI"
+                xmlns:pages="clr-namespace:Gym.Admin.Pages">
+    <shell:PageView.Resources>
+        <Style x:Key="Segment" TargetType="Border">
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Background" Value="{DynamicResource Brush.Panel}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+    </shell:PageView.Resources>
+
+    <DockPanel>
+        <controls:SplitRow DockPanel.Dock="Top" Gap="12" Margin="0,0,0,10">
+            <Border Style="{StaticResource Segment}" HorizontalAlignment="Left">
+                <WrapPanel>
+                    <RadioButton x:Name="LeaveTab" Style="{DynamicResource Lang.Toggle}" GroupName="LeaveSection" MinWidth="104" IsChecked="True"
+                                 Content="{ui:Loc {x:Static pages:LeaveText.TabLeave}}" Checked="OnSectionChecked" />
+                    <RadioButton x:Name="BalancesTab" Style="{DynamicResource Lang.Toggle}" GroupName="LeaveSection" MinWidth="104" Margin="4,0,0,0"
+                                 Content="{ui:Loc {x:Static pages:LeaveText.TabBalances}}" Checked="OnSectionChecked" />
+                    <RadioButton x:Name="AbsencesTab" Style="{DynamicResource Lang.Toggle}" GroupName="LeaveSection" MinWidth="104" Margin="4,0,0,0"
+                                 Content="{ui:Loc {x:Static pages:LeaveText.TabAbsences}}" Checked="OnSectionChecked" />
+                </WrapPanel>
+            </Border>
+            <Button x:Name="AddLeaveButton" Style="{DynamicResource Button.Primary}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Plus}"
+                    Content="{ui:Loc {x:Static pages:LeaveText.AddLeave}}" Click="OnAddLeaveClick" />
+        </controls:SplitRow>
+
+        <controls:SplitRow DockPanel.Dock="Top" Gap="12" Margin="0,0,0,10">
+            <Border Style="{StaticResource Segment}" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="PeriodA" Style="{DynamicResource Lang.Toggle}" GroupName="LeavePeriod" IsChecked="True" Checked="OnPeriodChecked" />
+                    <RadioButton x:Name="PeriodB" Style="{DynamicResource Lang.Toggle}" GroupName="LeavePeriod" Margin="4,0,0,0" Checked="OnPeriodChecked" />
+                    <RadioButton x:Name="PeriodC" Style="{DynamicResource Lang.Toggle}" GroupName="LeavePeriod" Margin="4,0,0,0" Checked="OnPeriodChecked" />
+                </StackPanel>
+            </Border>
+            <StackPanel Orientation="Horizontal">
+                <ComboBox x:Name="StaffFilter" Width="190" SelectionChanged="OnStaffFilterChanged" />
+                <CheckBox x:Name="NotReviewedBox" Margin="14,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
+                          Content="{ui:Loc {x:Static pages:LeaveText.NotReviewedOnly}}" Checked="OnNotReviewedChanged" Unchecked="OnNotReviewedChanged" />
+            </StackPanel>
+        </controls:SplitRow>
+
+        <Grid>
+            <!-- 1. Leave -->
+            <Border x:Name="LeaveSection" Style="{DynamicResource Card}" Padding="10,10,10,6">
+                <Grid>
+                    <DataGrid x:Name="LeaveGrid" MouseDoubleClick="OnLeaveDoubleClick">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:HrText.Staff}}" Width="1.2*" MinWidth="104">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FlowDirection="{Binding NameFlow}" HorizontalAlignment="Left" Style="{DynamicResource Text.Strong}"
+                                                       FontSize="13" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding By}" Style="{DynamicResource Text.Caption}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:LeaveText.Type}}" Width="1.3*" MinWidth="110">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <controls:StatusPill Tone="{Binding Tone}" Text="{Binding TypeText}" HorizontalAlignment="Left" />
+                                            <TextBlock Text="{Binding Reason}" Style="{DynamicResource Text.Caption}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:LeaveText.Dates}}" Width="1.4*" MinWidth="112">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Dates}" Style="{DynamicResource Text.Body}" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Days}" Style="{DynamicResource Text.Caption}" FontSize="12" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Width="Auto">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                            <Button Style="{DynamicResource Button.Ghost}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Camera}" Visibility="{Binding PhotoVisibility}"
+                                                    Content="{ui:Loc {x:Static pages:LeaveText.Photo}}" Tag="{Binding}" Click="OnPhotoClick" />
+                                            <Button Style="{DynamicResource Button.Ghost}" Content="{ui:Loc {x:Static ui:CommonText.Edit}}" Tag="{Binding}" Click="OnEditLeaveClick" />
+                                            <Button Style="{DynamicResource Button.Ghost}" Foreground="{DynamicResource Brush.Bad}" Content="{ui:Loc {x:Static pages:HrText.Delete}}"
+                                                    Tag="{Binding}" Click="OnDeleteLeaveClick" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <controls:EmptyState x:Name="LeaveEmpty" Icon="{x:Static pages:HrIcons.Umbrella}" Visibility="Collapsed" VerticalAlignment="Center"
+                                         Title="{ui:Loc {x:Static pages:LeaveText.NoLeaveTitle}}" Text="{ui:Loc {x:Static pages:HrText.NothingToShow}}" />
+                </Grid>
+            </Border>
+
+            <!-- 2. Balances -->
+            <Border x:Name="BalancesSection" Visibility="Collapsed" Style="{DynamicResource Card}" Padding="10,10,10,6">
+                <DataGrid x:Name="BalancesGrid">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:HrText.Staff}}" Width="1.5*" MinWidth="110">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}" FlowDirection="{Binding NameFlow}" HorizontalAlignment="Left" Style="{DynamicResource Text.Strong}"
+                                               FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:LeaveText.Entitled}}" Width="1.2*" MinWidth="96">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Entitled}" Style="{DynamicResource Text.Body}" FontSize="13" />
+                                        <TextBlock Text="{Binding EntitledHow}" Style="{DynamicResource Text.Caption}" FontSize="12" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:LeaveText.Used}}" Width="0.8*" MinWidth="70">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Used}" Style="{DynamicResource Text.Body}" FontSize="13" VerticalAlignment="Center" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:LeaveText.LeftColumn}}" Width="1*" MinWidth="86">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <controls:StatusPill Tone="{Binding LeftTone}" Text="{Binding Left}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:LeaveText.SickUnpaid}}" Width="1.1*" MinWidth="90">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Sick}" Style="{DynamicResource Text.Body}" FontSize="13" />
+                                        <TextBlock Text="{Binding Unpaid}" Style="{DynamicResource Text.Caption}" FontSize="12" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+
+            <!-- 3. Absences -->
+            <DockPanel x:Name="AbsencesSection" Visibility="Collapsed">
+                <Border DockPanel.Dock="Top" CornerRadius="14" Padding="14,8" Margin="0,0,0,10" BorderThickness="1"
+                        Background="{DynamicResource Brush.AccentSoft}" BorderBrush="{DynamicResource Brush.AccentLine}">
+                    <DockPanel>
+                        <controls:Icon DockPanel.Dock="Left" Data="{x:Static ui:UiIcons.Info}" Size="18" Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="AbsenceSummary" Style="{DynamicResource Text.Body}" FontSize="13" Margin="10,0,0,0" VerticalAlignment="Center"
+                                   TextWrapping="Wrap" TextTrimming="None" />
+                    </DockPanel>
+                </Border>
+                <Border Style="{DynamicResource Card}" Padding="10,10,10,6">
+                    <Grid>
+                        <DataGrid x:Name="AbsencesGrid" MouseDoubleClick="OnAbsenceDoubleClick">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:HrText.Day}}" Width="0.9*" MinWidth="78">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Date}" Style="{DynamicResource Text.Strong}" FontSize="13" />
+                                                <TextBlock Text="{Binding Weekday}" Style="{DynamicResource Text.Caption}" FontSize="12" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:HrText.Staff}}" Width="1.2*" MinWidth="100">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FlowDirection="{Binding NameFlow}" HorizontalAlignment="Left" Style="{DynamicResource Text.Strong}"
+                                                           FontSize="13" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Planned}" Style="{DynamicResource Text.Caption}" FontSize="12" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:LeaveText.Justification}}" Width="1.5*" MinWidth="120">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <controls:StatusPill Tone="{Binding Tone}" Text="{Binding StatusText}" HorizontalAlignment="Left" />
+                                                <TextBlock Text="{Binding Justification}" Style="{DynamicResource Text.Caption}" FontSize="12" Margin="0,2,0,0"
+                                                           TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:LeaveText.Deduction}}" Width="1*" MinWidth="90">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Deduction}" Style="{DynamicResource Text.Strong}" FontSize="13" Foreground="{DynamicResource Brush.Gold}" />
+                                                <TextBlock Text="{Binding PenaltyNote}" Style="{DynamicResource Text.Caption}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Width="Auto">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{DynamicResource Button.Secondary}" MinHeight="40" Height="40" Padding="12,0" Content="{ui:Loc {x:Static pages:LeaveText.Review}}"
+                                                    Tag="{Binding}" Click="OnReviewClick" HorizontalAlignment="Right" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <controls:EmptyState x:Name="AbsencesEmpty" Icon="{x:Static ui:UiIcons.Check}" Visibility="Collapsed" VerticalAlignment="Center"
+                                             Title="{ui:Loc {x:Static pages:LeaveText.NoAbsencesTitle}}" Text="{ui:Loc {x:Static pages:HrText.NothingToShow}}" />
+                    </Grid>
+                </Border>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</shell:PageView>
