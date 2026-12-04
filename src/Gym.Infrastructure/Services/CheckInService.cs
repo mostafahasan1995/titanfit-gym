@@ -17,9 +17,9 @@ public sealed class CheckInService(GymDbContext db, GymClock clock, SettingsServ
         ArgumentNullException.ThrowIfNull(request);
         var station = Guard.Required(request.Station, "Station", CheckIn.StationMaxLength);
         var hasCode = !string.IsNullOrWhiteSpace(request.Code);
-        if (hasCode == request.MemberNo.HasValue)
+        if ((hasCode ? 1 : 0) + (request.MemberNo.HasValue ? 1 : 0) + (request.FingerprintId.HasValue ? 1 : 0) != 1)
         {
-            throw new DomainException("validation", "Give either the QR code or the member number.");
+            throw new DomainException("validation", "Give either the QR code, the member number or the fingerprint.");
         }
 
         CheckInMethod method;
@@ -36,6 +36,14 @@ public sealed class CheckInService(GymDbContext db, GymClock clock, SettingsServ
 
             var code = scanned;
             member = await db.Members.AsNoTracking().FirstOrDefaultAsync(m => m.QrCode == code, ct);
+        }
+        else if (request.FingerprintId is { } fingerprintId)
+        {
+            // The member's enrolled finger the reception PC matched (H1).
+            method = CheckInMethod.Fingerprint;
+            scanned = "fingerprint " + fingerprintId.ToString(CultureInfo.InvariantCulture);
+            var memberId = await db.Fingerprints.AsNoTracking().Where(f => f.Id == fingerprintId).Select(f => f.MemberId).FirstOrDefaultAsync(ct);
+            member = memberId is { } id ? await db.Members.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id, ct) : null;
         }
         else
         {

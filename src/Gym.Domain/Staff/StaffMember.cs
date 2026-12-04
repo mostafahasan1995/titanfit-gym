@@ -55,6 +55,21 @@ public class StaffMember
 
     public DateTime? LastLoginAt { get; set; }
 
+    /// <summary>His position (job, H1); its staff type is his <see cref="Type"/>.</summary>
+    public int? PositionId { get; set; }
+
+    /// <summary>His fixed weekly shift (H1).</summary>
+    public int? ShiftId { get; set; }
+
+    /// <summary>His weekly day off (H1).</summary>
+    public DayOfWeek? DayOff { get; set; }
+
+    /// <summary>First day of employment (H1); null: before any payroll.</summary>
+    public DateOnly? HiredOn { get; set; }
+
+    /// <summary>Last day of employment (dismissal or leaving, H1).</summary>
+    public DateOnly? EndedOn { get; set; }
+
     public bool HasLogin => Username is not null && Role is not null;
 
     public bool CanLogIn => IsActive && HasLogin && PasswordHash is not null;

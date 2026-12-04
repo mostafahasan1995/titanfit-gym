@@ -61,6 +61,8 @@ public sealed class StaffService(GymDbContext db, GymClock clock, IPasswordHashe
             FullName = Guard.Required(request.FullName, "Full name", StaffMember.NameMaxLength),
             Type = StaffType.Admin,
             CreatedAt = clock.UtcNow,
+            HiredOn = clock.Today,
+            PositionId = await PositionIdForAsync(StaffType.Admin, ct),
         };
         SetLogin(admin, request.Username, StaffRole.Admin);
         SetPassword(admin, request.Password);
@@ -94,7 +96,9 @@ public sealed class StaffService(GymDbContext db, GymClock clock, IPasswordHashe
             Phone = Guard.Optional(PhoneNumber.Normalize(request.Phone), "Phone", Member.PhoneMaxLength),
             Type = Guard.Defined(request.Type, "Staff type"),
             CreatedAt = clock.UtcNow,
+            HiredOn = clock.Today,
         };
+        await SetPositionAsync(staff, request.PositionId, ct);
 
         if (StaffMember.NormalizeUsername(request.Username) is not null)
         {
@@ -124,6 +128,11 @@ public sealed class StaffService(GymDbContext db, GymClock clock, IPasswordHashe
         staff.FullName = Guard.Required(request.FullName, "Full name", StaffMember.NameMaxLength);
         staff.Phone = Guard.Optional(PhoneNumber.Normalize(request.Phone), "Phone", Member.PhoneMaxLength);
         staff.Type = Guard.Defined(request.Type, "Staff type");
+        if (request.PositionId is not null)
+        {
+            await SetPositionAsync(staff, request.PositionId, ct);
+        }
+
         if (staff.IsActive != request.IsActive)
         {
             staff.IsActive = request.IsActive;
@@ -220,7 +229,50 @@ public sealed class StaffService(GymDbContext db, GymClock clock, IPasswordHashe
             .ToListAsync(ct);
 
     public static StaffDto ToDto(StaffMember s) =>
-        new(s.Id, s.FullName, s.Phone, s.Type, s.IsActive, s.Username, s.Role, s.CanLogIn, s.CreatedAt, s.LastLoginAt);
+        new(s.Id, s.FullName, s.Phone, s.Type, s.IsActive, s.Username, s.Role, s.CanLogIn, s.CreatedAt, s.LastLoginAt, s.PositionId);
+
+    /// <summary>
+    /// Ends the employment (a dismissal, H1): inactive, last day <paramref name="endedOn"/>, login removed (his tokens stop
+    /// working). The last admin login cannot be removed (<c>last_admin</c>).
+    /// </summary>
+    public async Task DismissAsync(int id, DateOnly endedOn, CancellationToken ct = default)
+    {
+        var staff = await FindAsync(id, ct);
+        if (staff.IsActiveAdmin)
+        {
+            await EnsureAnotherAdminAsync(id, ct);
+        }
+
+        staff.IsActive = false;
+        staff.EndedOn = endedOn;
+        staff.Username = null;
+        staff.Role = null;
+        staff.PasswordHash = null;
+        staff.RotateSecurityStamp();
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>The position given (its staff type becomes his), else the seeded position of his staff type.</summary>
+    private async Task SetPositionAsync(StaffMember staff, int? positionId, CancellationToken ct)
+    {
+        if (positionId is { } id)
+        {
+            var position = await db.Positions.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct)
+                ?? throw new NotFoundException("position_not_found", $"Position {id} does not exist.");
+            staff.PositionId = position.Id;
+            staff.Type = position.StaffType;
+        }
+        else
+        {
+            staff.PositionId ??= await PositionIdForAsync(staff.Type, ct);
+        }
+    }
+
+    private async Task<int?> PositionIdForAsync(StaffType type, CancellationToken ct)
+    {
+        var code = type == StaffType.Other ? null : PositionCodes.ForStaffType(type);
+        return code is null ? null : await db.Positions.AsNoTracking().Where(p => p.Code == code).Select(p => (int?)p.Id).FirstOrDefaultAsync(ct);
+    }
 
     private static IQueryable<RatingDto> ProjectRatings(IQueryable<StaffRating> query) =>
         query.Select(r => new RatingDto(r.Id, r.StaffId, r.Staff!.FullName, r.Year, r.Month, r.Stars, r.Note, r.RatedBy!.FullName, r.UpdatedAt));
