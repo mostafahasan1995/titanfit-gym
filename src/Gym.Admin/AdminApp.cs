@@ -35,6 +35,9 @@ internal static class AdminApp
 
             // HR (H1): staff, positions and shifts, schedule, attendance, overtime, leave (the "HR" group of the sidebar).
             .. AdminHr.Pages,
+
+            // Finance (H1, Admin only): penalties, bonuses and deductions, payroll, expenses, profit, permissions (the "Finance" group).
+            .. AdminFinance.Pages,
         ],
 
         // Smoke screenshots only: the dialogs and the warning states, so CI shows them too.
@@ -58,6 +61,9 @@ internal static class AdminApp
             // HR (H1): the HR pages' dialogs and states.
             .. AdminHr.SmokeStates,
 
+            // Finance (H1): the finance pages' dialogs and states.
+            .. AdminFinance.SmokeStates,
+
             // From here on the sample's exchange rate changes (the banner stays for the shots after them).
             new("settings-rate-none", "settings", view => ((SettingsPage)view).ShowRateStateForSmokeAsync(ExchangeRateState.None)),
             new("settings-rate-stale", "settings", view => ((SettingsPage)view).ShowRateStateForSmokeAsync(ExchangeRateState.Stale)),
@@ -73,6 +79,7 @@ internal static class AdminApp
             new("members-syp", "members", _ => Task.CompletedTask),
             new("reports-sales-syp", "reports", view => ((ReportsPage)view).ShowForSmokeAsync(sales: true)),
             .. AdminHr.SypStates,
+            .. AdminFinance.SypStates,
             new("settings-switch-usd", "settings", view => ((SettingsPage)view).OpenSwitchForSmokeAsync(Currency.Usd, "11600")),
             new("settings-usd-again", "settings", view => ((SettingsPage)view).SwitchForSmokeAsync(Currency.Usd)),
         ],
