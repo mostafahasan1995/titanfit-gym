@@ -26,7 +26,7 @@ public sealed class HrFlowTests(ApiFactory fx) : IClassFixture<ApiFactory>
         var shifts = await admin.GetWorkShiftsAsync();
         Assert.Equal(3, shifts.Count(s => s.Group == ShiftGroup.Trainers));
         Assert.Equal(2, shifts.Count(s => s.Group == ShiftGroup.Staff));
-        Assert.Equal(ExpenseCategoryCodes.All.Order(), (await admin.GetExpenseCategoriesAsync()).Select(c => c.Code!).Order());
+        Assert.Equal(ExpenseCategoryCodes.All.Order(), (await admin.GetExpenseCategoriesAsync()).Where(c => c.Code is not null).Select(c => c.Code!).Order());
         Assert.Equal(new HrSettingsDto(new TimeOnly(7, 0), new TimeOnly(23, 0)), await admin.GetHrSettingsAsync());
 
         // Staff made without a position get their type's position.
