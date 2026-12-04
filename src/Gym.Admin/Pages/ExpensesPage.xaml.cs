@@ -156,6 +156,7 @@ public partial class ExpensesPage : PageView
                 ExpenseTotals.CategoryName(x, language),
                 Money.Format(x.Currency, x.Amount, language),
                 x.Note ?? "",
+                string.IsNullOrEmpty(x.Note) ? null : x.Note,
                 x.IsFromPayroll ? Visibility.Collapsed : Visibility.Visible,
                 x.IsFromPayroll ? Visibility.Visible : Visibility.Collapsed))
             .ToList();
@@ -331,25 +332,21 @@ public partial class ExpensesPage : PageView
         buttons.Children.Add(toggle);
         DockPanel.SetDock(buttons, Dock.Right);
 
-        var name = new TextBlock { Text = ExpenseTotals.CategoryName(category, language), TextWrapping = TextWrapping.Wrap };
+        var name = new TextBlock { Text = ExpenseTotals.CategoryName(category, language), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
         name.SetResourceReference(StyleProperty, "Text.Strong");
-        var other = FinanceUi.Caption(language == AppLanguage.Arabic ? category.NameEn : category.NameAr);
         var pill = new StatusPill
         {
             Tone = category.IsActive ? PillTone.Good : PillTone.Neutral,
             Text = (category.IsActive ? AdminText.Active : AdminText.Inactive).For(language),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 4, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
         };
+        var title = new WrapPanel();
+        title.Children.Add(name);
+        title.Children.Add(pill);
+        var other = language == AppLanguage.Arabic ? category.NameEn : category.NameAr;
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(name);
-        text.Children.Add(other);
-        if (category.IsSalaries)
-        {
-            text.Children.Add(FinanceUi.Caption(ExpensesText.Automatic.For(language), "Brush.Accent"));
-        }
-
-        text.Children.Add(pill);
+        text.Children.Add(title);
+        text.Children.Add(FinanceUi.Caption(category.IsSalaries ? $"{other} · {ExpensesText.Automatic.For(language)}" : other));
 
         var line = new DockPanel();
         line.Children.Add(buttons);
@@ -495,6 +492,7 @@ public partial class ExpensesPage : PageView
         string Category,
         string Amount,
         string Note,
+        string? NoteTip,
         Visibility ButtonsVisibility,
         Visibility PayrollVisibility);
 

@@ -63,7 +63,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="20" />
-                <ColumnDefinition Width="0.6*" MinWidth="240" MaxWidth="360" />
+                <ColumnDefinition Width="0.5*" MinWidth="220" MaxWidth="360" />
             </Grid.ColumnDefinitions>
 
             <!-- The expenses -->
@@ -84,18 +84,13 @@
                                 </Style>
                             </DataGrid.CellStyle>
                             <DataGrid.Columns>
-                                <DataGridTemplateColumn Header="{ui:Loc {x:Static local:AdminText.Date}}" Width="0.9*" MinWidth="88">
+                                <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:ExpensesText.Category}}" Width="1.3*" MinWidth="104">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding Date}" Style="{DynamicResource Text.Body}" FontSize="14" VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource Brush.TextTertiary}" />
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:ExpensesText.Category}}" Width="0.9*" MinWidth="84">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding Category}" Style="{DynamicResource Text.Strong}" FontSize="14" VerticalAlignment="Center" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Category}" Style="{DynamicResource Text.Strong}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Date}" Style="{DynamicResource Text.Caption}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
@@ -107,10 +102,10 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:FinanceText.NoteOptional}}" Width="1.4*" MinWidth="64">
+                                <DataGridTemplateColumn Header="{ui:Loc {x:Static local:AdminText.Note}}" Width="1.4*" MinWidth="64">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding Note}" Style="{DynamicResource Text.Body}" FontSize="14" VerticalAlignment="Center"
+                                            <TextBlock Text="{Binding Note}" ToolTip="{Binding NoteTip}" Style="{DynamicResource Text.Body}" FontSize="14" VerticalAlignment="Center"
                                                        Foreground="{DynamicResource Brush.TextTertiary}" />
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>

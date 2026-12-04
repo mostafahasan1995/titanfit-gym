@@ -63,6 +63,7 @@ public partial class PenaltiesPage : PageView
                 s.SuggestedStep is { } next ? PenaltyLadder.Name(next).For(language) : PenaltiesText.NoSuggestion.For(language),
                 s.SuggestedStep is null ? PillTone.Neutral : PillTone.Info,
                 PenaltyLadder.AbsenceCount(s.Notices.Count, language),
+                NumberText.Format(s.Notices.Count),
                 s.Notices.Count > 0 ? Visibility.Visible : Visibility.Collapsed))
             .ToList();
         OverviewGrid.ItemsSource = rows;
@@ -164,7 +165,7 @@ public partial class PenaltiesPage : PageView
         var (daysField, daysBox) = Forms.Text(PenaltiesText.DaysLabel, fillDays, leftToRight: true, maxLength: 5);
         var preview = FinanceUi.Caption("", "Brush.Gold");
         var dayPay = FinanceUi.Caption("");
-        var deduction = Forms.Stack(FinanceUi.Labelled(PenaltiesText.DeductBy, segment), amount.Field, daysField, preview, dayPay);
+        var deduction = Forms.Stack(FinanceUi.Labelled(PenaltiesText.DeductBy, segment), amount.Field, daysField, dayPay, preview);
         var dismissal = FinanceUi.Caption(PenaltiesText.DismissalNote.For(language), "Brush.Bad");
         if (fillDays is not null)
         {
@@ -342,6 +343,7 @@ public partial class PenaltiesPage : PageView
         string SuggestedText,
         PillTone SuggestedTone,
         string NoticesText,
+        string NoticesCount,
         Visibility NoticesVisibility);
 
     /// <summary>A recorded step.</summary>

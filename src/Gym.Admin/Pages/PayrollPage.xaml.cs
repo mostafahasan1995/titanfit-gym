@@ -183,7 +183,7 @@ public partial class PayrollPage : PageView
         var keep = (SheetGrid.SelectedItem as SheetRow)?.Line.StaffId;
         var rows = p.Lines.Select(line => Row(line, currency, language)).ToList();
         SheetGrid.ItemsSource = rows;
-        SheetGrid.SelectedItem = rows.FirstOrDefault(r => r.Line.StaffId == keep);
+        SheetGrid.SelectedItem = rows.FirstOrDefault(r => r.Line.StaffId == keep) ?? rows.FirstOrDefault();
         EmptyText.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -210,6 +210,7 @@ public partial class PayrollPage : PageView
             Number(line.Allowance),
             Number(line.OvertimePay),
             line.OvertimeMinutes > 0 ? DurationText.Format(line.OvertimeMinutes, language) : "",
+            line.OvertimeMinutes > 0 ? Visibility.Visible : Visibility.Collapsed,
             Number(line.Bonuses),
             Number(line.TotalDeductions),
             string.IsNullOrEmpty(deductionsDetail) ? null : deductionsDetail,
@@ -363,23 +364,14 @@ public partial class PayrollPage : PageView
         options.Children.Add(paperField);
         options.Children.Add(FinanceUi.Labelled(PayslipText.PrintLanguage, languageSegment));
 
-        var viewer = new FlowDocumentScrollViewer
-        {
-            Height = 440,
-            IsToolBarVisible = false,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Margin = new Thickness(0, Forms.Gap, 0, 0),
-        };
-        viewer.SetResourceReference(BackgroundProperty, "Brush.Paper");
-        var frame = new Border { Child = viewer, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(2) };
+        var frame = new Border { BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, Forms.Gap, 0, 0) };
         frame.SetResourceReference(Border.BorderBrushProperty, "Brush.Border");
         frame.SetResourceReference(Border.BackgroundProperty, "Brush.Paper");
 
         AppLanguage PrintLanguage() => arabic.IsChecked == true ? AppLanguage.Arabic : AppLanguage.English;
         PaperSize Paper() => a4.IsChecked == true ? PaperSize.A4 : PaperSize.A5;
         PayslipDocument Build() => PayslipLayout.Build(slip, PrintLanguage(), ExchangeRates.Current.SypPerUsd, ExchangeRates.Current.RoundingStep);
-        void Show() => viewer.Document = FinanceOutput.Payslip(this, Build(), null);
+        void Show() => frame.Child = FinanceOutput.PayslipPaper(this, Build());
         english.Checked += (_, _) => Show();
         arabic.Checked += (_, _) => Show();
         Show();
@@ -455,6 +447,7 @@ public partial class PayrollPage : PageView
         string Allowance,
         string Overtime,
         string OvertimeDetail,
+        Visibility OvertimeDetailVisibility,
         string Bonuses,
         string Deductions,
         string? DeductionsDetail,

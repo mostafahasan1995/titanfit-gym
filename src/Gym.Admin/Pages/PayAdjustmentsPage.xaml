@@ -51,7 +51,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PayAdjustmentsText.KindLabel}}" Width="0.9*" MinWidth="96">
+                                <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PayAdjustmentsText.KindLabel}}" Width="0.9*" MinWidth="112">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <controls:StatusPill Tone="{Binding Tone}" Text="{Binding KindText}" HorizontalAlignment="Left" />
@@ -69,7 +69,7 @@
                                 <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:FinanceText.ColumnReason}}" Width="1.5*" MinWidth="80">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding Reason}" Style="{DynamicResource Text.Body}" FontSize="14" VerticalAlignment="Center"
+                                            <TextBlock Text="{Binding Reason}" ToolTip="{Binding Reason}" Style="{DynamicResource Text.Body}" FontSize="14" VerticalAlignment="Center"
                                                        Foreground="{DynamicResource Brush.TextTertiary}" />
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>

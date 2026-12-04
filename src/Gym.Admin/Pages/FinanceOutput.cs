@@ -190,6 +190,154 @@ internal static class FinanceOutput
         return flow;
     }
 
+    /// <summary>
+    /// The payslip on screen, as it prints: black on white paper (both themes), the logo for white paper, the payslip's
+    /// language and direction. Plain elements, so the preview needs no document viewer.
+    /// </summary>
+    public static FrameworkElement PayslipPaper(FrameworkElement owner, PayslipDocument slip)
+    {
+        ArgumentNullException.ThrowIfNull(slip);
+        var font = owner.TryFindResource("Font.Body") as FontFamily ?? new FontFamily("Segoe UI");
+        var heading = owner.TryFindResource("Font.Heading") as FontFamily ?? font;
+        var ink = Brushes.Black;
+        var grey = Brushes.DimGray;
+        var accent = new SolidColorBrush(Color.FromRgb(0x09, 0x6E, 0x7D));
+        var rule = Brushes.LightGray;
+        var panel = new StackPanel();
+
+        TextBlock Text(string text, double size = 13, FontWeight? weight = null, Brush? brush = null, Thickness? margin = null) => new()
+        {
+            Text = text,
+            FontFamily = font,
+            FontSize = size,
+            FontWeight = weight ?? FontWeights.Normal,
+            Foreground = brush ?? ink,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = margin ?? new Thickness(0),
+        };
+
+        void Section(string title) => panel.Children.Add(Text(title, 13, FontWeights.Bold, accent, new Thickness(0, 14, 0, 4)));
+
+        void Row(PayslipRow row)
+        {
+            var bold = row.Kind is PayslipRowKind.Subtotal or PayslipRowKind.Net;
+            var size = row.Kind == PayslipRowKind.Net ? 16 : 13;
+            var amount = Text(row.Amount, size, bold ? FontWeights.Bold : FontWeights.SemiBold);
+            amount.FontFamily = heading;
+            amount.TextWrapping = TextWrapping.NoWrap;
+            amount.Margin = new Thickness(12, 0, 0, 0);
+            amount.VerticalAlignment = VerticalAlignment.Top;
+            DockPanel.SetDock(amount, Dock.Right);
+            var label = new StackPanel();
+            label.Children.Add(Text(row.Label, size, bold ? FontWeights.Bold : FontWeights.Normal));
+            if (!string.IsNullOrEmpty(row.Detail))
+            {
+                label.Children.Add(Text(row.Detail, 11, null, grey));
+            }
+
+            var line = new DockPanel();
+            line.Children.Add(amount);
+            line.Children.Add(label);
+            panel.Children.Add(new Border
+            {
+                Child = line,
+                Padding = row.Kind == PayslipRowKind.Net ? new Thickness(10, 8, 10, 8) : new Thickness(2, 5, 2, 5),
+                Margin = row.Kind == PayslipRowKind.Net ? new Thickness(0, 12, 0, 0) : new Thickness(0),
+                Background = row.Kind == PayslipRowKind.Net ? new SolidColorBrush(Color.FromRgb(0xEE, 0xF2, 0xF3)) : Brushes.Transparent,
+                BorderBrush = rule,
+                BorderThickness = row.Kind == PayslipRowKind.Net ? new Thickness(0) : new Thickness(0, 0, 0, 0.6),
+                CornerRadius = new CornerRadius(row.Kind == PayslipRowKind.Net ? 6 : 0),
+            });
+        }
+
+        // Header: the logo, TITANFIT, the payslip, the month and its days.
+        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        if (PaperLogo() is { } logo)
+        {
+            var image = new Image { Source = logo, Width = 52, Height = 52, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Top };
+            DockPanel.SetDock(image, Dock.Left);
+            header.Children.Add(image);
+        }
+
+        var titles = new StackPanel();
+        var brand = Text("TITANFIT", 20, FontWeights.Bold);
+        brand.FontFamily = heading;
+        brand.FlowDirection = FlowDirection.LeftToRight;
+        brand.HorizontalAlignment = HorizontalAlignment.Left;
+        titles.Children.Add(brand);
+        titles.Children.Add(Text($"{slip.Title} · {slip.Month}", 15, FontWeights.SemiBold));
+        titles.Children.Add(Text(slip.Period, 12, null, grey));
+        header.Children.Add(titles);
+        panel.Children.Add(header);
+
+        panel.Children.Add(Text(slip.StaffName, 17, FontWeights.Bold, null, new Thickness(0, 6, 0, 0)));
+        panel.Children.Add(Text(slip.Position, 13));
+        panel.Children.Add(Text(slip.Status, 12, null, grey, new Thickness(0, 2, 0, 0)));
+
+        Section(PayslipText.Earnings.For(slip.Language));
+        foreach (var row in slip.Earnings.Append(slip.Gross))
+        {
+            Row(row);
+        }
+
+        Section(PayslipText.Deductions.For(slip.Language));
+        if (slip.Deductions.Count == 0)
+        {
+            panel.Children.Add(Text(PayslipText.NoDeductions.For(slip.Language), 13, null, grey));
+        }
+
+        foreach (var row in slip.Deductions.Count == 0 ? Enumerable.Empty<PayslipRow>() : slip.Deductions.Append(slip.TotalDeductions))
+        {
+            Row(row);
+        }
+
+        Row(slip.Net);
+        if (slip.NetSyp is { } pounds)
+        {
+            panel.Children.Add(Text(pounds, 12, null, grey, new Thickness(0, 4, 0, 0)));
+        }
+
+        if (slip.Details.Count > 0)
+        {
+            Section(PayslipText.Details.For(slip.Language));
+            foreach (var detail in slip.Details)
+            {
+                var amount = Text(detail.Amount, 12, FontWeights.SemiBold);
+                amount.TextWrapping = TextWrapping.NoWrap;
+                amount.Margin = new Thickness(10, 0, 0, 0);
+                DockPanel.SetDock(amount, Dock.Right);
+                var date = Text(detail.Date, 12, null, grey);
+                date.Width = 118;
+                DockPanel.SetDock(date, Dock.Left);
+                var line = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+                line.Children.Add(amount);
+                line.Children.Add(date);
+                line.Children.Add(Text(detail.Text, 12));
+                panel.Children.Add(line);
+            }
+        }
+
+        if (slip.Notes.Count > 0)
+        {
+            Section(PayslipText.Notes.For(slip.Language));
+            foreach (var note in slip.Notes)
+            {
+                panel.Children.Add(Text("• " + note, 12, null, null, new Thickness(0, 1, 0, 1)));
+            }
+        }
+
+        panel.Children.Add(Text(PayslipText.ReceivedBy.For(slip.Language) + ": ____________________", 12, null, null, new Thickness(0, 20, 0, 0)));
+
+        return new Border
+        {
+            Child = panel,
+            Background = Brushes.White,
+            Padding = new Thickness(24, 20, 24, 22),
+            FlowDirection = slip.Language.ToFlowDirection(),
+            Language = slip.Language.ToXmlLanguage(),
+        };
+    }
+
     /// <summary>Prints the payslip on A5 or A4 paper on the printer the admin picks. True when it was sent to the printer.</summary>
     public static bool PrintPayslip(FrameworkElement owner, PageContext context, PayslipDocument slip, PaperSize paper, string jobName)
     {
