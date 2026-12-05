@@ -375,6 +375,19 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
                 return new SyncOpOutcome(ShiftId: shift.Id);
             }
 
+            case SyncOpKinds.ShiftClose:
+            {
+                // H2: a close made on a cafeteria PC (maybe offline), applied as of its time; the server records when it got it.
+                // (Its permission, cafeteria.shift-close, joins PermissionService.ForOperation with the H2 permission check:
+                // the H1 role check knows no cashier permissions.)
+                var close = Payload<ShiftCloseOp>(c.Op);
+                var shifts = new ShiftService(db, c.Clock, new SettingsService(db, c.Clock), new CurrencyService(db, c.Clock));
+                var shiftId = await shifts.ShiftToCloseAsync(close.ShiftId, c.StaffId, ct);
+                var isAdmin = await db.Staff.AsNoTracking().Where(s => s.Id == c.StaffId).Select(s => s.Role).FirstOrDefaultAsync(ct) == StaffRole.Admin;
+                await shifts.CloseAsync(shiftId, close.Close, c.StaffId, isAdmin, new ShiftCloseOptions(c.Op.Offline, clock.UtcNow), ct);
+                return new SyncOpOutcome(ShiftId: shiftId);
+            }
+
             default:
                 throw new DomainException("invalid_operation", $"Unknown operation '{c.Op.Kind}'.");
         }

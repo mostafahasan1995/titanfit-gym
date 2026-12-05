@@ -73,10 +73,14 @@ public sealed record SalesReportDto(
 /// The admin settings. <see cref="PrivateTrainingMonthlyFee"/> is in the <see cref="InputCurrency"/>; amounts in Syrian
 /// pounds converted from dollars are rounded to a multiple of <see cref="SypRoundingStep"/> pounds. <c>PUT /api/settings</c>
 /// does not change the input currency (<c>PUT /api/settings/currency</c> does); it answers 409 <c>currency_changed</c>
-/// when the one sent is not the current one (the fee would be read in the wrong currency).
+/// when the one sent is not the current one (the fee would be read in the wrong currency). H2: <see cref="WeekStartsOn"/>
+/// (the weekly report's first day, Saturday by default) and <see cref="GymName"/> (the LAN discovery answer) always come
+/// with a read; in <c>PUT</c> null keeps them.
 /// </summary>
 public sealed record SettingsDto(
     int ExpiringSoonDays,
     decimal PrivateTrainingMonthlyFee,
     int SypRoundingStep = CurrencyRules.DefaultSypRoundingStep,
-    Currency InputCurrency = Currency.Usd);
+    Currency InputCurrency = Currency.Usd,
+    DayOfWeek? WeekStartsOn = null,
+    string? GymName = null);

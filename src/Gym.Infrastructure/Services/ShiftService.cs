@@ -37,8 +37,16 @@ public sealed class ShiftService(GymDbContext db, GymClock clock, SettingsServic
         await Project(db.Shifts.AsNoTracking().Where(s => s.Id == id)).SingleOrDefaultAsync(ct)
         ?? throw new NotFoundException("shift_not_found", $"Shift {id} does not exist.");
 
-    /// <summary>Closes a shift. A cashier closes his own shift; an admin can close any.</summary>
-    public async Task<ShiftSummaryDto> CloseAsync(int id, CloseShiftRequest request, int staffId, bool isAdmin, CancellationToken ct = default)
+    /// <summary>Closes a shift online: a cashier closes his own shift; an admin can close any. The server records it now.</summary>
+    public Task<ShiftSummaryDto> CloseAsync(int id, CloseShiftRequest request, int staffId, bool isAdmin, CancellationToken ct = default) =>
+        CloseAsync(id, request, staffId, isAdmin, null, ct);
+
+    /// <summary>
+    /// Closes a shift at this clock's time. <paramref name="options"/> (H2, the outbox op <c>shift.close</c>): made offline
+    /// on a cafeteria PC, and when the server got it (null on the PC itself: not sent yet). Without options: an online close,
+    /// recorded at once.
+    /// </summary>
+    public async Task<ShiftSummaryDto> CloseAsync(int id, CloseShiftRequest request, int staffId, bool isAdmin, ShiftCloseOptions? options, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         var shift = await db.Shifts.FindAsync([id], ct) ?? throw new NotFoundException("shift_not_found", $"Shift {id} does not exist.");
@@ -49,8 +57,28 @@ public sealed class ShiftService(GymDbContext db, GymClock clock, SettingsServic
         }
 
         shift.Close(request.ClosingCash, request.Note, clock.UtcNow);
+        shift.ClosedOffline = options?.Offline ?? false;
+        shift.CloseSyncedAt = options is null ? shift.ClosedAt : options.SyncedAt;
         await db.SaveChangesAsync(ct);
         return await GetSummaryAsync(id, staffId, isAdmin, ct);
+    }
+
+    /// <summary>
+    /// The shift a close operation means (H2): <paramref name="shiftId"/> when it is a server shift (above 0), otherwise the
+    /// cashier's open shift (one opened on a cafeteria PC while offline has no server id yet).
+    /// </summary>
+    public async Task<int> ShiftToCloseAsync(int? shiftId, int cashierId, CancellationToken ct = default)
+    {
+        if (shiftId is { } given && given > 0)
+        {
+            return given;
+        }
+
+        return await db.Shifts.AsNoTracking()
+                   .Where(s => s.CashierId == cashierId && s.ClosedAt == null)
+                   .Select(s => (int?)s.Id)
+                   .FirstOrDefaultAsync(ct)
+               ?? throw new NotFoundException("no_open_shift", "This cashier has no open shift to close.");
     }
 
     /// <summary>
@@ -118,5 +146,10 @@ public sealed class ShiftService(GymDbContext db, GymClock clock, SettingsServic
     }
 
     private static IQueryable<ShiftDto> Project(IQueryable<Shift> query) =>
-        query.Select(s => new ShiftDto(s.Id, s.CashierId, s.Cashier!.FullName, s.Station, s.OpenedAt, s.ClosedAt, s.OpeningCash, s.ClosingCash, s.Note, s.CashCurrency));
+        query.Select(s => new ShiftDto(
+            s.Id, s.CashierId, s.Cashier!.FullName, s.Station, s.OpenedAt, s.ClosedAt, s.OpeningCash, s.ClosingCash, s.Note, s.CashCurrency,
+            s.ClosedOffline, s.CloseSyncedAt));
 }
+
+/// <summary>How a shift close came (H2): made offline on a cafeteria PC; when the server got it (null on the PC itself).</summary>
+public sealed record ShiftCloseOptions(bool Offline, DateTime? SyncedAt);

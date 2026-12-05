@@ -34,6 +34,15 @@ public class Shift
 
     public string? Note { get; set; }
 
+    /// <summary>
+    /// H2: the close was made on a cafeteria PC while it could not reach the server (the outbox); <see cref="ClosedAt"/> is
+    /// the PC's time of the close, <see cref="CloseSyncedAt"/> when the server got it.
+    /// </summary>
+    public bool ClosedOffline { get; set; }
+
+    /// <summary>H2: when the server recorded the close (= <see cref="ClosedAt"/> for a close made online); null while open.</summary>
+    public DateTime? CloseSyncedAt { get; set; }
+
     public bool IsOpen => ClosedAt is null;
 
     /// <summary>The input currency changed while this shift was open: its opening cash is converted at the change's rate.</summary>

@@ -34,12 +34,15 @@ public static class SyncOpKinds
     /// <summary>A staff punch at the reception attendance kiosk (H1; <see cref="AttendancePunchOp"/>).</summary>
     public const string AttendancePunch = "attendance.punch";
 
+    /// <summary>A cafeteria shift closed on the PC (H2, also offline; <see cref="ShiftCloseOp"/>).</summary>
+    public const string ShiftClose = "shift.close";
+
     /// <summary>The scope an operation belongs to (who may send it), or null for an unknown kind.</summary>
     public static string? ScopeOf(string? kind) => kind switch
     {
         CheckIn or MemberCreate or MemberUpdate or MemberRenew or MemberQr or MemberPhoto or TrainerLink or TrainerUnlink or TrainerService
             or AttendancePunch => SyncScopeNames.Reception,
-        SaleCreate or StockIn or StockAdjust or ShiftOpen => SyncScopeNames.Cafeteria,
+        SaleCreate or StockIn or StockAdjust or ShiftOpen or ShiftClose => SyncScopeNames.Cafeteria,
         _ => null,
     };
 }
@@ -153,6 +156,13 @@ public sealed record StockAdjustOp(StockAdjustmentRequest Adjustment, int? Count
             ? Adjustment with { Delta = delta, CountedQuantity = null }
             : Adjustment;
 }
+
+/// <summary>
+/// A shift close made on a cafeteria PC (H2, also offline): the PC closes it at once on its copy and prints the report;
+/// the server closes it as of the operation's time. <see cref="ShiftId"/> is the server's shift, or null for a shift
+/// opened on the PC while offline (then the cashier's open shift on the server).
+/// </summary>
+public sealed record ShiftCloseOp(int? ShiftId, CloseShiftRequest Close);
 
 /// <summary>The kinds of admin alerts (<see cref="AlertDto.Kind"/>).</summary>
 public static class AlertKinds

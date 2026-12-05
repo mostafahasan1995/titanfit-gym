@@ -1,6 +1,7 @@
 using Gym.Api;
 using Gym.Api.Auth;
 using Gym.Api.Backups;
+using Gym.Api.Discovery;
 using Gym.Api.Endpoints;
 using Gym.Api.Live;
 using Gym.Infrastructure.Backups;
@@ -38,6 +39,11 @@ builder.Services.AddSingleton<LiveUpdates>();
 builder.Services.AddSingleton<WriteGate>();
 builder.Services.AddOpenApi();
 
+// H2: the server's stable id and the LAN discovery answer on UDP 5081.
+builder.Services.AddSingleton<ServerIdentity>();
+builder.Services.AddSingleton<DiscoveryResponder>();
+builder.Services.AddHostedService(services => services.GetRequiredService<DiscoveryResponder>());
+
 var app = builder.Build();
 
 app.UseExceptionHandler();
@@ -55,7 +61,8 @@ var writeGate = app.Services.GetRequiredService<WriteGate>();
 var liveUpdates = app.Services.GetRequiredService<LiveUpdates>();
 app.Use((context, next) => writeGate.InvokeAsync(context, () => next(context), liveUpdates));
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok", version = AppVersion.Current })).AllowAnonymous();
+app.MapGet("/health", (ServerIdentity identity) => Results.Ok(new { status = "ok", version = AppVersion.Current, serverId = identity.ServerId }))
+    .AllowAnonymous();
 app.MapGymApi();
 app.MapHub<GymHub>(GymHubRoute.Path).RequireAuthorization(Policies.AnyStaff);
 

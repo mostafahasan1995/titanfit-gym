@@ -48,6 +48,8 @@ public static class DependencyInjection
         services.AddScoped<FinanceService>();
         services.AddScoped<PermissionService>();
         services.AddScoped<FingerprintService>();
+        services.AddScoped<StockCountService>();
+        services.AddScoped<WeeklyReportService>();
         return services;
     }
 
