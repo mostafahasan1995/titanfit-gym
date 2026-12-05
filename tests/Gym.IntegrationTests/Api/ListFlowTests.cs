@@ -169,12 +169,13 @@ public sealed class ListFlowTests(ApiFactory fx) : IClassFixture<ApiFactory>
         var transfer = methods.Single(m => m.Code == PaymentMethodCodes.Transfer);
 
         var member = await admin.NewMemberAsync();
-        var renewal = await admin.RenewMemberAsync(member.Id, await admin.PlanIdAsync(1), new PaymentRequest(PaymentMethodId: card.Id));
+        var oneMonth = await admin.PlanIdAsync(1);
+        var renewal = await admin.RenewMemberAsync(member.Id, oneMonth, new PaymentRequest(PaymentMethodId: card.Id));
         Assert.Equal(card.Id, renewal.PaymentMethodId);
         var history = await admin.GetMemberSubscriptionsAsync(member.Id);
         Assert.Equal([card.Id, (int?)null], history.Select(h => h.PaymentMethodId)); // the first month was cash
         var unknown = await Assert.ThrowsAsync<GymApiException>(() =>
-            admin.RenewMemberAsync(member.Id, await admin.PlanIdAsync(1), new PaymentRequest(PaymentMethodId: 99_999)));
+            admin.RenewMemberAsync(member.Id, oneMonth, new PaymentRequest(PaymentMethodId: 99_999)));
         Assert.Equal((HttpStatusCode.NotFound, "payment_method_not_found"), (unknown.StatusCode, unknown.Code));
         Assert.Equal(2, (await admin.GetMemberSubscriptionsAsync(member.Id)).Count);
 
