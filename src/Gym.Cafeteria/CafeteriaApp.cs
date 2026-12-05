@@ -56,7 +56,7 @@ internal static class CafeteriaApp
         SelfTestChecks = CafeteriaSelfTest.Checks,
 
         // Local-first (owner, 2026-12-01): this PC works on its own encrypted copy, also when the server cannot be reached.
-        OpenLocalFirst = settings => StationApp.Open(settings.ServerUri, ModelScope.Cafeteria, [StaffRole.Cashier, StaffRole.Admin]),
+        OpenLocalFirst = settings => StationApp.Open(settings.ServerUri, ModelScope.Cafeteria),
     };
 
     /// <summary>The receipt printer: nothing is printed in the smoke screenshots (no hardware in CI).</summary>

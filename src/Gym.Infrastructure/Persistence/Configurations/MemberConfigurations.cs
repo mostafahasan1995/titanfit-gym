@@ -37,6 +37,11 @@ internal sealed class MemberConfiguration : IEntityTypeConfiguration<Member>
             .WithMany(m => m.Clients)
             .HasForeignKey(m => m.PrivateTrainerId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        // H2: soft delete.
+        b.Property(m => m.DeleteNote).HasMaxLength(Member.DeleteNoteMaxLength);
+        b.HasOne<StaffMember>().WithMany().HasForeignKey(m => m.DeletedById).OnDelete(DeleteBehavior.Restrict);
+        b.Ignore(m => m.IsDeleted);
     }
 }
 

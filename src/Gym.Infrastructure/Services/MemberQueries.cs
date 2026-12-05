@@ -81,6 +81,7 @@ internal static class MemberQueries
                 m.NationalNo,
                 m.PhotoFile,
                 m.PrivateTrainerId,
+                m.DeletedAt,
                 MembershipEnd = m.Subscriptions.Where(s => s.Kind == SubscriptionKind.Membership).Max(s => (DateOnly?)s.EndDate),
             })
             .ToListAsync(ct);
@@ -96,7 +97,8 @@ internal static class MemberQueries
                 r.NationalNo,
                 Dto.PhotoUrl(r.Id, r.PhotoFile),
                 r.PrivateTrainerId,
-                Dto.Status(r.MembershipEnd, today, expiringSoonDays)))
+                Dto.Status(r.MembershipEnd, today, expiringSoonDays),
+                r.DeletedAt))
             .ToList();
     }
 }

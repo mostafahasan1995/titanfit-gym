@@ -1,17 +1,13 @@
 namespace Gym.Api.Auth;
 
-/// <summary>Authorization policies. Admin can do everything.</summary>
+/// <summary>
+/// Authorization policies. Since H2 every endpoint needs a login (<see cref="AnyStaff"/>) and the permission of what it
+/// does (<see cref="PermissionFilter.RequirePermission"/>); roles no longer decide (docs/PLAN.md "Dynamic staff, lists and
+/// network (H2)").
+/// </summary>
 internal static class Policies
 {
-    public const string Admin = "Admin";
-
-    /// <summary>Admin or Reception: members, check-in, private trainers.</summary>
-    public const string Reception = "Reception";
-
-    /// <summary>Admin or Cashier: products, stock, sales, shifts.</summary>
-    public const string Cafeteria = "Cafeteria";
-
-    /// <summary>Any logged-in staff member.</summary>
+    /// <summary>Any logged-in staff member (an active, not deleted login with a valid token).</summary>
     public const string AnyStaff = "AnyStaff";
 }
 

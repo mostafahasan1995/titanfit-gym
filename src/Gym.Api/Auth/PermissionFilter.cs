@@ -19,8 +19,12 @@ internal static class PermissionFilter
 
         return builder.AddEndpointFilter(async (context, next) =>
         {
-            var http = context.HttpContext;
-            await http.RequestServices.GetRequiredService<PermissionService>().EnsureAnyAsync(http.User.StaffId(), names, http.RequestAborted);
+            var access = await context.HttpContext.AccessAsync();
+            if (!names.Any(access.Allows))
+            {
+                throw new ForbiddenException("not_allowed", "The manager has not allowed this for this login.");
+            }
+
             return await next(context);
         });
     }

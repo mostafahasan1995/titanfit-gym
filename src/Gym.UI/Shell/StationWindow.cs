@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Gym.Client;
 using Gym.Contracts;
+using Gym.Domain;
 using Gym.UI.Station;
 
 namespace Gym.UI.Shell;
@@ -119,7 +120,7 @@ public sealed class StationWindow : Window
             return SyncText.OfflineLoginUnavailable;
         }
 
-        if (!AppRoles.CanUse(App.App, response.Staff.Role))
+        if (!AppRoles.CanUse(App.App, response.Access ?? (response.Staff.Role == StaffRole.Admin ? AccessDto.Administrator : null)))
         {
             api.Logout();
             return AppRoles.DeniedMessage(App.App);

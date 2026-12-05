@@ -5,10 +5,10 @@ namespace Gym.Api.Endpoints;
 
 internal static class BackupEndpoints
 {
-    /// <summary>Database backups (Admin only): status, list, back up now, settings. No restore over the API (see docs/PLAN.md).</summary>
+    /// <summary>Database backups (permission backups): status, list, back up now, settings. No restore over the API (see docs/PLAN.md).</summary>
     public static void MapBackupEndpoints(this RouteGroupBuilder api)
     {
-        var backups = api.MapGroup("/backups").WithTags("Backups").RequireAuthorization(Policies.Admin);
+        var backups = api.MapGroup("/backups").WithTags("Backups").RequireAuthorization(Policies.AnyStaff).RequirePermission(PermissionNames.Backups);
 
         backups.MapGet("/", (BackupService service) => service.ListBackups());
 

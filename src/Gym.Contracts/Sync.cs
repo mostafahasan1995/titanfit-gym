@@ -34,11 +34,17 @@ public static class SyncOpKinds
     /// <summary>A staff punch at the reception attendance kiosk (H1; <see cref="AttendancePunchOp"/>).</summary>
     public const string AttendancePunch = "attendance.punch";
 
+    /// <summary>A member deleted (soft) on a Reception PC (H2; <see cref="MemberDeleteOp"/>).</summary>
+    public const string MemberDelete = "member.delete";
+
+    /// <summary>A deleted member restored on a Reception PC (H2; <see cref="MemberRestoreOp"/>).</summary>
+    public const string MemberRestore = "member.restore";
+
     /// <summary>The scope an operation belongs to (who may send it), or null for an unknown kind.</summary>
     public static string? ScopeOf(string? kind) => kind switch
     {
         CheckIn or MemberCreate or MemberUpdate or MemberRenew or MemberQr or MemberPhoto or TrainerLink or TrainerUnlink or TrainerService
-            or AttendancePunch => SyncScopeNames.Reception,
+            or AttendancePunch or MemberDelete or MemberRestore => SyncScopeNames.Reception,
         SaleCreate or StockIn or StockAdjust or ShiftOpen => SyncScopeNames.Cafeteria,
         _ => null,
     };
@@ -136,6 +142,12 @@ public sealed record TrainerServiceOp(Guid TrainerId, int Months, PaymentRequest
 /// punch rule; the server's punch id comes back in <see cref="SyncOpOutcome.PunchId"/>.
 /// </summary>
 public sealed record AttendancePunchOp(PunchRequest Punch);
+
+/// <summary>A member deleted (soft) on a station, with the note (H2).</summary>
+public sealed record MemberDeleteOp(Guid MemberId, string? Note = null);
+
+/// <summary>A deleted member restored on a station (H2).</summary>
+public sealed record MemberRestoreOp(Guid MemberId);
 
 /// <summary>A sale with the station's receipt number (<see cref="LocalNumber"/>, printed at once).</summary>
 public sealed record SaleCreateOp(CreateSaleRequest Sale, string? LocalNumber = null, IReadOnlyList<SaleLinePrice>? Prices = null);

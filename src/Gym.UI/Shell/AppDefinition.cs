@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Media;
 using Gym.Client;
 using Gym.Client.Sample;
+using Gym.Contracts;
 using Gym.UI.Station;
 using Gym.Domain;
 
@@ -15,10 +16,13 @@ public enum GymApp
     Cafeteria,
 }
 
-/// <summary>Who may log in to which app (docs/PLAN.md, "App foundation").</summary>
+/// <summary>
+/// Who may log in to which app (docs/PLAN.md, "App foundation"; since H2 by the permission <c>app.&lt;app&gt;</c> of the login,
+/// see "Dynamic staff, lists and network (H2)"). The roles below are the sample logins of each app.
+/// </summary>
 public static class AppRoles
 {
-    /// <summary>Reception: Reception + Admin. Cafeteria: Cashier + Admin. Admin: Admin only.</summary>
+    /// <summary>Reception: Reception + Admin. Cafeteria: Cashier + Admin. Admin: Admin only (the sample logins: sara, ahmad, admin).</summary>
     public static IReadOnlyList<StaffRole> Allowed(GymApp app) => app switch
     {
         GymApp.Reception => [StaffRole.Reception, StaffRole.Admin],
@@ -28,6 +32,14 @@ public static class AppRoles
     };
 
     public static bool CanUse(GymApp app, StaffRole? role) => role is { } r && Allowed(app).Contains(r);
+
+    /// <summary>H2: the login opens the app when it has <c>app.reception</c>, <c>app.cafeteria</c> or <c>app.admin</c>.</summary>
+    public static bool CanUse(GymApp app, AccessDto? access) => access is not null && access.CanOpen(app switch
+    {
+        GymApp.Reception => PermissionApp.Reception,
+        GymApp.Cafeteria => PermissionApp.Cafeteria,
+        _ => PermissionApp.Admin,
+    });
 
     /// <summary>The message for a login whose role may not use the app.</summary>
     public static LocalText DeniedMessage(GymApp app) => app switch

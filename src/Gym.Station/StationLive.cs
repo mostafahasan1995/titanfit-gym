@@ -48,6 +48,7 @@ internal sealed class StationLive : ILiveConnection
                 Hold(() => StaffPunched?.Invoke(e));
             }
         };
+        server.PermissionsChanged += e => Hold(() => PermissionsChanged?.Invoke(e));
         server.SyncChanged += e =>
         {
             engine.RequestSync();
@@ -87,6 +88,8 @@ internal sealed class StationLive : ILiveConnection
     public event Action<SyncChangedEvent>? SyncChanged;
 
     public event Action<PunchDto>? StaffPunched;
+
+    public event Action<PermissionsChangedEvent>? PermissionsChanged;
 
     public event Action<LiveStatus>? StatusChanged;
 

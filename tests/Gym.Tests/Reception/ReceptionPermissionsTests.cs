@@ -31,39 +31,41 @@ public sealed class ReceptionPermissionsTests
     }
 
     [Fact]
-    public void Without_rows_reception_may_do_everything_like_today()
+    public void The_receptionist_position_may_do_everything_reception_did_before_H2()
     {
-        Assert.Empty(ReceptionPermissions.Denied(StaffRole.Reception, []));
-        Assert.True(ReceptionPermissions.Allows(StaffRole.Reception, [], PermissionNames.StaffAttendance));
+        var receptionist = PermissionRules.Effective(StaffRole.Reception, PermissionNames.ReceptionistDefaults, []);
+
+        Assert.Empty(ReceptionPermissions.Denied(receptionist));
+        Assert.True(ReceptionPermissions.Allows(receptionist, PermissionNames.StaffAttendance));
+        Assert.False(ReceptionPermissions.Allows(receptionist, PermissionNames.MembersDelete));
     }
 
     [Fact]
-    public void A_permission_the_manager_unticked_is_denied_to_reception_only()
+    public void The_position_set_and_the_overrides_decide_not_the_role()
     {
-        IReadOnlyList<PermissionDto> rows =
-        [
-            new(StaffRole.Reception, PermissionNames.MembersRenew, false, "خالد الأحمد", DateTime.UtcNow),
-            new(StaffRole.Reception, PermissionNames.PrivateTrainers, false),
-            new(StaffRole.Reception, PermissionNames.CheckIn, true),
-        ];
+        var position = PermissionNames.ReceptionistDefaults.Where(n => n != PermissionNames.MembersRenew).ToList();
+        var access = PermissionRules.Effective(
+            StaffRole.Reception, position, [new(PermissionNames.PrivateTrainers, false), new(PermissionNames.MembersDelete, true)]);
 
-        Assert.Equal(new[] { PermissionNames.MembersRenew, PermissionNames.PrivateTrainers }, ReceptionPermissions.Denied(StaffRole.Reception, rows));
-        Assert.Empty(ReceptionPermissions.Denied(StaffRole.Admin, rows));
-        Assert.Equal(PermissionNames.Reception, ReceptionPermissions.Denied(StaffRole.Cashier, rows));
-        Assert.Equal(PermissionNames.Reception, ReceptionPermissions.Denied(null, rows));
+        Assert.Equal(new[] { PermissionNames.MembersRenew, PermissionNames.PrivateTrainers }, ReceptionPermissions.Denied(access));
+        Assert.True(access.Allows(PermissionNames.MembersDelete));
+        Assert.Empty(ReceptionPermissions.Denied(PermissionRules.Effective(StaffRole.Admin, [], [new(PermissionNames.CheckIn, false)])));
+        Assert.Equal(PermissionNames.Reception, ReceptionPermissions.Denied(PermissionRules.Effective(StaffRole.Cashier, PermissionNames.CashierDefaults, [])));
+        Assert.Equal(PermissionNames.Reception, ReceptionPermissions.Denied(AccessDto.None));
+
+        // A cashier by role given the reception set by his position can do reception's work (any feature to any position).
+        Assert.Empty(ReceptionPermissions.Denied(PermissionRules.Effective(StaffRole.Cashier, PermissionNames.ReceptionistDefaults, [])));
     }
 
     [Fact]
     public void Permissions_are_the_same_when_they_allow_the_same_things()
     {
-        IReadOnlyList<PermissionDto> none = [];
-        IReadOnlyList<PermissionDto> allTicked = PermissionNames.Reception.Select(n => new PermissionDto(StaffRole.Reception, n, true, "admin", DateTime.UtcNow)).ToList();
-        IReadOnlyList<PermissionDto> oneOff = [new(StaffRole.Reception, PermissionNames.MembersQr, false)];
-        IReadOnlyList<PermissionDto> oneOffLater = [new(StaffRole.Reception, PermissionNames.MembersQr, false, "another admin", DateTime.UtcNow)];
+        var a = PermissionRules.Effective(StaffRole.Reception, PermissionNames.ReceptionistDefaults, []);
+        var b = PermissionRules.Effective(null, [.. PermissionNames.ReceptionistDefaults.Reverse()], [new(PermissionNames.MembersQr, true)]);
+        var oneOff = PermissionRules.Effective(StaffRole.Reception, PermissionNames.ReceptionistDefaults, [new(PermissionNames.MembersQr, false)]);
 
-        Assert.True(ReceptionPermissions.Same(none, allTicked));
-        Assert.True(ReceptionPermissions.Same(oneOff, oneOffLater));
-        Assert.False(ReceptionPermissions.Same(none, oneOff));
+        Assert.True(ReceptionPermissions.Same(a, b));
+        Assert.False(ReceptionPermissions.Same(a, oneOff));
     }
 
     [Fact]

@@ -4,10 +4,9 @@ using Gym.Domain;
 namespace Gym.Reception.Logic;
 
 /// <summary>
-/// What the manager allows the Reception role (Admin > Permissions, H1), as the Reception app applies it: a page that is
-/// not allowed shows a clear message instead of its content, an action that is not allowed is disabled with the reason.
-/// No rows means everything is allowed (what reception does today); an admin signed in at reception may do everything.
-/// The server checks the same rules (<see cref="PermissionNames.Allows"/>).
+/// What the manager allows a login (H2: his position's permissions ± his overrides), as the Reception app applies it: a
+/// page that is not allowed shows a clear message instead of its content, an action that is not allowed is disabled with
+/// the reason. A full administrator may do everything. The server checks the same rules (<see cref="PermissionRules"/>).
 /// </summary>
 public static class ReceptionPermissions
 {
@@ -22,19 +21,24 @@ public static class ReceptionPermissions
         _ => null,
     };
 
-    public static bool Allows(StaffRole? role, IReadOnlyList<PermissionDto> permissions, string name) =>
-        PermissionNames.Allows(role, permissions, name);
+    public static bool Allows(AccessDto access, string name)
+    {
+        ArgumentNullException.ThrowIfNull(access);
+        return access.Allows(name);
+    }
 
-    /// <summary>The Reception permissions this role does not have, in the Permissions page order.</summary>
-    public static IReadOnlyList<string> Denied(StaffRole? role, IReadOnlyList<PermissionDto> permissions) =>
-        PermissionNames.Reception.Where(name => !PermissionNames.Allows(role, permissions, name)).ToList();
+    /// <summary>The H1 reception permissions this login does not have, in the H1 Permissions page order.</summary>
+    public static IReadOnlyList<string> Denied(AccessDto access)
+    {
+        ArgumentNullException.ThrowIfNull(access);
+        return PermissionNames.Reception.Where(name => !access.Allows(name)).ToList();
+    }
 
-    /// <summary>True when both lists allow and forbid the same things (who changed them and when do not matter).</summary>
-    public static bool Same(IReadOnlyList<PermissionDto> a, IReadOnlyList<PermissionDto> b)
+    /// <summary>True when both allow and forbid the same things.</summary>
+    public static bool Same(AccessDto a, AccessDto b)
     {
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
-        return PermissionNames.Reception.All(name =>
-            PermissionNames.Allows(StaffRole.Reception, a, name) == PermissionNames.Allows(StaffRole.Reception, b, name));
+        return PermissionCatalog.Names.All(name => a.Allows(name) == b.Allows(name));
     }
 }

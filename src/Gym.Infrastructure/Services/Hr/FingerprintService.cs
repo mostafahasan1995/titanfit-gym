@@ -1,11 +1,16 @@
+using Gym.Infrastructure.Storage;
+
 namespace Gym.Infrastructure.Services;
 
 /// <summary>
 /// Enrolled fingers of staff and members (H1). The reader model is not confirmed: the template is stored as the reader's
 /// SDK gives it (at most 8 KB) and matched on the PC. Enrolling a finger again replaces its template. Synced to the
-/// Reception PCs (the kiosk and the member check-in match there, also offline); enrolling needs the server.
+/// Reception PCs (the kiosk and the member check-in match there, also offline); enrolling needs the server. H2: on the
+/// server the templates are encrypted at rest (<paramref name="cipher"/>, AES-256-GCM) and decrypted for the templates
+/// endpoint and the stations' feed; a station keeps them in its SQLCipher database (no cipher there). Finger images are
+/// refused.
 /// </summary>
-public sealed class FingerprintService(GymDbContext db, GymClock clock)
+public sealed class FingerprintService(GymDbContext db, GymClock clock, FingerprintCipher? cipher = null)
 {
     public async Task<IReadOnlyList<FingerprintDto>> ListAsync(int? staffId, Guid? memberId, CancellationToken ct = default)
     {
@@ -37,13 +42,16 @@ public sealed class FingerprintService(GymDbContext db, GymClock clock)
         return await EnrollAsync(FingerprintOwner.Member, null, memberId, request, byId, ct);
     }
 
-    /// <summary>Removes an enrolled finger; a Reception login may remove only a member's.</summary>
-    public async Task<Fingerprint> DeleteAsync(long id, StaffRole role, CancellationToken ct = default)
+    /// <summary>
+    /// Removes an enrolled finger: a member's needs <c>members.edit</c> (<paramref name="mayRemoveMember"/>), a staff
+    /// member's <c>staff</c> (<paramref name="mayRemoveStaff"/>); 403 <c>not_allowed</c> otherwise.
+    /// </summary>
+    public async Task<Fingerprint> DeleteAsync(long id, bool mayRemoveMember, bool mayRemoveStaff, CancellationToken ct = default)
     {
         var row = await db.Fingerprints.FindAsync([id], ct) ?? throw new NotFoundException("fingerprint_not_found", "No such fingerprint.");
-        if (role != StaffRole.Admin && row.Owner != FingerprintOwner.Member)
+        if (row.Owner == FingerprintOwner.Member ? !mayRemoveMember : !mayRemoveStaff)
         {
-            throw new ForbiddenException("not_allowed", "Only an admin can remove a staff member's fingerprint.");
+            throw new ForbiddenException("not_allowed", "The manager has not allowed this for this login.");
         }
 
         db.Fingerprints.Remove(row);
@@ -51,14 +59,61 @@ public sealed class FingerprintService(GymDbContext db, GymClock clock)
         return row;
     }
 
-    /// <summary>The templates of staff (active ones) or members, for matching on the PC.</summary>
+    /// <summary>
+    /// The templates of staff (active ones) or members, for matching on the PC (decrypted on the server; a template this
+    /// server's key cannot read, e.g. after a restore on another PC, is left out: enrol that finger again).
+    /// </summary>
     public async Task<IReadOnlyList<FingerprintTemplateDto>> TemplatesAsync(FingerprintOwner owner, CancellationToken ct = default)
     {
-        var active = await db.Staff.AsNoTracking().Where(s => s.IsActive).Select(s => s.Id).ToListAsync(ct);
+        var active = await db.Staff.AsNoTracking().Where(s => s.IsActive && s.DeletedAt == null).Select(s => s.Id).ToListAsync(ct);
         return (await db.Fingerprints.AsNoTracking().Where(f => f.Owner == owner).ToListAsync(ct))
             .Where(f => f.StaffId is not { } staffId || active.Contains(staffId))
-            .Select(f => new FingerprintTemplateDto(f.Id, f.Owner, f.StaffId, f.MemberId, f.Finger, f.Format, f.Template))
+            .Select(f => (Row: f, Template: cipher is null ? f.Template : cipher.TryDecrypt(f.Template)))
+            .Where(x => x.Template is not null)
+            .Select(x => new FingerprintTemplateDto(x.Row.Id, x.Row.Owner, x.Row.StaffId, x.Row.MemberId, x.Row.Finger, x.Row.Format, x.Template!))
             .ToList();
+    }
+
+    /// <summary>
+    /// Encrypts the templates still stored plain (enrolled before H2), once at the server's start. Returns how many.
+    /// Nothing without a cipher (a station).
+    /// </summary>
+    public async Task<int> EncryptStoredAsync(CancellationToken ct = default)
+    {
+        if (cipher is null)
+        {
+            return 0;
+        }
+
+        var count = 0;
+        foreach (var row in await db.Fingerprints.ToListAsync(ct))
+        {
+            if (!FingerprintCipher.IsEncrypted(row.Template))
+            {
+                row.Template = cipher.Encrypt(row.Template);
+                count++;
+            }
+        }
+
+        if (count > 0)
+        {
+            await db.SaveChangesAsync(ct);
+        }
+
+        return count;
+    }
+
+    /// <summary>True for bytes that start like an image file (PNG, JPEG, BMP, GIF, TIFF): a finger image is never stored.</summary>
+    public static bool LooksLikeImage(byte[] data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ReadOnlySpan<byte> d = data;
+        return d.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47])
+            || d.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF])
+            || (d.Length >= 26 && d.StartsWith("BM"u8) && BitConverter.ToUInt32(data, 2) == (uint)d.Length)
+            || d.StartsWith("GIF8"u8)
+            || d.StartsWith((ReadOnlySpan<byte>)[0x49, 0x49, 0x2A, 0x00])
+            || d.StartsWith((ReadOnlySpan<byte>)[0x4D, 0x4D, 0x00, 0x2A]);
     }
 
     private async Task<FingerprintDto> EnrollAsync(FingerprintOwner owner, int? staffId, Guid? memberId, EnrollFingerprintRequest request, int byId, CancellationToken ct)
@@ -71,6 +126,11 @@ public sealed class FingerprintService(GymDbContext db, GymClock clock)
             throw new DomainException("invalid_template", "The fingerprint template is empty or larger than 8 KB.");
         }
 
+        if (LooksLikeImage(request.Template))
+        {
+            throw new DomainException("fingerprint_image_refused", "Send the reader's template, never a finger image.");
+        }
+
         var row = await db.Fingerprints.FirstOrDefaultAsync(
             f => (staffId != null ? f.StaffId == staffId : f.MemberId == memberId) && f.Finger == finger, ct);
         if (row is null)
@@ -80,7 +140,7 @@ public sealed class FingerprintService(GymDbContext db, GymClock clock)
         }
 
         row.Format = format;
-        row.Template = request.Template;
+        row.Template = cipher?.Encrypt(request.Template) ?? request.Template;
         row.Device = Guard.Optional(request.Device, "Device", Fingerprint.DeviceMaxLength);
         row.EnrolledById = byId;
         row.EnrolledAt = clock.UtcNow;

@@ -283,20 +283,6 @@ internal sealed class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
     }
 }
 
-internal sealed class RolePermissionConfiguration : IEntityTypeConfiguration<RolePermission>
-{
-    public void Configure(EntityTypeBuilder<RolePermission> b)
-    {
-        b.ToTable("role_permissions");
-        b.HasRowVersion();
-        b.HasKey(p => p.Id);
-        b.Property(p => p.Role).HasConversion<string>().HasMaxLength(32);
-        b.Property(p => p.Name).HasMaxLength(RolePermission.NameMaxLength);
-        b.HasOne<StaffMember>().WithMany().HasForeignKey(p => p.UpdatedById).OnDelete(DeleteBehavior.Restrict);
-        b.HasIndex(p => new { p.Role, p.Name }).IsUnique().HasDatabaseName("ux_role_permissions_name");
-    }
-}
-
 internal sealed class FingerprintConfiguration : IEntityTypeConfiguration<Fingerprint>
 {
     public void Configure(EntityTypeBuilder<Fingerprint> b)

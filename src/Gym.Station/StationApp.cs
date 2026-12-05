@@ -12,14 +12,15 @@ public static class StationApp
     public static string DatabasePath(ModelScope scope) => Path.Combine(StationFolder.DefaultPath, StationStore.FileName(scope));
 
     /// <summary>Opens (or creates) the station database and its API for the server at <paramref name="server"/>.</summary>
-    public static LocalFirstGymApi Open(Uri server, ModelScope scope, IReadOnlyList<StaffRole> roles)
+    public static LocalFirstGymApi Open(Uri server, ModelScope scope)
     {
         ArgumentNullException.ThrowIfNull(server);
         // An unreachable server fails the connection in 3 s (the PC works offline at once); a slow answer gets 10 s.
         var remote = new GymApiClient(StationHttp.CreateClient(server));
 
         // The app starts on the UI thread before its window exists: the file is opened on a pool thread (no UI context).
-        var options = new LocalFirstOptions(DatabasePath(scope), scope, new DpapiStationKey(StationFolder.DefaultPath), remote, roles);
+        var options = new LocalFirstOptions(
+            DatabasePath(scope), scope, new DpapiStationKey(StationFolder.DefaultPath), remote, LocalFirstOptions.AppPermissionFor(scope));
         return Task.Run(() => LocalFirstGymApi.OpenAsync(options)).GetAwaiter().GetResult();
     }
 

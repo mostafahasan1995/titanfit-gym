@@ -478,7 +478,8 @@ public sealed class SyncEngineTests : IAsyncLifetime
             AccessToken = Token;
             var payload = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{{\"stamp\":\"{Guid.NewGuid()}\"}}")).TrimEnd('=').Replace('+', '-').Replace('/', '_');
             var staff = new StaffDto(4, "Ahmad", null, StaffType.Cashier, true, username, StaffRole.Cashier, true, Time(0), null);
-            return Task.FromResult(new LoginResponse($"e30.{payload}.sig", Time(0).AddHours(12), staff));
+            return Task.FromResult(new LoginResponse(
+                $"e30.{payload}.sig", Time(0).AddHours(12), staff, new AccessDto(false, [PermissionNames.AppReception, PermissionNames.AppCafeteria])));
         }
 
         private void CheckToken()

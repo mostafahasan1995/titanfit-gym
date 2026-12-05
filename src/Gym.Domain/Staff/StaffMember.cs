@@ -14,7 +14,11 @@ public enum StaffType
     Other = 4,
 }
 
-/// <summary>What a login may do in the system (the API authorization roles).</summary>
+/// <summary>
+/// The login's role. Since H2 only <see cref="Admin"/> means something: a full administrator (everything; every login of
+/// the built-in Administrator position gets it). Reception and Cashier are labels kept for older data; what a login may do
+/// comes from his position's permissions and his overrides (docs/PLAN.md "Dynamic staff, lists and network (H2)").
+/// </summary>
 public enum StaffRole
 {
     Admin = 0,
@@ -22,7 +26,7 @@ public enum StaffRole
     Cashier = 2,
 }
 
-/// <summary>A gym employee. The login (username, password, role) is optional.</summary>
+/// <summary>A gym employee. The login (username, password) is optional.</summary>
 public class StaffMember
 {
     public const int NameMaxLength = 100;
@@ -30,6 +34,7 @@ public class StaffMember
     public const int UsernameMaxLength = 32;
     public const int PasswordMinLength = 6;
     public const int PasswordMaxLength = 128;
+    public const int DeleteNoteMaxLength = 300;
 
     public int Id { get; set; }
 
@@ -70,9 +75,19 @@ public class StaffMember
     /// <summary>Last day of employment (dismissal or leaving, H1).</summary>
     public DateOnly? EndedOn { get; set; }
 
-    public bool HasLogin => Username is not null && Role is not null;
+    /// <summary>Deleted (H2, soft): hidden from the lists, login refused, kiosk scans not recorded; history kept.</summary>
+    public DateTime? DeletedAt { get; set; }
 
-    public bool CanLogIn => IsActive && HasLogin && PasswordHash is not null;
+    public int? DeletedById { get; set; }
+
+    public string? DeleteNote { get; set; }
+
+    public bool IsDeleted => DeletedAt is not null;
+
+    /// <summary>A username is the login (H2: the role is optional; the permissions say what it may do).</summary>
+    public bool HasLogin => Username is not null;
+
+    public bool CanLogIn => IsActive && !IsDeleted && HasLogin && PasswordHash is not null;
 
     public bool IsActiveAdmin => CanLogIn && Role == StaffRole.Admin;
 
@@ -105,4 +120,25 @@ public class StaffMember
     }
 
     public void RotateSecurityStamp() => SecurityStamp = Guid.NewGuid();
+
+    /// <summary>
+    /// H2: every login of the built-in Administrator position is a full administrator (role Admin); one who leaves it gets
+    /// the default role of his new type (null for a club trainer or another job). His old tokens stop working.
+    /// </summary>
+    public void SyncRoleWithPosition(bool inAdministrator, bool wasInAdministrator)
+    {
+        if (!HasLogin)
+        {
+            return;
+        }
+
+        var role = inAdministrator ? StaffRole.Admin
+            : wasInAdministrator && Role == StaffRole.Admin ? DefaultRoleFor(Type)
+            : Role;
+        if (role != Role)
+        {
+            Role = role;
+            RotateSecurityStamp();
+        }
+    }
 }

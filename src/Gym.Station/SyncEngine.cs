@@ -65,8 +65,8 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
     /// <summary>The station name sent with the operations.</summary>
     public string StationName { get; set; } = "";
 
-    /// <summary>The roles that may use this app (an offline login of another role is revoked at the next sync).</summary>
-    public IReadOnlyList<StaffRole> AllowedRoles { get; set; } = [StaffRole.Admin, StaffRole.Reception, StaffRole.Cashier];
+    /// <summary>The permission that opens this app (H2; an offline login without it is revoked at the next sync).</summary>
+    public string AppPermission { get; set; } = PermissionNames.AppReception;
 
     public bool IsOnline => online;
 
@@ -628,7 +628,8 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
             }
 
             var stamp = staff.SecurityStamp.ToString("D");
-            var valid = staff.IsActive && staff.Username == login.Username && staff.Role is { } role && AllowedRoles.Contains(role)
+            var valid = staff.IsActive && !staff.IsDeleted && staff.Username == login.Username
+                        && (await new PermissionService(db, new GymClock(time)).AccessAsync(staff.Id, ct)).Allows(AppPermission)
                         && (login.Stamp is null || login.Stamp == stamp);
             if (!valid)
             {
@@ -713,7 +714,7 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
             // as of now, like at the login screen.
             await using (var connection = store.OpenConnection())
             {
-                if (login.Staff.Role is { } role && AllowedRoles.Contains(role))
+                if (login.Access?.Allows(AppPermission) == true)
                 {
                     await Bookkeeping.RememberLoginAsync(connection, username, login.Staff, password, UtcNow, TokenClaims.Stamp(login.Token), ct);
                 }

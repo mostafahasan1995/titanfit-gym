@@ -45,6 +45,9 @@ public interface ILiveConnection : IAsyncDisposable
     /// <summary>A staff member punched in or out at an attendance kiosk (H1).</summary>
     event Action<PunchDto>? StaffPunched;
 
+    /// <summary>Permissions changed (H2): reload the login's access (<c>GetMyAccessAsync</c>).</summary>
+    event Action<PermissionsChangedEvent>? PermissionsChanged;
+
     /// <summary>Raised when <see cref="Status"/> changes.</summary>
     event Action<LiveStatus>? StatusChanged;
 

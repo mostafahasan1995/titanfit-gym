@@ -26,6 +26,9 @@ public interface IGymHubClient
 
     /// <summary>A staff member punched in or out (H1: the attendance pages and the kiosk's recent punches).</summary>
     Task StaffPunched(PunchDto punch);
+
+    /// <summary>A position's permissions, a staff member's overrides, a position or a role changed (H2): reload the access.</summary>
+    Task PermissionsChanged(PermissionsChangedEvent change);
 }
 
 public static class GymHubRoute
@@ -42,7 +45,16 @@ public enum MemberChangeKind
     PhotoChanged,
     TrainerLinkChanged,
     PrivateServiceChanged,
+
+    /// <summary>Deleted (soft, H2).</summary>
+    Deleted,
+
+    /// <summary>Restored after a delete (H2).</summary>
+    Restored,
 }
+
+/// <summary>Permissions changed (H2): of a position (<see cref="PositionId"/>), of a staff member (<see cref="StaffId"/>), or both null for several.</summary>
+public sealed record PermissionsChangedEvent(int? PositionId = null, int? StaffId = null);
 
 public sealed record MemberChangedEvent(Guid MemberId, MemberChangeKind Kind);
 

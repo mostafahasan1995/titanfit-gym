@@ -23,7 +23,15 @@ public sealed record MemberDto(
     SubscriptionStatusDto? PrivateService,
     DateTime CreatedAt,
     long Version = 0,
-    int FingerprintCount = 0);
+    int FingerprintCount = 0,
+    DeletedInfoDto? Deleted = null)
+{
+    /// <summary>Deleted (soft, H2): hidden from searches, refused at check-in, Restore brings him back.</summary>
+    public bool IsDeleted => Deleted is not null;
+}
+
+/// <summary>When a member or staff member was deleted (soft, H2), by whom, and the note.</summary>
+public sealed record DeletedInfoDto(DateTime At, int? ById, string? By, string? Note);
 
 public sealed record MemberSummary(
     Guid Id,
@@ -35,7 +43,11 @@ public sealed record MemberSummary(
     string? NationalNo,
     string? PhotoUrl,
     Guid? PrivateTrainerId,
-    SubscriptionStatusDto? Membership);
+    SubscriptionStatusDto? Membership,
+    DateTime? DeletedAt = null)
+{
+    public bool IsDeleted => DeletedAt is not null;
+}
 
 /// <summary>New member. With a <see cref="PlanId"/> the first membership is paid at once.</summary>
 public sealed record CreateMemberRequest(

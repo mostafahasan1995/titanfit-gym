@@ -3,6 +3,7 @@ using Gym.Client;
 using Gym.Infrastructure.Sync;
 using Gym.IntegrationTests.Api;
 using Gym.Station;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Gym.IntegrationTests.Sync;
 
@@ -76,9 +77,8 @@ public sealed class StationHarness : IAsyncDisposable
         folder ??= NewFolder();
         var network = new NetworkSwitch(fx.Server.CreateHandler());
         var remote = new GymApiClient(new HttpClient(network) { BaseAddress = fx.Server.BaseAddress });
-        IReadOnlyList<StaffRole> roles = scope == ModelScope.Reception ? [StaffRole.Reception, StaffRole.Admin] : [StaffRole.Cashier, StaffRole.Admin];
         var api = await LocalFirstGymApi.OpenAsync(new LocalFirstOptions(
-            Path.Combine(folder, StationStore.FileName(scope)), scope, new FixedStationKey(key ?? NewKey()), remote, roles, fx.Time));
+            Path.Combine(folder, StationStore.FileName(scope)), scope, new FixedStationKey(key ?? NewKey()), remote, LocalFirstOptions.AppPermissionFor(scope), fx.Time));
         api.StationName = name;
         return new StationHarness(api, network, remote, name, folder);
     }
@@ -111,10 +111,11 @@ public static class Compare
 {
     public sealed record TableRows(string Table, IReadOnlyDictionary<string, string> Rows);
 
+    /// <summary>The server's rows as the stations get them (H2: the fingerprint templates decrypted, like the change feed).</summary>
     public static async Task<IReadOnlyList<TableRows>> ServerAsync(ApiFactory fx, ModelScope scope)
     {
         await using var db = fx.CreateDbContext();
-        return await RowsAsync(db, scope);
+        return await RowsAsync(db, scope, fx.Services.GetRequiredService<Gym.Infrastructure.Storage.FingerprintCipher>());
     }
 
     public static async Task<IReadOnlyList<TableRows>> StationAsync(StationHarness station)
@@ -124,7 +125,7 @@ public static class Compare
     }
 
     /// <summary>Every row of every table of the scope, by key, as canonical JSON (the station's view of the columns).</summary>
-    public static async Task<IReadOnlyList<TableRows>> RowsAsync(GymDbContext db, ModelScope scope)
+    public static async Task<IReadOnlyList<TableRows>> RowsAsync(GymDbContext db, ModelScope scope, Gym.Infrastructure.Storage.FingerprintCipher? cipher = null)
     {
         var result = new List<TableRows>();
         foreach (var table in SyncTables.For(scope))
@@ -135,6 +136,7 @@ public static class Compare
             var rows = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var row in await table.AllAsync(db, CancellationToken.None))
             {
+                SyncTables.ToStationView(row, cipher);
                 var entry = db.Entry(row);
                 rows[KeyText(entry.Property(key.Name).CurrentValue!)] = RowCodec.Encode(entry, table, columns).GetRawText();
             }

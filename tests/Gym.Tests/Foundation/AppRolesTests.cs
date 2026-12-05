@@ -1,3 +1,4 @@
+using Gym.Contracts;
 using Gym.Domain;
 using Gym.UI.Shell;
 
@@ -26,7 +27,23 @@ public sealed class AppRolesTests
     [InlineData(GymApp.Cafeteria)]
     public void A_login_without_a_role_cannot_use_any_app(GymApp app)
     {
-        Assert.False(AppRoles.CanUse(app, null));
+        Assert.False(AppRoles.CanUse(app, (StaffRole?)null));
+        Assert.False(AppRoles.CanUse(app, (AccessDto?)null));
+        Assert.False(AppRoles.CanUse(app, AccessDto.None));
+    }
+
+    [Theory]
+    [InlineData(GymApp.Reception, PermissionNames.AppReception)]
+    [InlineData(GymApp.Cafeteria, PermissionNames.AppCafeteria)]
+    [InlineData(GymApp.Admin, PermissionNames.AppAdmin)]
+    public void H2_an_app_opens_with_its_app_permission_whatever_the_role(GymApp app, string permission)
+    {
+        var only = PermissionRules.Effective(StaffRole.Cashier, [permission], []);
+
+        Assert.True(AppRoles.CanUse(app, only));
+        Assert.Equal(1, Enum.GetValues<GymApp>().Count(a => AppRoles.CanUse(a, only)));
+        Assert.True(AppRoles.CanUse(app, AccessDto.Administrator));
+        Assert.False(AppRoles.CanUse(app, PermissionRules.Effective(null, [permission], [new(permission, false)])));
     }
 
     [Fact]

@@ -13,10 +13,10 @@ using Gym.UI.Shell;
 namespace Gym.Reception.Views;
 
 /// <summary>
-/// The Reception role's permissions for one login (one per <see cref="PageContext"/>): read with
-/// <c>GetPermissionsAsync</c> when a page opens and again after a change on the server (the live
-/// <c>SyncChanged</c>, debounced). <see cref="Changed"/> tells the pages. When they cannot be read (offline), the last
-/// ones read stay (none read yet: everything allowed, like the server's default).
+/// The login's permissions (H2: his position's set ± his overrides; one per <see cref="PageContext"/>): from the login,
+/// read again with <c>GetMyAccessAsync</c> (this PC's copy, also offline) when a page opens and after a change on the
+/// server (the live <c>PermissionsChanged</c> or <c>SyncChanged</c>, debounced). <see cref="Changed"/> tells the pages.
+/// When they cannot be read, the last ones stay.
 /// </summary>
 internal sealed class ReceptionAccess
 {
@@ -24,7 +24,6 @@ internal sealed class ReceptionAccess
 
     private readonly PageContext context;
     private readonly DispatcherTimer liveRefresh;
-    private IReadOnlyList<PermissionDto> permissions = [];
 
     private ReceptionAccess(PageContext context)
     {
@@ -41,6 +40,11 @@ internal sealed class ReceptionAccess
             liveRefresh.Stop();
             liveRefresh.Start();
         });
+        context.Live.PermissionsChanged += _ => dispatcher.InvokeAsync(() =>
+        {
+            liveRefresh.Stop();
+            liveRefresh.Start();
+        });
     }
 
     /// <summary>Raised on the UI thread when what is allowed changed.</summary>
@@ -52,7 +56,7 @@ internal sealed class ReceptionAccess
         return All.GetValue(context, c => new ReceptionAccess(c));
     }
 
-    public bool Allows(string name) => ReceptionPermissions.Allows(context.Session.Role, permissions, name);
+    public bool Allows(string name) => ReceptionPermissions.Allows(context.Session.Access, name);
 
     /// <summary>Reads the permissions again; raises <see cref="Changed"/> when they changed. Never throws.</summary>
     public async Task RefreshAsync(CancellationToken ct)
@@ -62,24 +66,22 @@ internal sealed class ReceptionAccess
             return;
         }
 
-        IReadOnlyList<PermissionDto> fresh;
+        AccessDto fresh;
         try
         {
-            fresh = await context.Api.GetPermissionsAsync(ct).ConfigureAwait(true);
+            fresh = await context.Api.GetMyAccessAsync(ct).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is GymApiException or HttpRequestException or TaskCanceledException or TimeoutException)
         {
             return; // offline or refused: keep the last ones read
         }
 
-        if (ReceptionPermissions.Same(permissions, fresh))
+        var changed = !ReceptionPermissions.Same(context.Session.Access, fresh);
+        context.Session.Access = fresh;
+        if (changed)
         {
-            permissions = fresh;
-            return;
+            Changed?.Invoke(this, EventArgs.Empty);
         }
-
-        permissions = fresh;
-        Changed?.Invoke(this, EventArgs.Empty);
     }
 }
 

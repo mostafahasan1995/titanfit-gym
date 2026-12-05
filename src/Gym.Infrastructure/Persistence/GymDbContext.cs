@@ -77,8 +77,8 @@ public sealed partial class GymDbContext : DbContext
 
     public DbSet<CurrencyChange> CurrencyChanges => Set<CurrencyChange>();
 
-    // HR, attendance and finance (H1). Synced: positions, work shifts, staff cards, schedule days, punches, role
-    // permissions, fingerprints. Server only: the rest (money and HR decisions).
+    // HR, attendance and finance (H1). Synced: positions, work shifts, staff cards, schedule days, punches, fingerprints
+    // (the permissions of H2 are in GymDbContext.Access.cs). Server only: the rest (money and HR decisions).
 
     public DbSet<Position> Positions => Set<Position>();
 
@@ -115,8 +115,6 @@ public sealed partial class GymDbContext : DbContext
     public DbSet<ExpenseCategory> ExpenseCategories => Set<ExpenseCategory>();
 
     public DbSet<Expense> Expenses => Set<Expense>();
-
-    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
 
     public DbSet<Fingerprint> Fingerprints => Set<Fingerprint>();
 

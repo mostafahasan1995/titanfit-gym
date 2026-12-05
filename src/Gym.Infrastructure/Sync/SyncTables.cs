@@ -34,8 +34,9 @@ public static class SyncTables
         new SyncTable<StaffCard>("staff_cards", ModelScope.Reception),
         new SyncTable<ScheduleDay>("schedule_days", ModelScope.Reception),
         new SyncTable<AttendancePunch>("attendance_punches", ModelScope.Reception),
-        new SyncTable<RolePermission>("role_permissions", ModelScope.Reception),
         new SyncTable<Fingerprint>("fingerprints", ModelScope.Reception),
+        new SyncTable<PositionPermission>("position_permissions", ModelScope.Reception, ModelScope.Cafeteria),
+        new SyncTable<StaffPermission>("staff_permissions", ModelScope.Reception, ModelScope.Cafeteria),
     ];
 
     /// <summary>Columns never sent to a station: they stay empty there (a station never holds password hashes).</summary>
@@ -43,6 +44,19 @@ public static class SyncTables
     {
         ("staff", "password_hash"),
     };
+
+    /// <summary>
+    /// Values a station gets differently from the server's stored ones (H2): the fingerprint templates are decrypted (the
+    /// server keeps them encrypted at rest; the stations' database is SQCipher-encrypted). A template the key cannot read is
+    /// sent empty. Changes the (tracked, never saved) row in place.
+    /// </summary>
+    public static void ToStationView(object row, Storage.FingerprintCipher? cipher)
+    {
+        if (row is Fingerprint fingerprint && cipher is not null)
+        {
+            fingerprint.Template = cipher.TryDecrypt(fingerprint.Template) ?? [];
+        }
+    }
 
     /// <summary>The tables of a station app (the server has them all).</summary>
     public static IReadOnlyList<SyncTable> For(ModelScope scope) =>

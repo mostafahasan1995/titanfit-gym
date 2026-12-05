@@ -22,6 +22,11 @@ internal sealed class StaffMemberConfiguration : IEntityTypeConfiguration<StaffM
         b.Property(s => s.DayOff).HasConversion<string>().HasMaxLength(16);
         b.HasOne<Position>().WithMany().HasForeignKey(s => s.PositionId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<WorkShift>().WithMany().HasForeignKey(s => s.ShiftId).OnDelete(DeleteBehavior.Restrict);
+
+        // H2: soft delete.
+        b.Property(s => s.DeleteNote).HasMaxLength(StaffMember.DeleteNoteMaxLength);
+        b.HasOne<StaffMember>().WithMany().HasForeignKey(s => s.DeletedById).OnDelete(DeleteBehavior.Restrict);
+        b.Ignore(s => s.IsDeleted);
     }
 }
 

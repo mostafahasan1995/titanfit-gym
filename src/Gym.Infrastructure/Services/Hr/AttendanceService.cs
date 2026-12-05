@@ -56,6 +56,12 @@ public sealed class AttendanceService(GymDbContext db, GymClock clock)
         var at = clock.UtcNow;
         var day = clock.ToLocalDate(at);
         var position = staff.PositionId is { } positionId ? await db.Positions.AsNoTracking().FirstOrDefaultAsync(p => p.Id == positionId, ct) : null;
+        if (staff.IsDeleted)
+        {
+            // H2: a deleted staff member's scans are not recorded.
+            return new PunchResultDto(PunchOutcome.StaffDeleted, null, staff.Id, staff.FullName, position?.NameEn, position?.NameAr, null, null);
+        }
+
         if (!staff.IsActive)
         {
             var calendarOff = await HrCalendar.LoadAsync(db, clock, day, day, ct, withPunches: false);

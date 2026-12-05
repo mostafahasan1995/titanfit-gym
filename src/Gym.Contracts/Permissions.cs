@@ -152,10 +152,10 @@ public static class PermissionNames
     public static IReadOnlyList<string> CashierDefaults { get; } =
         [AppCafeteria, CafeteriaSell, CafeteriaShiftClose, CafeteriaStock, CafeteriaItems];
 
-    /// <summary>H1 compatibility (removed with the H2 server): only the Reception role's own names could be set.</summary>
+    /// <summary>H1 compatibility (the H1 Permissions page until the stage 2 screen): the reception names the compatibility endpoint sets.</summary>
     public static bool IsGrantable(StaffRole role, string name) => role == StaffRole.Reception && Reception.Contains(name);
 
-    /// <summary>H1 compatibility (removed with the H2 server): admin always; reception unless unticked; any other role never.</summary>
+    /// <summary>H1 compatibility (the H1 Permissions page): whether the H1-shaped list allows a name for a role.</summary>
     public static bool Allows(StaffRole? role, IEnumerable<PermissionDto> permissions, string name)
     {
         ArgumentNullException.ThrowIfNull(permissions);
@@ -352,3 +352,19 @@ public sealed record PermissionSetting(string Name, bool Allowed);
 
 /// <summary>H1 shape: ticks or unticks reception permissions of the Receptionist position (only <see cref="StaffRole.Reception"/> and <see cref="PermissionNames.Reception"/> names).</summary>
 public sealed record SetPermissionsRequest(StaffRole Role, IReadOnlyList<PermissionSetting> Permissions);
+
+/// <summary>One audited action (H2): a delete, a restore or a permission change, who did it, when and where, the note.</summary>
+public sealed record AuditEntryDto(
+    long Id,
+    DateTime At,
+    int? StaffId,
+    string? StaffName,
+    string Action,
+    string Entity,
+    string EntityId,
+    string? Station,
+    string? Note,
+    string? Detail);
+
+/// <summary>Deletes a member or a staff member (soft; H2). The note is optional.</summary>
+public sealed record DeleteRequest(string? Note = null);

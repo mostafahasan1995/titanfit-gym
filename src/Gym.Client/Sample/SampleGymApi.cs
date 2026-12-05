@@ -139,7 +139,7 @@ public sealed partial class SampleGymApi : IGymApi
     public Task<PagedResult<MemberSummary>> SearchMembersAsync(
         string? query = null, SubscriptionStatus? status = null, MemberType? type = null, int page = 1, int pageSize = 20, CancellationToken ct = default)
     {
-        IEnumerable<MemberRow> rows = members;
+        IEnumerable<MemberRow> rows = members.Where(m => m.Deleted is null);
         if (query is { } text && !string.IsNullOrWhiteSpace(text))
         {
             rows = rows.Where(m => Matches(m, text));
@@ -346,18 +346,18 @@ public sealed partial class SampleGymApi : IGymApi
 
     public Task<IReadOnlyList<PrivateTrainerDto>> GetPrivateTrainersAsync(CancellationToken ct = default) =>
         ListOf(members
-            .Where(m => m.Type == MemberType.PrivateTrainer)
+            .Where(m => m.Type == MemberType.PrivateTrainer && m.Deleted is null)
             .OrderBy(m => m.MemberNo)
             .Select(m => new PrivateTrainerDto(
                 m.Id, m.MemberNo, MemberNumber.Format(m.MemberNo), m.FullName, m.Phone, PhotoUrl(m),
-                members.Count(c => c.PrivateTrainerId == m.Id),
+                members.Count(c => c.PrivateTrainerId == m.Id && c.Deleted is null),
                 StatusOf(m.Id, SubscriptionKind.Membership),
                 StatusOf(m.Id, SubscriptionKind.PrivateTraining))));
 
     public Task<IReadOnlyList<MemberSummary>> GetPrivateTrainerClientsAsync(Guid trainerId, CancellationToken ct = default)
     {
         _ = Trainer(trainerId);
-        return ListOf(members.Where(m => m.PrivateTrainerId == trainerId).OrderBy(m => m.MemberNo).Select(ToSummary));
+        return ListOf(members.Where(m => m.PrivateTrainerId == trainerId && m.Deleted is null).OrderBy(m => m.MemberNo).Select(ToSummary));
     }
 
     public Task LinkClientAsync(Guid trainerId, Guid memberId, CancellationToken ct = default)
@@ -406,7 +406,7 @@ public sealed partial class SampleGymApi : IGymApi
     // Staff and ratings
 
     public Task<IReadOnlyList<StaffDto>> GetStaffAsync(StaffType? type = null, bool includeInactive = true, CancellationToken ct = default) =>
-        ListOf(staff.Where(s => (type is null || s.Type == type) && (includeInactive || s.IsActive)).OrderBy(s => s.Id));
+        ListOf(staff.Where(s => s.Deleted is null && (type is null || s.Type == type) && (includeInactive || s.IsActive)).OrderBy(s => s.Id));
 
     public Task<StaffDto> GetStaffMemberAsync(int id, CancellationToken ct = default) => Task.FromResult(Staff(id));
 
@@ -716,13 +716,13 @@ public sealed partial class SampleGymApi : IGymApi
         var admitted = today.Where(c => c.Admitted).ToList();
         var people = admitted.Select(c => c.MemberId).Distinct().Count();
         var perHour = admitted.GroupBy(c => c.At.ToLocalTime().Hour).ToDictionary(g => g.Key, g => g.Select(c => c.MemberId).Distinct().Count());
-        var statuses = members.Select(m => StatusOf(m.Id, SubscriptionKind.Membership)).ToList();
+        var statuses = members.Where(m => m.Deleted is null).Select(m => StatusOf(m.Id, SubscriptionKind.Membership)).ToList();
         var money = Converter(settings.InputCurrency);
         var paidToday = subscriptions.Where(s => LocalDay(s.CreatedAt) == Today).ToList();
         var revenueSubscriptions = paidToday.Where(s => s.Kind == SubscriptionKind.Membership).Sum(s => ValueOf(s, money));
         var revenuePrivate = paidToday.Where(s => s.Kind == SubscriptionKind.PrivateTraining).Sum(s => ValueOf(s, money));
         var revenueCafeteria = sales.Where(s => LocalDay(s.At) == Today).Sum(s => ValueOf(s, money));
-        var expiring = members
+        var expiring = members.Where(m => m.Deleted is null)
             .Select(m => (Member: m, Status: StatusOf(m.Id, SubscriptionKind.Membership)))
             .Where(x => x.Status?.Status == SubscriptionStatus.ExpiringSoon)
             .OrderBy(x => x.Status!.EndDate).ThenBy(x => x.Member.MemberNo)
@@ -843,7 +843,7 @@ public sealed partial class SampleGymApi : IGymApi
         staff[index] = user;
         current = user;
         AccessToken = "sample-token-" + user.Id.ToString(CultureInfo.InvariantCulture);
-        return new LoginResponse(AccessToken, DateTime.UtcNow.AddHours(12), user);
+        return new LoginResponse(AccessToken, DateTime.UtcNow.AddHours(12), user, AccessFor(user));
     }
 
     private int NextId() => ++nextId;
@@ -967,7 +967,7 @@ public sealed partial class SampleGymApi : IGymApi
 
     private MemberSummary ToSummary(MemberRow m) => new(
         m.Id, m.MemberNo, MemberNumber.Format(m.MemberNo), m.Type, m.FullName, m.Phone, m.NationalNo, PhotoUrl(m), m.PrivateTrainerId,
-        StatusOf(m.Id, SubscriptionKind.Membership));
+        StatusOf(m.Id, SubscriptionKind.Membership), m.Deleted?.At);
 
     private MemberDto ToDto(MemberRow m) => new(
         m.Id,
@@ -991,7 +991,8 @@ public sealed partial class SampleGymApi : IGymApi
         StatusOf(m.Id, SubscriptionKind.Membership),
         StatusOf(m.Id, SubscriptionKind.PrivateTraining),
         m.CreatedAt,
-        FingerprintCount: fingerprints.Count(f => f.MemberId == m.Id));
+        FingerprintCount: fingerprints.Count(f => f.MemberId == m.Id),
+        Deleted: m.Deleted);
 
     private int StockOf(int productId) => movements.Where(m => m.ProductId == productId).Sum(m => m.Quantity);
 
@@ -1032,7 +1033,7 @@ public sealed partial class SampleGymApi : IGymApi
         }
 
         var status = StatusOf(row.Id, SubscriptionKind.Membership);
-        var result = status?.Status switch
+        var result = row.Deleted is not null ? CheckInResult.MemberDeleted : status?.Status switch
         {
             SubscriptionStatus.Active => CheckInResult.Active,
             SubscriptionStatus.ExpiringSoon => CheckInResult.ExpiringSoon,
@@ -1166,6 +1167,9 @@ public sealed partial class SampleGymApi : IGymApi
         public Guid? PrivateTrainerId { get; set; }
 
         public DateTime CreatedAt { get; init; }
+
+        /// <summary>Deleted (soft, H2), or null.</summary>
+        public DeletedInfoDto? Deleted { get; set; }
     }
 
     private sealed class ProductRow

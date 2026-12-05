@@ -7,6 +7,7 @@ public class Member
     public const int PhoneMaxLength = 32;
     public const int NationalNoMaxLength = 32;
     public const int NotesMaxLength = 1000;
+    public const int DeleteNoteMaxLength = 300;
 
     public Guid Id { get; set; }
 
@@ -57,6 +58,15 @@ public class Member
     public DateTime CreatedAt { get; set; }
 
     public DateTime UpdatedAt { get; set; }
+
+    /// <summary>Deleted (H2, soft): hidden from searches, refused at check-in; payments and check-ins stay in the reports.</summary>
+    public DateTime? DeletedAt { get; set; }
+
+    public int? DeletedById { get; set; }
+
+    public string? DeleteNote { get; set; }
+
+    public bool IsDeleted => DeletedAt is not null;
 
     /// <summary>First name, father's name and surname, e.g. "Ahmad Khaled Haddad".</summary>
     public string FullName => JoinNames(FirstName, FatherName, LastName);

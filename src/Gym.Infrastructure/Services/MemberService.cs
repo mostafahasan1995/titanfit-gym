@@ -94,17 +94,62 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
             Dto.Status(row.ServiceEnd, today, threshold),
             m.CreatedAt,
             row.Version,
-            await db.Fingerprints.AsNoTracking().CountAsync(f => f.MemberId == id, ct));
+            await db.Fingerprints.AsNoTracking().CountAsync(f => f.MemberId == id, ct),
+            m.DeletedAt is { } deletedAt
+                ? new DeletedInfoDto(deletedAt, m.DeletedById, m.DeletedById is { } by ? await db.Staff.AsNoTracking().Where(s => s.Id == by).Select(s => s.FullName).FirstOrDefaultAsync(ct) : null, m.DeleteNote)
+                : null);
     }
 
+    /// <summary>
+    /// Deletes a member (soft, H2): hidden from searches and refused at check-in; his payments and check-ins stay in the
+    /// reports. Audited (with the station). Deleting a deleted member changes nothing (false).
+    /// </summary>
+    public async Task<bool> DeleteAsync(Guid id, string? note, int staffId, string? station, CancellationToken ct = default)
+    {
+        var member = await FindAsync(id, ct);
+        if (member.IsDeleted)
+        {
+            return false;
+        }
+
+        var now = clock.UtcNow;
+        member.DeletedAt = now;
+        member.DeletedById = staffId;
+        member.DeleteNote = Guard.Optional(note, "Note", Member.DeleteNoteMaxLength);
+        member.UpdatedAt = now;
+        AuditService.Add(db, now, staffId, AuditActions.MemberDelete, AuditEntities.Member, id.ToString(), station, member.DeleteNote);
+        await db.SaveChangesOrConflictAsync(ct);
+        return true;
+    }
+
+    /// <summary>Brings a deleted member back (H2). Audited. Restoring a member who is not deleted changes nothing (false).</summary>
+    public async Task<bool> RestoreAsync(Guid id, int staffId, string? station, CancellationToken ct = default)
+    {
+        var member = await FindAsync(id, ct);
+        if (!member.IsDeleted)
+        {
+            return false;
+        }
+
+        var now = clock.UtcNow;
+        member.DeletedAt = null;
+        member.DeletedById = null;
+        member.DeleteNote = null;
+        member.UpdatedAt = now;
+        AuditService.Add(db, now, staffId, AuditActions.MemberRestore, AuditEntities.Member, id.ToString(), station, null);
+        await db.SaveChangesOrConflictAsync(ct);
+        return true;
+    }
+
+    /// <param name="deleted">H2: false (default) = the members not deleted; true = only the deleted ones.</param>
     public async Task<PagedResult<MemberSummary>> SearchAsync(
-        string? text, SubscriptionStatus? status, MemberType? type, int page, int pageSize, CancellationToken ct = default)
+        string? text, SubscriptionStatus? status, MemberType? type, int page, int pageSize, CancellationToken ct = default, bool deleted = false)
     {
         (page, pageSize) = Guard.Paging(page, pageSize);
         var today = clock.Today;
         var threshold = await settings.GetExpiringSoonDaysAsync(ct);
 
-        var query = db.Members.AsNoTracking().WhereMatches(text, db.IsSqlite);
+        var query = db.Members.AsNoTracking().Where(m => (m.DeletedAt != null) == deleted).WhereMatches(text, db.IsSqlite);
         if (type is { } memberType)
         {
             query = query.Where(m => m.Type == memberType);
@@ -221,7 +266,7 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
         var today = clock.Today;
         var threshold = await settings.GetExpiringSoonDaysAsync(ct);
         var rows = await db.Members.AsNoTracking()
-            .Where(m => m.Type == MemberType.PrivateTrainer)
+            .Where(m => m.Type == MemberType.PrivateTrainer && m.DeletedAt == null)
             .OrderBy(m => m.FirstName).ThenBy(m => m.LastName).ThenBy(m => m.MemberNo)
             .Select(m => new
             {
@@ -232,7 +277,7 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
                 m.LastName,
                 m.Phone,
                 m.PhotoFile,
-                ClientCount = m.Clients.Count,
+                ClientCount = m.Clients.Count(c => c.DeletedAt == null),
                 MembershipEnd = m.Subscriptions.Where(s => s.Kind == SubscriptionKind.Membership).Max(s => (DateOnly?)s.EndDate),
                 ServiceEnd = m.Subscriptions.Where(s => s.Kind == SubscriptionKind.PrivateTraining).Max(s => (DateOnly?)s.EndDate),
             })
@@ -257,7 +302,7 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
         await EnsureExistsAsync(trainerId, ct);
         var threshold = await settings.GetExpiringSoonDaysAsync(ct);
         return await db.Members.AsNoTracking()
-            .Where(m => m.PrivateTrainerId == trainerId)
+            .Where(m => m.PrivateTrainerId == trainerId && m.DeletedAt == null)
             .OrderBy(m => m.FirstName).ThenBy(m => m.LastName).ThenBy(m => m.MemberNo)
             .ToSummariesAsync(clock.Today, threshold, ct);
     }

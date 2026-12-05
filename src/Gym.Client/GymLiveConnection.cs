@@ -44,6 +44,7 @@ public sealed class GymLiveConnection : ILiveConnection
         connection.On<ExchangeRateStatusDto>(nameof(IGymHubClient.ExchangeRateChanged), e => ExchangeRateChanged?.Invoke(e));
         connection.On<SyncChangedEvent>(nameof(IGymHubClient.SyncChanged), e => SyncChanged?.Invoke(e));
         connection.On<PunchDto>(nameof(IGymHubClient.StaffPunched), e => StaffPunched?.Invoke(e));
+        connection.On<PermissionsChangedEvent>(nameof(IGymHubClient.PermissionsChanged), e => PermissionsChanged?.Invoke(e));
         connection.Reconnecting += _ => RaiseStateChanged();
         connection.Reconnected += _ => RaiseStateChanged();
         connection.Closed += _ => RaiseStateChanged();
@@ -66,6 +67,8 @@ public sealed class GymLiveConnection : ILiveConnection
     public event Action<SyncChangedEvent>? SyncChanged;
 
     public event Action<PunchDto>? StaffPunched;
+
+    public event Action<PermissionsChangedEvent>? PermissionsChanged;
 
     /// <summary>Connected, reconnecting or closed (for a status light in the apps).</summary>
     public event Action<HubConnectionState>? StateChanged;

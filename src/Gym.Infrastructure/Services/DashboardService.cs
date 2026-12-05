@@ -26,7 +26,8 @@ public sealed class DashboardService(GymDbContext db, GymClock clock, SettingsSe
         var byHour = Enumerable.Range(0, 24).Select(h => new HourCount(h, perHour.GetValueOrDefault(h))).ToList();
         var people = CheckInRules.People(admitted);
 
-        var members = db.Members.AsNoTracking();
+        // H2: deleted members are not counted (their payments and check-ins above still are).
+        var members = db.Members.AsNoTracking().Where(m => m.DeletedAt == null);
         var active = await members.WhereMembershipStatus(SubscriptionStatus.Active, today, threshold).CountAsync(ct);
         var expiring = await members.WhereMembershipStatus(SubscriptionStatus.ExpiringSoon, today, threshold).CountAsync(ct);
         var expired = await members.WhereMembershipStatus(SubscriptionStatus.Expired, today, threshold).CountAsync(ct);

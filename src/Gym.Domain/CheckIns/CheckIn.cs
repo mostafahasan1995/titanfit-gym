@@ -21,6 +21,9 @@ public enum CheckInResult
 
     /// <summary>No member has this QR code (or member number), e.g. an old QR after a reissue.</summary>
     UnknownMember = 4,
+
+    /// <summary>The member was deleted (H2): logged, never let in; Restore brings him back.</summary>
+    MemberDeleted = 5,
 }
 
 /// <summary>Every scan at reception is logged: member, time, station, result.</summary>

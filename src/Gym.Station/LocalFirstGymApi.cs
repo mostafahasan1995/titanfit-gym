@@ -10,14 +10,22 @@ namespace Gym.Station;
 /// <param name="Scope">Reception or Cafeteria.</param>
 /// <param name="Key">The database key (DPAPI on the gym PCs).</param>
 /// <param name="Remote">The server (also the sync transport).</param>
-/// <param name="AllowedRoles">The roles that may use this app (offline logins of other roles are refused and revoked).</param>
+/// <param name="AppPermission">
+/// The permission that opens this app (H2: <c>app.reception</c> / <c>app.cafeteria</c>); an offline login without it is
+/// not remembered and the sync revokes one that lost it.
+/// </param>
 public sealed record LocalFirstOptions(
     string DatabasePath,
     ModelScope Scope,
     IStationKeySource Key,
     GymApiClient Remote,
-    IReadOnlyList<StaffRole> AllowedRoles,
-    TimeProvider? Time = null);
+    string AppPermission,
+    TimeProvider? Time = null)
+{
+    /// <summary>The app permission of a station scope.</summary>
+    public static string AppPermissionFor(ModelScope scope) =>
+        scope == ModelScope.Cafeteria ? PermissionNames.AppCafeteria : PermissionNames.AppReception;
+}
 
 /// <summary>
 /// The <see cref="IGymApi"/> of a Reception or Cafeteria PC (docs/PLAN.md, "Local-first storage and sync"): every read comes
@@ -31,18 +39,18 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
     private readonly StationStore store;
     private readonly SyncEngine engine;
     private readonly GymApiClient remote;
-    private readonly IReadOnlyList<StaffRole> roles;
+    private readonly string appPermission;
     private readonly TimeProvider time;
     private StaffDto? me;
     private string? currentUsername;
     private StationLive? live;
 
-    private LocalFirstGymApi(StationStore store, SyncEngine engine, GymApiClient remote, IReadOnlyList<StaffRole> roles, TimeProvider time)
+    private LocalFirstGymApi(StationStore store, SyncEngine engine, GymApiClient remote, string appPermission, TimeProvider time)
     {
         this.store = store;
         this.engine = engine;
         this.remote = remote;
-        this.roles = roles;
+        this.appPermission = appPermission;
         this.time = time;
         engine.SessionRevoked += (_, _) => SessionExpired?.Invoke(this, EventArgs.Empty);
     }
@@ -55,8 +63,8 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
         var time = options.Time ?? TimeProvider.System;
         var store = await StationStore.OpenAsync(options.DatabasePath, options.Scope, options.Key, ct);
         var engine = await SyncEngine.CreateAsync(store, options.Remote, time, ct);
-        engine.AllowedRoles = options.AllowedRoles;
-        var api = new LocalFirstGymApi(store, engine, options.Remote, options.AllowedRoles, time);
+        engine.AppPermission = options.AppPermission;
+        var api = new LocalFirstGymApi(store, engine, options.Remote, options.AppPermission, time);
         engine.Start();
         return api;
     }
@@ -132,8 +140,8 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
     /// <summary>
     /// Online: the server's login; the password is remembered on this PC (a protected verifier) for an offline login, and
     /// kept in memory for this session to log in again when the token runs out. Server unreachable: only staff who signed
-    /// in online on this PC before, with the same password, and the role of that login (<c>offline_login_unavailable</c>
-    /// for anyone else).
+    /// in online on this PC before, with the same password (<c>offline_login_unavailable</c> for anyone else); H2: his
+    /// permissions come from this PC's copy (the app opens only with its app permission).
     /// </summary>
     public async Task<LoginResponse> LoginAsync(string username, string password, CancellationToken ct = default)
     {
@@ -146,7 +154,7 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
             engine.SetCredentials(username, password);
             await using (var connection = store.OpenConnection())
             {
-                if (login.Staff.Role is { } role && roles.Contains(role))
+                if (login.Access?.Allows(appPermission) == true)
                 {
                     await Bookkeeping.RememberLoginAsync(connection, username, login.Staff, password, engine.UtcNow, TokenClaims.Stamp(login.Token), ct);
                 }
@@ -198,7 +206,7 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
                 : StaffService.ToDto(staff) with { Role = offline.Role, CanLogIn = true };
             currentUsername = username;
             engine.SetCredentials(username, password);
-            return new LoginResponse("", engine.UtcNow.AddHours(12), me);
+            return new LoginResponse("", engine.UtcNow.AddHours(12), me, await LocalAccessAsync(offline.StaffId, ct));
         }
     }
 
@@ -530,7 +538,7 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
     public Task<ReceiptDto> GetSaleAsync(long id, CancellationToken ct = default) => ReadAsync((db, clock) => Sales(db, clock).GetReceiptAsync(id, ct), ct);
 
     public Task<IReadOnlyList<SaleSummaryDto>> GetSalesAsync(DateOnly? from = null, DateOnly? to = null, int? cashierId = null, CancellationToken ct = default) =>
-        ReadAsync((db, clock) => Sales(db, clock).ListAsync(from ?? clock.Today, to ?? from ?? clock.Today, IsAdmin ? cashierId : Me.Id, ct), ct);
+        ReadAsync(async (db, clock) => await Sales(db, clock).ListAsync(from ?? clock.Today, to ?? from ?? clock.Today, await AllSalesAsync(db, clock, ct) ? cashierId : Me.Id, ct), ct);
 
     public async Task<ShiftDto> OpenShiftAsync(OpenShiftRequest request, CancellationToken ct = default)
     {
@@ -578,10 +586,10 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
     }
 
     public Task<ShiftSummaryDto> GetShiftSummaryAsync(int id, CancellationToken ct = default) =>
-        ReadAsync((db, clock) => Shifts(db, clock).GetSummaryAsync(id, Me.Id, IsAdmin, ct), ct);
+        ReadAsync(async (db, clock) => await Shifts(db, clock).GetSummaryAsync(id, Me.Id, await AllSalesAsync(db, clock, ct), ct), ct);
 
     public Task<IReadOnlyList<ShiftDto>> GetShiftsAsync(DateOnly? from = null, DateOnly? to = null, int? cashierId = null, CancellationToken ct = default) =>
-        ReadAsync((db, clock) => Shifts(db, clock).ListAsync(from ?? clock.Today, to ?? from ?? clock.Today, IsAdmin ? cashierId : Me.Id, ct), ct);
+        ReadAsync(async (db, clock) => await Shifts(db, clock).ListAsync(from ?? clock.Today, to ?? from ?? clock.Today, await AllSalesAsync(db, clock, ct) ? cashierId : Me.Id, ct), ct);
 
     // Admin (online)
 
@@ -651,7 +659,13 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
 
     private StaffDto Me => me ?? throw new GymApiException(HttpStatusCode.Unauthorized, null, "Not logged in.");
 
-    private bool IsAdmin => Me.Role == StaffRole.Admin;
+    /// <summary>Every cashier's sales and shifts (H2: <c>cafeteria.all-sales</c>, from this PC's copy).</summary>
+    private Task<bool> AllSalesAsync(GymDbContext db, GymClock clock, CancellationToken ct) =>
+        new PermissionService(db, clock).AllowsAsync(Me.Id, PermissionNames.CafeteriaAllSales, ct);
+
+    /// <summary>A staff member's effective permissions from this PC's copy (also offline; H2).</summary>
+    private Task<AccessDto> LocalAccessAsync(int staffId, CancellationToken ct) =>
+        ReadAsync((db, clock) => new PermissionService(db, clock).AccessAsync(staffId, ct), ct);
 
     private GymClock Clock => new(time);
 
@@ -727,18 +741,18 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
     }
 
     /// <summary>
-    /// The reception permissions the manager set (H1), from this PC's copy (also offline): 403 <c>not_allowed</c> when the
-    /// logged-in Reception login may not do it. Admin may do everything; the Cafeteria app has no such permissions.
+    /// The permissions the manager set (H2: the position's set ± his overrides), from this PC's copy (also offline): 403
+    /// <c>not_allowed</c> when the login may not do it. A full administrator may do everything.
     /// </summary>
     private async Task EnsureAllowedAsync(string? permission, CancellationToken ct)
     {
-        if (permission is null || store.Scope != ModelScope.Reception)
+        if (permission is null)
         {
             return;
         }
 
-        var role = Me.Role ?? StaffRole.Reception;
-        if (!await ReadAsync((db, clock) => new PermissionService(db, clock).AllowsAsync(role, permission, ct), ct))
+        var staffId = Me.Id;
+        if (!(await LocalAccessAsync(staffId, ct)).Allows(permission))
         {
             throw new GymApiException(HttpStatusCode.Forbidden, "not_allowed", "The manager has not allowed this for this login.");
         }

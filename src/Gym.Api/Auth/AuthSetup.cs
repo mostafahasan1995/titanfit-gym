@@ -59,11 +59,9 @@ internal static class AuthSetup
                 };
             });
 
+        // H2: a login is enough here; each endpoint names its permissions (PermissionFilter).
         services.AddAuthorizationBuilder()
-            .AddPolicy(Policies.Admin, policy => policy.RequireRole(GymRoles.Admin))
-            .AddPolicy(Policies.Reception, policy => policy.RequireRole(GymRoles.Admin, GymRoles.Reception))
-            .AddPolicy(Policies.Cafeteria, policy => policy.RequireRole(GymRoles.Admin, GymRoles.Cashier))
-            .AddPolicy(Policies.AnyStaff, policy => policy.RequireRole(GymRoles.Admin, GymRoles.Reception, GymRoles.Cashier));
+            .AddPolicy(Policies.AnyStaff, policy => policy.RequireAuthenticatedUser().RequireClaim(GymClaims.StaffId));
         return services;
     }
 }

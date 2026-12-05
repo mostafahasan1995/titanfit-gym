@@ -8,15 +8,40 @@ namespace Gym.Api.Endpoints;
 
 internal static class MemberEndpoints
 {
+    /// <summary>Who may read member data (H2): the Reception app, or the members pages.</summary>
+    internal static readonly string[] MemberReaders = [PermissionNames.AppReception, PermissionNames.MembersView];
+
     public static void MapMemberEndpoints(this RouteGroupBuilder api)
     {
-        var members = api.MapGroup("/members").WithTags("Members").RequireAuthorization(Policies.Reception);
+        var members = api.MapGroup("/members").WithTags("Members").RequireAuthorization(Policies.AnyStaff);
 
-        // q matches a QR code exactly, or a name (Arabic-normalized), phone, national number or member number.
-        members.MapGet("/", (string? q, SubscriptionStatus? status, MemberType? type, int? page, int? pageSize, MemberService service, CancellationToken ct) =>
-            service.SearchAsync(q, status, type, page ?? 1, pageSize ?? 20, ct));
+        // q matches a QR code exactly, or a name (Arabic-normalized), phone, national number or member number. H2: the
+        // deleted members are left out, unless deleted=true (only them).
+        members.MapGet("/", (string? q, SubscriptionStatus? status, MemberType? type, int? page, int? pageSize, bool? deleted, MemberService service, CancellationToken ct) =>
+            service.SearchAsync(q, status, type, page ?? 1, pageSize ?? 20, ct, deleted ?? false)).RequirePermission(MemberReaders);
 
-        members.MapGet("/{id:guid}", (Guid id, MemberService service, CancellationToken ct) => service.GetAsync(id, ct));
+        members.MapGet("/{id:guid}", (Guid id, MemberService service, CancellationToken ct) => service.GetAsync(id, ct)).RequirePermission(MemberReaders);
+
+        // H2: soft delete (hidden, refused at check-in, history kept) and restore; audited.
+        members.MapPost("/{id:guid}/delete", async (Guid id, DeleteRequest? request, ClaimsPrincipal user, MemberService service, LiveUpdates live, CancellationToken ct) =>
+        {
+            if (await service.DeleteAsync(id, request?.Note, user.StaffId(), null, ct))
+            {
+                await live.MemberChangedAsync(id, MemberChangeKind.Deleted);
+            }
+
+            return await service.GetAsync(id, ct);
+        }).RequirePermission(PermissionNames.MembersDelete);
+
+        members.MapPost("/{id:guid}/restore", async (Guid id, ClaimsPrincipal user, MemberService service, LiveUpdates live, CancellationToken ct) =>
+        {
+            if (await service.RestoreAsync(id, user.StaffId(), null, ct))
+            {
+                await live.MemberChangedAsync(id, MemberChangeKind.Restored);
+            }
+
+            return await service.GetAsync(id, ct);
+        }).RequirePermission(PermissionNames.MembersDelete);
 
         members.MapPost("/", async (CreateMemberRequest request, ClaimsPrincipal user, MemberService service, LiveUpdates live, CancellationToken ct) =>
         {
@@ -28,7 +53,7 @@ internal static class MemberEndpoints
         // An online edit (Admin app or a station's request); it goes into the member's change log.
         members.MapPut("/{id:guid}", async (Guid id, UpdateMemberRequest request, ClaimsPrincipal user, MemberEditService edits, LiveUpdates live, CancellationToken ct) =>
         {
-            var member = await edits.UpdateOnlineAsync(id, request, user.StaffId(), user.IsAdmin() ? "Admin" : null, ct);
+            var member = await edits.UpdateOnlineAsync(id, request, user.StaffId(), user.Role() == StaffRole.Admin ? "Admin" : null, ct);
             await live.MemberChangedAsync(id, MemberChangeKind.Updated);
             return member;
         }).RequirePermission(PermissionNames.MembersEdit);
@@ -40,11 +65,12 @@ internal static class MemberEndpoints
             return subscription;
         }).RequirePermission(PermissionNames.MembersRenew);
 
-        members.MapGet("/{id:guid}/subscriptions", (Guid id, MemberService service, CancellationToken ct) => service.GetSubscriptionsAsync(id, ct));
+        members.MapGet("/{id:guid}/subscriptions", (Guid id, MemberService service, CancellationToken ct) => service.GetSubscriptionsAsync(id, ct))
+            .RequirePermission(MemberReaders);
 
-        // The member data change log (every edit, also the ones a later edit on another PC replaced). Admin only.
+        // The member data change log (every edit, also the ones a later edit on another PC replaced).
         members.MapGet("/{id:guid}/changes", (Guid id, AlertService alerts, CancellationToken ct) => alerts.MemberChangesAsync(id, ct))
-            .RequireAuthorization(Policies.Admin);
+            .RequirePermission(PermissionNames.MembersView);
 
         // A new random code; the old QR stops working at once.
         members.MapPost("/{id:guid}/qr-code", async (Guid id, MemberService service, LiveUpdates live, CancellationToken ct) =>
@@ -75,12 +101,12 @@ internal static class MemberEndpoints
         {
             var path = photos.GetPath(await service.GetPhotoFileAsync(id, ct));
             return path is null ? Results.NotFound() : Results.File(path, PhotoStore.ContentTypeFor(path));
-        });
+        }).RequirePermission(MemberReaders);
     }
 
     public static void MapCheckInEndpoints(this RouteGroupBuilder api)
     {
-        var checkIns = api.MapGroup("/check-ins").WithTags("Check-in").RequireAuthorization(Policies.Reception);
+        var checkIns = api.MapGroup("/check-ins").WithTags("Check-in").RequireAuthorization(Policies.AnyStaff);
 
         // Give either the scanned QR code or the typed member number. Every scan is logged, except a second scan within
         // 2 minutes of the member's entry (the same entry, nothing new to announce).
@@ -96,12 +122,12 @@ internal static class MemberEndpoints
         }).RequirePermission(PermissionNames.CheckIn);
 
         checkIns.MapGet("/", (DateOnly? from, DateOnly? to, Guid? memberId, CheckInService service, GymClock clock, CancellationToken ct) =>
-            service.ListAsync(from ?? clock.Today, to ?? from ?? clock.Today, memberId, ct));
+            service.ListAsync(from ?? clock.Today, to ?? from ?? clock.Today, memberId, ct)).RequirePermission(MemberReaders);
     }
 
     public static void MapPrivateTrainerEndpoints(this RouteGroupBuilder api)
     {
-        var trainers = api.MapGroup("/private-trainers").WithTags("Private trainers").RequireAuthorization(Policies.Reception)
+        var trainers = api.MapGroup("/private-trainers").WithTags("Private trainers").RequireAuthorization(Policies.AnyStaff)
             .RequirePermission(PermissionNames.PrivateTrainers);
 
         trainers.MapGet("/", (MemberService service, CancellationToken ct) => service.ListPrivateTrainersAsync(ct));
@@ -142,9 +168,9 @@ internal static class MemberEndpoints
         {
             var plan = await service.CreateAsync(request, ct);
             return Results.Created($"/api/plans/{plan.Id}", plan);
-        }).RequireAuthorization(Policies.Admin);
+        }).RequireAuthorization(Policies.AnyStaff).RequirePermission(PermissionNames.Plans);
 
         plans.MapPut("/{id:int}", (int id, SavePlanRequest request, PlanService service, CancellationToken ct) => service.UpdateAsync(id, request, ct))
-            .RequireAuthorization(Policies.Admin);
+            .RequireAuthorization(Policies.AnyStaff).RequirePermission(PermissionNames.Plans);
     }
 }

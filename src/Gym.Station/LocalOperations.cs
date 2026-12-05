@@ -113,6 +113,17 @@ internal static class LocalOperations
             case SyncOpKinds.AttendancePunch:
                 return await new AttendanceService(db, clock).PunchAsync(Read<AttendancePunchOp>(payload).Punch, ct);
 
+            case SyncOpKinds.MemberDelete:
+            {
+                var delete = Read<MemberDeleteOp>(payload);
+                await members.DeleteAsync(delete.MemberId, delete.Note, entry.StaffId, null, ct);
+                return null;
+            }
+
+            case SyncOpKinds.MemberRestore:
+                await members.RestoreAsync(Read<MemberRestoreOp>(payload).MemberId, entry.StaffId, null, ct);
+                return null;
+
             case SyncOpKinds.ShiftOpen:
                 return await new ShiftService(db, clock, settings, new CurrencyService(db, clock)).OpenAsync(Read<OpenShiftRequest>(payload), entry.StaffId, ct);
 

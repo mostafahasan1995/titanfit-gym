@@ -11,7 +11,7 @@ namespace Gym.Infrastructure.Sync;
 /// one; the page is read in one snapshot (repeatable read), so all its tables are read at the same moment.
 /// </para>
 /// </summary>
-public sealed class ChangeFeedService(GymDbContext db)
+public sealed class ChangeFeedService(GymDbContext db, Storage.FingerprintCipher? cipher = null)
 {
     public const int DefaultPageSize = 500;
     public const int MaxPageSize = 2000;
@@ -34,6 +34,7 @@ public sealed class ChangeFeedService(GymDbContext db)
             more |= changed.Count == limit;
             foreach (var row in changed)
             {
+                SyncTables.ToStationView(row, cipher);
                 var entry = db.Entry(row);
                 var version = (long)entry.Property(SyncTables.RowVersion).CurrentValue!;
                 rows.Add(new SyncRowDto(table.Name, version, RowCodec.Encode(entry, table, columns)));

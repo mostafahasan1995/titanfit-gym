@@ -30,7 +30,7 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
     /// <summary>A station clock ahead by more than this is not trusted: the server's time is used.</summary>
     public static readonly TimeSpan MaxClockAhead = TimeSpan.FromMinutes(5);
 
-    public async Task<PushResult> PushAsync(SyncPushRequest request, int submittedById, StaffRole submittedRole, CancellationToken ct = default)
+    public async Task<PushResult> PushAsync(SyncPushRequest request, int submittedById, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (!SyncScopeNames.IsValid(request.Scope))
@@ -53,14 +53,14 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
         var results = new List<SyncOpResultDto>(request.Operations.Count);
         foreach (var op in request.Operations)
         {
-            results.Add(await ApplyOneAsync(request, op, submittedById, submittedRole, effects, ct));
+            results.Add(await ApplyOneAsync(request, op, submittedById, effects, ct));
         }
 
         return new PushResult(new SyncPushResponse(results), effects);
     }
 
     private async Task<SyncOpResultDto> ApplyOneAsync(
-        SyncPushRequest request, SyncOperationDto op, int submittedById, StaffRole submittedRole, LiveEffects effects, CancellationToken ct)
+        SyncPushRequest request, SyncOperationDto op, int submittedById, LiveEffects effects, CancellationToken ct)
     {
         db.ChangeTracker.Clear();
         var existing = await db.SyncOperations.AsNoTracking().FirstOrDefaultAsync(o => o.Id == op.OpId, ct);
@@ -110,18 +110,16 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
                 throw new DomainException("invalid_operation", $"Unknown operation '{op.Kind}'.");
             }
 
-            if (!RoleAllows(submittedRole, scope))
+            var permissions = new PermissionService(db, clock);
+            if (!await permissions.AllowsAsync(submittedById, PermissionService.ForScope(scope), ct))
             {
                 throw new ForbiddenException("not_allowed", "This login may not send these operations.");
             }
 
-            // The reception permissions the manager set (H1): the staff member who made the operation needs it.
-            if (PermissionService.ForOperation(op.Kind) is { } permission)
+            // The permissions the manager set (H2: position ± overrides): the staff member who made the operation needs it.
+            if (PermissionService.ForOperation(op.Kind) is { } permission && !await permissions.AllowsAsync(staffId, permission, ct))
             {
-                var role = staffId == submittedById
-                    ? submittedRole
-                    : await db.Staff.AsNoTracking().Where(s => s.Id == staffId).Select(s => s.Role).FirstOrDefaultAsync(ct) ?? submittedRole;
-                await new PermissionService(db, clock).EnsureAsync(role, permission, ct);
+                throw new ForbiddenException("not_allowed", "The manager has not allowed this for this login.");
             }
 
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -367,6 +365,22 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
                 return new SyncOpOutcome(PunchId: result.Punch?.Id);
             }
 
+            case SyncOpKinds.MemberDelete:
+            {
+                var delete = Payload<MemberDeleteOp>(c.Op);
+                var changed = await Members(c.Clock).DeleteAsync(delete.MemberId, delete.Note, c.StaffId, c.Request.StationName, ct);
+                c.Effects.Members.Add((delete.MemberId, MemberChangeKind.Deleted));
+                return new SyncOpOutcome(MemberId: delete.MemberId, Changed: changed);
+            }
+
+            case SyncOpKinds.MemberRestore:
+            {
+                var restore = Payload<MemberRestoreOp>(c.Op);
+                var changed = await Members(c.Clock).RestoreAsync(restore.MemberId, c.StaffId, c.Request.StationName, ct);
+                c.Effects.Members.Add((restore.MemberId, MemberChangeKind.Restored));
+                return new SyncOpOutcome(MemberId: restore.MemberId, Changed: changed);
+            }
+
             case SyncOpKinds.ShiftOpen:
             {
                 var open = Payload<OpenShiftRequest>(c.Op);
@@ -489,12 +503,9 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
             return requested;
         }
 
-        var role = await db.Staff.AsNoTracking().Where(s => s.Id == requested).Select(s => s.Role).FirstOrDefaultAsync(ct);
-        return role is { } r && RoleAllows(r, scope) ? requested : submittedById;
+        var allowed = await new PermissionService(db, clock).AllowsAsync(requested, PermissionService.ForScope(scope), ct);
+        return allowed ? requested : submittedById;
     }
-
-    private static bool RoleAllows(StaffRole role, string scope) =>
-        role == StaffRole.Admin || (scope == SyncScopeNames.Reception ? role == StaffRole.Reception : role == StaffRole.Cashier);
 
     private static T Payload<T>(SyncOperationDto op) =>
         op.Payload.Deserialize<T>(GymJson.Options) ?? throw new DomainException("invalid_operation", "The operation has no data.");

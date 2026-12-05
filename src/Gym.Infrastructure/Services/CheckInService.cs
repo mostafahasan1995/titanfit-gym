@@ -70,7 +70,10 @@ public sealed class CheckInService(GymDbContext db, GymClock clock, SettingsServ
         }
 
         SubscriptionState? state = membershipEnd is { } end ? SubscriptionRules.GetStatus(end, today, threshold) : null;
-        var result = member is null ? CheckInResult.UnknownMember : CheckInRules.ResultFor(state);
+        // H2: a deleted member is logged and never let in (the card offers Restore to who may).
+        var result = member is null ? CheckInResult.UnknownMember
+            : member.IsDeleted ? CheckInResult.MemberDeleted
+            : CheckInRules.ResultFor(state);
         var privateService = member?.Type == MemberType.PrivateTrainer ? Dto.Status(serviceEnd, today, threshold) : null;
         var at = clock.UtcNow;
         IReadOnlyList<DateTime> earlier = [];

@@ -1,7 +1,7 @@
 namespace Gym.Domain;
 
 // HR records (H1, docs/PLAN.md "HR, attendance and finance (H1)"). Synced to the stations: Position, WorkShift, StaffCard,
-// ScheduleDay, AttendancePunch, RolePermission, Fingerprint (no money in them). Server only: everything with money or
+// ScheduleDay, AttendancePunch, Fingerprint (no money in them; H2 replaced RolePermission by PositionPermission and StaffPermission). Server only: everything with money or
 // HR decisions (terms, pay, corrections, overtime, leave, absences, penalties, payroll, expenses).
 
 /// <summary>A job. Its staff get its <see cref="StaffType"/>; it works the shifts of its <see cref="ShiftGroup"/>.</summary>
@@ -513,24 +513,6 @@ public class Expense
     public int CreatedById { get; set; }
 
     public DateTime CreatedAt { get; set; }
-}
-
-/// <summary>Whether a role may do something (missing row: allowed). Synced to the Reception PCs.</summary>
-public class RolePermission
-{
-    public const int NameMaxLength = 64;
-
-    public int Id { get; set; }
-
-    public StaffRole Role { get; set; }
-
-    public string Name { get; set; } = "";
-
-    public bool Allowed { get; set; } = true;
-
-    public int? UpdatedById { get; set; }
-
-    public DateTime UpdatedAt { get; set; }
 }
 
 /// <summary>An enrolled finger of a staff member or a member (the template as the reader's SDK gives it). Synced to the Reception PCs.</summary>

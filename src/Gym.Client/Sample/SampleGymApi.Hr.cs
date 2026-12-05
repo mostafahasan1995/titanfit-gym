@@ -25,7 +25,6 @@ public sealed partial class SampleGymApi
     private readonly List<LeaveDto> leaves = [];
     private readonly Dictionary<int, byte[]> leaveAttachments = [];
     private readonly Dictionary<(int StaffId, DateOnly Date), AbsenceReview> absenceReviews = [];
-    private readonly List<PermissionDto> permissions = [];
     private readonly List<FingerprintRow> fingerprints = [];
     private HrSettingsDto hrSettings = new(HrDefaults.GymOpensAt, HrDefaults.GymClosesAt);
     private Dictionary<(int StaffId, DateOnly Day), List<PunchRow>>? punchIndex;
@@ -512,29 +511,6 @@ public sealed partial class SampleGymApi
         return Task.FromResult(ToAbsence(e, DayOf(e, date)));
     }
 
-    // Permissions
-
-    public Task<IReadOnlyList<PermissionDto>> GetPermissionsAsync(CancellationToken ct = default) =>
-        ListOf(PermissionNames.Reception.Select(name =>
-            permissions.FirstOrDefault(p => p.Role == StaffRole.Reception && p.Name == name) ?? new PermissionDto(StaffRole.Reception, name, true)));
-
-    public Task<IReadOnlyList<PermissionDto>> SetPermissionsAsync(SetPermissionsRequest request, CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        if (request.Permissions.FirstOrDefault(p => !PermissionNames.IsGrantable(request.Role, p.Name)) is { } wrong)
-        {
-            throw Bad("invalid_permission", $"'{wrong.Name}' cannot be set for {request.Role}.");
-        }
-
-        foreach (var setting in request.Permissions)
-        {
-            permissions.RemoveAll(p => p.Role == request.Role && p.Name == setting.Name);
-            permissions.Add(new PermissionDto(request.Role, setting.Name, setting.Allowed, Me.FullName, DateTime.UtcNow));
-        }
-
-        return GetPermissionsAsync(ct);
-    }
-
     // Fingerprints
 
     public Task<IReadOnlyList<FingerprintDto>> GetStaffFingerprintsAsync(int staffId, CancellationToken ct = default)
@@ -612,6 +588,12 @@ public sealed partial class SampleGymApi
 
         var person = Staff(e.StaffId);
         var position = PositionOrNull(e.PositionId);
+        if (person.Deleted is not null)
+        {
+            // H2: a deleted staff member's scans are not recorded.
+            return new PunchResultDto(PunchOutcome.StaffDeleted, null, person.Id, person.FullName, position?.NameEn, position?.NameAr, null, null);
+        }
+
         var day = LocalDay(at);
         if (!person.IsActive)
         {

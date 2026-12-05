@@ -83,7 +83,7 @@ internal static class ReceptionApp
         SelfTestChecks = ReceptionSelfTest.Checks,
 
         // Local-first (owner, 2026-12-01): this PC works on its own encrypted copy, also when the server cannot be reached.
-        OpenLocalFirst = settings => StationApp.Open(settings.ServerUri, ModelScope.Reception, [StaffRole.Reception, StaffRole.Admin]),
+        OpenLocalFirst = settings => StationApp.Open(settings.ServerUri, ModelScope.Reception),
     };
 
     /// <summary>

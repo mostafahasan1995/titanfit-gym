@@ -52,6 +52,9 @@ public enum PunchOutcome
 
     /// <summary>The staff member is inactive (dismissed or left). Nothing is recorded.</summary>
     StaffInactive = 3,
+
+    /// <summary>The staff member was deleted (H2). Nothing is recorded.</summary>
+    StaffDeleted = 4,
 }
 
 /// <summary>A manual correction of the punches (audited, always with a note).</summary>

@@ -2,7 +2,11 @@ using Microsoft.AspNetCore.Identity;
 
 namespace Gym.Infrastructure.Services;
 
-/// <summary>Staff, optional logins (hashed passwords) and the club trainers' monthly ratings.</summary>
+/// <summary>
+/// Staff, optional logins (hashed passwords), the soft delete (H2) and the club trainers' monthly ratings. Since H2 a login
+/// needs only a username and a password; what it may do comes from its position's permissions and its overrides, and role
+/// Admin (every login of the Administrator position) is a full administrator.
+/// </summary>
 public sealed class StaffService(GymDbContext db, GymClock clock, IPasswordHasher<StaffMember> hasher)
 {
     private const long SetupLockKey = 0x7469_7461_6E66_6974; // "titanfit"
@@ -39,11 +43,11 @@ public sealed class StaffService(GymDbContext db, GymClock clock, IPasswordHashe
 
     /// <summary>True for the token check: the staff member still exists, is active and the token is not outdated.</summary>
     public Task<bool> IsTokenValidAsync(int staffId, Guid securityStamp, CancellationToken ct = default) =>
-        db.Staff.AsNoTracking().AnyAsync(s => s.Id == staffId && s.IsActive && s.SecurityStamp == securityStamp, ct);
+        db.Staff.AsNoTracking().AnyAsync(s => s.Id == staffId && s.IsActive && s.DeletedAt == null && s.SecurityStamp == securityStamp, ct);
 
     public async Task<bool> NeedsSetupAsync(CancellationToken ct = default) =>
         !await db.Staff.AnyAsync(
-            s => s.IsActive && s.Role == StaffRole.Admin && s.Username != null && s.PasswordHash != null, ct);
+            s => s.IsActive && s.DeletedAt == null && s.Role == StaffRole.Admin && s.Username != null && s.PasswordHash != null, ct);
 
     /// <summary>First run: creates the first admin login. Refused once an admin exists.</summary>
     public async Task<StaffMember> SetupFirstAdminAsync(SetupAdminRequest request, CancellationToken ct = default)
@@ -73,16 +77,68 @@ public sealed class StaffService(GymDbContext db, GymClock clock, IPasswordHashe
         return admin;
     }
 
-    public async Task<IReadOnlyList<StaffDto>> ListAsync(StaffType? type, bool includeInactive, CancellationToken ct = default)
+    /// <param name="deleted">H2: false (default) = the staff not deleted; true = only the deleted ones (with who deleted them).</param>
+    public async Task<IReadOnlyList<StaffDto>> ListAsync(StaffType? type, bool includeInactive, CancellationToken ct = default, bool deleted = false)
     {
-        var query = db.Staff.AsNoTracking().Where(s => includeInactive || s.IsActive);
+        var query = db.Staff.AsNoTracking().Where(s => (includeInactive || s.IsActive || deleted) && (s.DeletedAt != null) == deleted);
         if (type is { } staffType)
         {
             query = query.Where(s => s.Type == staffType);
         }
 
         var staff = await query.OrderBy(s => s.FullName).ThenBy(s => s.Id).ToListAsync(ct);
-        return staff.Select(ToDto).ToList();
+        var byIds = staff.Where(s => s.DeletedById is not null).Select(s => s.DeletedById!.Value).Distinct().ToList();
+        var names = byIds.Count == 0
+            ? new Dictionary<int, string>()
+            : await db.Staff.AsNoTracking().Where(s => byIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.FullName, ct);
+        return staff.Select(s => ToDto(s, s.DeletedById is { } by ? names.GetValueOrDefault(by) : null)).ToList();
+    }
+
+    /// <summary>
+    /// Deletes a staff member (soft, H2): hidden from the lists, inactive, his employment ends today (unless a last day
+    /// was set), his login stops working at once (kept, for a restore); his past attendance and pay stay. The last admin
+    /// login cannot be deleted (<c>last_admin</c>). Audited. Deleting a deleted one changes nothing (false).
+    /// </summary>
+    public async Task<bool> DeleteAsync(int id, string? note, int byId, CancellationToken ct = default)
+    {
+        var staff = await FindAsync(id, ct);
+        if (staff.IsDeleted)
+        {
+            return false;
+        }
+
+        if (staff.IsActiveAdmin)
+        {
+            await EnsureAnotherAdminAsync(id, ct);
+        }
+
+        var now = clock.UtcNow;
+        staff.DeletedAt = now;
+        staff.DeletedById = byId;
+        staff.DeleteNote = Guard.Optional(note, "Note", StaffMember.DeleteNoteMaxLength);
+        staff.IsActive = false;
+        staff.EndedOn ??= clock.Today;
+        staff.RotateSecurityStamp();
+        AuditService.Add(db, now, byId, AuditActions.StaffDelete, AuditEntities.Staff, id.ToString(System.Globalization.CultureInfo.InvariantCulture), null, staff.DeleteNote);
+        await db.SaveChangesOrConflictAsync(ct);
+        return true;
+    }
+
+    /// <summary>Brings a deleted staff member back to the lists, still inactive (the manager makes him active again). Audited.</summary>
+    public async Task<bool> RestoreAsync(int id, int byId, CancellationToken ct = default)
+    {
+        var staff = await FindAsync(id, ct);
+        if (!staff.IsDeleted)
+        {
+            return false;
+        }
+
+        staff.DeletedAt = null;
+        staff.DeletedById = null;
+        staff.DeleteNote = null;
+        AuditService.Add(db, clock.UtcNow, byId, AuditActions.StaffRestore, AuditEntities.Staff, id.ToString(System.Globalization.CultureInfo.InvariantCulture), null, null);
+        await db.SaveChangesOrConflictAsync(ct);
+        return true;
     }
 
     public async Task<StaffDto> GetAsync(int id, CancellationToken ct = default) => ToDto(await FindAsync(id, ct));
@@ -103,6 +159,7 @@ public sealed class StaffService(GymDbContext db, GymClock clock, IPasswordHashe
         if (StaffMember.NormalizeUsername(request.Username) is not null)
         {
             SetLogin(staff, request.Username, request.Role ?? StaffMember.DefaultRoleFor(staff.Type));
+            staff.SyncRoleWithPosition(await IsAdministratorPositionAsync(staff.PositionId, ct), false);
             if (request.Password is not null)
             {
                 SetPassword(staff, request.Password);
@@ -124,6 +181,7 @@ public sealed class StaffService(GymDbContext db, GymClock clock, IPasswordHashe
         ArgumentNullException.ThrowIfNull(request);
         var staff = await FindAsync(id, ct);
         var wasActiveAdmin = staff.IsActiveAdmin;
+        var wasAdministrator = await IsAdministratorPositionAsync(staff.PositionId, ct);
 
         staff.FullName = Guard.Required(request.FullName, "Full name", StaffMember.NameMaxLength);
         staff.Phone = Guard.Optional(PhoneNumber.Normalize(request.Phone), "Phone", Member.PhoneMaxLength);
@@ -132,6 +190,8 @@ public sealed class StaffService(GymDbContext db, GymClock clock, IPasswordHashe
         {
             await SetPositionAsync(staff, request.PositionId, ct);
         }
+
+        var isAdministrator = await IsAdministratorPositionAsync(staff.PositionId, ct);
 
         if (staff.IsActive != request.IsActive)
         {
@@ -167,7 +227,9 @@ public sealed class StaffService(GymDbContext db, GymClock clock, IPasswordHashe
         }
         else
         {
-            SetLogin(staff, request.Username, request.Role ?? staff.Role ?? StaffMember.DefaultRoleFor(staff.Type));
+            // H2: the role follows the Administrator position when the position changed; otherwise the one given (older apps).
+            SetLogin(staff, request.Username, wasAdministrator != isAdministrator ? staff.Role : request.Role ?? staff.Role ?? StaffMember.DefaultRoleFor(staff.Type));
+            staff.SyncRoleWithPosition(isAdministrator, wasAdministrator);
         }
 
         if (wasActiveAdmin && !staff.IsActiveAdmin)
@@ -244,8 +306,40 @@ public sealed class StaffService(GymDbContext db, GymClock clock, IPasswordHashe
                 .OrderBy(r => r.Staff!.FullName))
             .ToListAsync(ct);
 
-    public static StaffDto ToDto(StaffMember s) =>
-        new(s.Id, s.FullName, s.Phone, s.Type, s.IsActive, s.Username, s.Role, s.CanLogIn, s.CreatedAt, s.LastLoginAt, s.PositionId);
+    public static StaffDto ToDto(StaffMember s) => ToDto(s, null);
+
+    public static StaffDto ToDto(StaffMember s, string? deletedBy)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        return new(
+            s.Id, s.FullName, s.Phone, s.Type, s.IsActive, s.Username, s.Role, s.CanLogIn, s.CreatedAt, s.LastLoginAt, s.PositionId,
+            s.DeletedAt is { } at ? new DeletedInfoDto(at, s.DeletedById, deletedBy, s.DeleteNote) : null);
+    }
+
+    /// <summary>Whether a position is the built-in Administrator (its logins are full administrators).</summary>
+    public Task<bool> IsAdministratorPositionAsync(int? positionId, CancellationToken ct = default) => IsAdministratorPositionAsync(db, positionId, ct);
+
+    public static async Task<bool> IsAdministratorPositionAsync(GymDbContext db, int? positionId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        return positionId is { } id && await db.Positions.AsNoTracking().AnyAsync(p => p.Id == id && p.Code == PositionCodes.Administrator, ct);
+    }
+
+    /// <summary>
+    /// After his position changed (H2): the role follows the Administrator position; the last admin login cannot leave it
+    /// (<c>last_admin</c>). For <see cref="HrService.UpdateEmploymentAsync"/>.
+    /// </summary>
+    public static async Task FollowPositionAsync(GymDbContext db, StaffMember staff, int? oldPositionId, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(staff);
+        var wasActiveAdmin = staff.IsActiveAdmin;
+        staff.SyncRoleWithPosition(await IsAdministratorPositionAsync(db, staff.PositionId, ct), await IsAdministratorPositionAsync(db, oldPositionId, ct));
+        if (wasActiveAdmin && !staff.IsActiveAdmin)
+        {
+            await EnsureAnotherAdminAsync(db, staff.Id, ct);
+        }
+    }
 
     /// <summary>
     /// Ends the employment (a dismissal, H1): inactive, last day <paramref name="endedOn"/>, login removed (his tokens stop
@@ -303,19 +397,19 @@ public sealed class StaffService(GymDbContext db, GymClock clock, IPasswordHashe
                 $"The username must be {StaffMember.UsernameMinLength} to {StaffMember.UsernameMaxLength} characters: a-z, 0-9, '.', '_' or '-'.");
         }
 
-        if (role is not { } chosen)
+        // H2: the role is optional (only Admin means something: a full administrator).
+        if (role is { } chosen)
         {
-            throw new DomainException("role_required", "Choose a role for this login (Admin, Reception or Cashier).");
+            Guard.Defined(chosen, "Role");
         }
 
-        Guard.Defined(chosen, "Role");
-        if (staff.Username != normalized || staff.Role != chosen)
+        if (staff.Username != normalized || staff.Role != role)
         {
             staff.RotateSecurityStamp();
         }
 
         staff.Username = normalized;
-        staff.Role = chosen;
+        staff.Role = role;
     }
 
     private void SetPassword(StaffMember staff, string? password)
@@ -334,10 +428,12 @@ public sealed class StaffService(GymDbContext db, GymClock clock, IPasswordHashe
         }
     }
 
-    private async Task EnsureAnotherAdminAsync(int exceptId, CancellationToken ct)
+    private Task EnsureAnotherAdminAsync(int exceptId, CancellationToken ct) => EnsureAnotherAdminAsync(db, exceptId, ct);
+
+    private static async Task EnsureAnotherAdminAsync(GymDbContext db, int exceptId, CancellationToken ct)
     {
         var another = await db.Staff.AnyAsync(
-            s => s.Id != exceptId && s.IsActive && s.Role == StaffRole.Admin && s.Username != null && s.PasswordHash != null, ct);
+            s => s.Id != exceptId && s.IsActive && s.DeletedAt == null && s.Role == StaffRole.Admin && s.Username != null && s.PasswordHash != null, ct);
         if (!another)
         {
             throw new ConflictException("last_admin", "This is the last admin login. Create another admin first.");

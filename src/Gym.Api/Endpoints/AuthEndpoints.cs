@@ -9,7 +9,8 @@ internal static class AuthEndpoints
     {
         var auth = api.MapGroup("/auth").WithTags("Auth");
 
-        auth.MapPost("/login", async (LoginRequest request, StaffService staff, TokenService tokens, CancellationToken ct) =>
+        // H2: the answer carries the login's effective permissions; an app opens only with app.<app>.
+        auth.MapPost("/login", async (LoginRequest request, StaffService staff, PermissionService permissions, TokenService tokens, CancellationToken ct) =>
         {
             var user = await staff.VerifyLoginAsync(request.Username, request.Password, ct);
             return user is null
@@ -17,11 +18,14 @@ internal static class AuthEndpoints
                     statusCode: StatusCodes.Status401Unauthorized,
                     title: "Wrong username or password.",
                     extensions: new Dictionary<string, object?> { ["code"] = "invalid_login" })
-                : Results.Ok(tokens.CreateLogin(user));
+                : Results.Ok(tokens.CreateLogin(user, await permissions.AccessAsync(user.Id, ct)));
         }).AllowAnonymous();
 
         auth.MapGet("/me", (ClaimsPrincipal user, StaffService staff, CancellationToken ct) => staff.GetAsync(user.StaffId(), ct))
             .RequireAuthorization(Policies.AnyStaff);
+
+        // H2: the login's effective permissions now (after a PermissionsChanged event).
+        auth.MapGet("/access", (HttpContext http) => http.AccessAsync()).RequireAuthorization(Policies.AnyStaff);
 
         auth.MapPost("/change-password", async (ChangePasswordRequest request, ClaimsPrincipal user, StaffService staff, CancellationToken ct) =>
         {
@@ -33,6 +37,6 @@ internal static class AuthEndpoints
         var setup = api.MapGroup("/setup").WithTags("Setup").AllowAnonymous();
         setup.MapGet("/status", async (StaffService staff, CancellationToken ct) => new SetupStatusResponse(await staff.NeedsSetupAsync(ct)));
         setup.MapPost("/admin", async (SetupAdminRequest request, StaffService staff, TokenService tokens, CancellationToken ct) =>
-            tokens.CreateLogin(await staff.SetupFirstAdminAsync(request, ct)));
+            tokens.CreateLogin(await staff.SetupFirstAdminAsync(request, ct), AccessDto.Administrator));
     }
 }

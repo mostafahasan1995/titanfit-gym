@@ -22,6 +22,8 @@ public static class DependencyInjection
         services.TryAddSingleton(new GymClock(TimeProvider.System));
         services.TryAddSingleton<IPasswordHasher<StaffMember>, PasswordHasher<StaffMember>>();
         services.TryAddSingleton<PhotoStore>();
+        services.TryAddSingleton(sp => FingerprintCipher.Load(
+            sp.GetRequiredService<IOptions<StorageOptions>>().Value.KeysPath, sp.GetService<ILogger<FingerprintCipher>>()));
 
         services.AddScoped<DatabaseInitializer>();
         services.AddScoped<SettingsService>();
@@ -48,6 +50,7 @@ public static class DependencyInjection
         services.AddScoped<FinanceService>();
         services.AddScoped<PermissionService>();
         services.AddScoped<FingerprintService>();
+        services.AddScoped<AuditService>();
         return services;
     }
 

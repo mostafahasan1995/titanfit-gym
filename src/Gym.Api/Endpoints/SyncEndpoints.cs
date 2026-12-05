@@ -16,17 +16,17 @@ internal static class SyncEndpoints
         var sync = api.MapGroup("/sync").WithTags("Sync").RequireAuthorization(Policies.AnyStaff);
 
         // The rows of a scope changed after "since", in version order, a page at a time (next = the next since).
-        sync.MapGet("/changes", (string scope, long? since, int? limit, ClaimsPrincipal user, ChangeFeedService feed, CancellationToken ct) =>
+        sync.MapGet("/changes", async (string scope, long? since, int? limit, HttpContext http, ChangeFeedService feed, CancellationToken ct) =>
         {
-            EnsureScope(user, scope);
-            return feed.GetChangesAsync(scope, since ?? 0, limit ?? ChangeFeedService.DefaultPageSize, ct);
+            await EnsureScopeAsync(http, scope);
+            return await feed.GetChangesAsync(scope, since ?? 0, limit ?? ChangeFeedService.DefaultPageSize, ct);
         });
 
         // A station's queued operations, in order; each is applied once (its id), refused ones come back with their code.
-        sync.MapPost("/push", async (SyncPushRequest request, ClaimsPrincipal user, SyncApplyService applier, StockService stock, LiveUpdates live, CancellationToken ct) =>
+        sync.MapPost("/push", async (SyncPushRequest request, HttpContext http, SyncApplyService applier, StockService stock, LiveUpdates live, CancellationToken ct) =>
         {
-            EnsureScope(user, request.Scope);
-            var result = await applier.PushAsync(request, user.StaffId(), user.Role(), ct);
+            await EnsureScopeAsync(http, request.Scope);
+            var result = await applier.PushAsync(request, http.User.StaffId(), ct);
             foreach (var (memberId, kind) in result.Effects.Members.Distinct())
             {
                 await live.MemberChangedAsync(memberId, kind);
@@ -55,7 +55,7 @@ internal static class SyncEndpoints
             return result.Response;
         });
 
-        var alerts = api.MapGroup("/alerts").WithTags("Sync").RequireAuthorization(Policies.Admin);
+        var alerts = api.MapGroup("/alerts").WithTags("Sync").RequireAuthorization(Policies.AnyStaff).RequirePermission(PermissionNames.Dashboard);
         alerts.MapGet("/", (bool? all, AlertService service, CancellationToken ct) => service.ListAsync(all ?? false, ct));
         alerts.MapPost("/{id:long}/resolve", async (long id, ClaimsPrincipal user, AlertService service, CancellationToken ct) =>
         {
@@ -64,18 +64,15 @@ internal static class SyncEndpoints
         });
     }
 
-    /// <summary>A Reception PC (Reception or Admin login) reads the reception data, a Cafeteria PC (Cashier or Admin) the cafeteria data.</summary>
-    private static void EnsureScope(ClaimsPrincipal user, string? scope)
+    /// <summary>A Reception PC needs <c>app.reception</c>, a Cafeteria PC <c>app.cafeteria</c> (H2; a full administrator has both).</summary>
+    private static async Task EnsureScopeAsync(HttpContext http, string? scope)
     {
         if (!SyncScopeNames.IsValid(scope))
         {
             throw new DomainException("invalid_scope", $"Unknown sync scope '{scope}'.");
         }
 
-        var allowed = user.IsAdmin()
-            || (scope == SyncScopeNames.Reception && user.IsInRole(GymRoles.Reception))
-            || (scope == SyncScopeNames.Cafeteria && user.IsInRole(GymRoles.Cashier));
-        if (!allowed)
+        if (!await http.AllowsAsync(PermissionService.ForScope(scope)))
         {
             throw new ForbiddenException("not_allowed", "This login may not read this station's data.");
         }

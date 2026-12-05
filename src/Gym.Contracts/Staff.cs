@@ -11,7 +11,12 @@ public sealed record StaffDto(
     bool CanLogIn,
     DateTime CreatedAt,
     DateTime? LastLoginAt,
-    int? PositionId = null);
+    int? PositionId = null,
+    DeletedInfoDto? Deleted = null)
+{
+    /// <summary>Deleted (soft, H2): hidden from the lists, login refused, kiosk scans not recorded.</summary>
+    public bool IsDeleted => Deleted is not null;
+}
 
 /// <summary>
 /// New staff member. The login is optional: leave <see cref="Username"/> empty for none. With a

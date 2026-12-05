@@ -16,7 +16,14 @@ public sealed class UserSession(LoginResponse login)
 
     public StaffRole? Role => Staff.Role;
 
+    /// <summary>A full administrator (role Admin, every login of the Administrator position; H2).</summary>
     public bool IsAdmin => Staff.Role == StaffRole.Admin;
+
+    /// <summary>
+    /// The login's effective permissions (H2: the position's set ± his overrides). From the login; a page reloads them with
+    /// <c>Context.Api.GetMyAccessAsync</c> after the live event <c>PermissionsChanged</c> and sets them here.
+    /// </summary>
+    public AccessDto Access { get; set; } = login.Access ?? (login.Staff.Role == StaffRole.Admin ? AccessDto.Administrator : AccessDto.None);
 }
 
 /// <summary>Everything a page needs. Passed to <see cref="ShellPage.Create"/>; one per login.</summary>

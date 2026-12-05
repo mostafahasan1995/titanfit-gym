@@ -136,7 +136,7 @@ public sealed class HrService(GymDbContext db, GymClock clock, SettingsService s
 
     public async Task<IReadOnlyList<EmployeeDto>> ListEmployeesAsync(bool includeInactive, CancellationToken ct = default)
     {
-        var staff = await db.Staff.AsNoTracking().Where(s => includeInactive || s.IsActive).OrderBy(s => s.FullName).ThenBy(s => s.Id).ToListAsync(ct);
+        var staff = await db.Staff.AsNoTracking().Where(s => (includeInactive || s.IsActive) && s.DeletedAt == null).OrderBy(s => s.FullName).ThenBy(s => s.Id).ToListAsync(ct);
         var context = await EmployeeContextAsync(ct);
         return staff.Select(s => context.ToDto(s)).ToList();
     }
@@ -172,7 +172,14 @@ public sealed class HrService(GymDbContext db, GymClock clock, SettingsService s
             throw new DomainException("invalid_dates", "The last day cannot be before the first day.");
         }
 
+        var oldPositionId = staff.PositionId;
         staff.PositionId = request.PositionId;
+        if (oldPositionId != staff.PositionId)
+        {
+            // H2: the role follows the Administrator position (the last admin login cannot leave it).
+            await StaffService.FollowPositionAsync(db, staff, oldPositionId, ct);
+        }
+
         staff.ShiftId = request.ShiftId;
         staff.DayOff = request.DayOff;
         staff.HiredOn = request.HiredOn;

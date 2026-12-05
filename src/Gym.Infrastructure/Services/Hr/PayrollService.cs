@@ -49,7 +49,7 @@ public sealed class PayrollService(GymDbContext db, GymClock clock, SettingsServ
             .ToDictionary(g => g.Key, g => g.OrderByDescending(p => p.Date).ThenByDescending(p => p.Id).First());
         var positions = await db.Positions.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
         var list = new List<PenaltyStatusDto>();
-        foreach (var person in calendar.AllStaff)
+        foreach (var person in calendar.AllStaff.Where(s => !s.IsDeleted))
         {
             var last = lastSteps.GetValueOrDefault(person.Id);
             if (!person.IsActive && last is null)

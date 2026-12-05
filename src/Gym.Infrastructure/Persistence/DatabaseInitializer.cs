@@ -1,14 +1,20 @@
+using Gym.Infrastructure.Services;
+using Gym.Infrastructure.Storage;
 using Gym.Infrastructure.Sync;
 
 namespace Gym.Infrastructure.Persistence;
 
-/// <summary>Applies the migrations (creating the database if needed) and adds the default plans and categories once.</summary>
-public sealed class DatabaseInitializer(GymDbContext db)
+/// <summary>
+/// Applies the migrations (creating the database if needed) and adds the default plans and categories once. H2: encrypts
+/// the fingerprint templates still stored plain (with the server's <paramref name="cipher"/>).
+/// </summary>
+public sealed class DatabaseInitializer(GymDbContext db, FingerprintCipher? cipher = null)
 {
     public async Task InitializeAsync(CancellationToken ct = default)
     {
         await db.Database.MigrateAsync(ct);
         await SeedDefaultsAsync(ct);
+        await new FingerprintService(db, new GymClock(TimeProvider.System), cipher).EncryptStoredAsync(ct);
     }
 
     public async Task SeedDefaultsAsync(CancellationToken ct = default)
@@ -65,6 +71,15 @@ public sealed class DatabaseInitializer(GymDbContext db)
             foreach (var gone in await db.Staff.Where(s => !s.IsActive && s.EndedOn == null).ToListAsync(ct))
             {
                 gone.EndedOn = DateOnly.FromDateTime((gone.LastLoginAt ?? gone.CreatedAt).ToLocalTime());
+            }
+
+            // H2: the seeded positions' permissions (the Receptionist and the Cashier; the Administrator has everything).
+            foreach (var position in positions)
+            {
+                foreach (var name in PermissionService.DefaultsFor(position.Code))
+                {
+                    db.PositionPermissions.Add(new PositionPermission { PositionId = position.Id, Name = name, GrantedAt = DateTime.UtcNow });
+                }
             }
 
             var byCode = positions.Where(p => p.Code is not null).ToDictionary(p => p.Code!, p => p.Id);
