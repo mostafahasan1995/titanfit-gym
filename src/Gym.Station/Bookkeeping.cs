@@ -63,6 +63,12 @@ internal static class Bookkeeping
     public static async Task<int> CountAsync(DbConnection connection, DbTransaction? transaction, CancellationToken ct) =>
         int.Parse(await StationStore.ScalarAsync(connection, transaction, "SELECT COUNT(*) FROM local_outbox WHERE acked = 0;", ct) ?? "0", CultureInfo.InvariantCulture);
 
+    /// <summary>When the oldest operation still waiting was made (H2, the "N waiting" indicator), or null.</summary>
+    public static async Task<DateTime?> OldestPendingAtAsync(DbConnection connection, DbTransaction? transaction, CancellationToken ct) =>
+        await StationStore.ScalarAsync(connection, transaction, "SELECT at FROM local_outbox WHERE acked = 0 ORDER BY seq LIMIT 1;", ct) is { Length: > 0 } at
+            ? ParseTime(at)
+            : null;
+
     /// <summary>The server applied it; it leaves the outbox once its rows are downloaded.</summary>
     public static Task MarkAckedAsync(DbConnection connection, DbTransaction? transaction, Guid opId, string? outcome, CancellationToken ct) =>
         StationStore.ExecuteAsync(

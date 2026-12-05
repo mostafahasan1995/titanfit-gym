@@ -550,6 +550,14 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("time without time zone")
                         .HasColumnName("gym_closes_at");
 
+                    b.Property<string>("GymName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("TitanFit")
+                        .HasColumnName("gym_name");
+
                     b.Property<TimeOnly>("GymOpensAt")
                         .HasColumnType("time without time zone")
                         .HasColumnName("gym_opens_at");
@@ -583,6 +591,14 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
 
+                    b.Property<string>("WeekStartsOn")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("Saturday")
+                        .HasColumnName("week_starts_on");
+
                     b.HasKey("Id")
                         .HasName("pk_settings");
 
@@ -606,11 +622,13 @@ namespace Gym.Infrastructure.Persistence.Migrations
                             Id = 1,
                             ExpiringSoonDays = 3,
                             GymClosesAt = new TimeOnly(23, 0, 0),
+                            GymName = "TitanFit",
                             GymOpensAt = new TimeOnly(7, 0, 0),
                             InputCurrency = "Usd",
                             PrivateTrainingMonthlyFee = 25m,
                             SypRoundingStep = 1,
-                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                            UpdatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
+                            WeekStartsOn = "Saturday"
                         });
                 });
 
@@ -1941,9 +1959,17 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("cashier_id");
 
+                    b.Property<DateTime?>("CloseSyncedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("close_synced_at");
+
                     b.Property<DateTime?>("ClosedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("closed_at");
+
+                    b.Property<bool>("ClosedOffline")
+                        .HasColumnType("boolean")
+                        .HasColumnName("closed_offline");
 
                     b.Property<decimal?>("ClosingCash")
                         .HasPrecision(14, 2)
@@ -2246,6 +2272,132 @@ namespace Gym.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_staff_ratings_month", "month BETWEEN 1 AND 12");
 
                             t.HasCheckConstraint("ck_staff_ratings_stars", "stars BETWEEN 1 AND 5");
+                        });
+                });
+
+            modelBuilder.Entity("Gym.Domain.StockCount", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("integer")
+                        .HasColumnName("category_id");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<int?>("ClosedById")
+                        .HasColumnType("integer")
+                        .HasColumnName("closed_by_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("currency");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("note");
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<int>("StartedById")
+                        .HasColumnType("integer")
+                        .HasColumnName("started_by_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_counts");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("ix_stock_counts_category_id");
+
+                    b.HasIndex("ClosedAt")
+                        .HasDatabaseName("ix_stock_counts_closed_at");
+
+                    b.HasIndex("ClosedById")
+                        .HasDatabaseName("ix_stock_counts_closed_by_id");
+
+                    b.HasIndex("StartedAt")
+                        .HasDatabaseName("ix_stock_counts_started_at");
+
+                    b.HasIndex("StartedById")
+                        .HasDatabaseName("ix_stock_counts_started_by_id");
+
+                    b.ToTable("stock_counts", (string)null);
+                });
+
+            modelBuilder.Entity("Gym.Domain.StockCountLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CountId")
+                        .HasColumnType("integer")
+                        .HasColumnName("count_id");
+
+                    b.Property<DateTime?>("CountedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("counted_at");
+
+                    b.Property<int?>("CountedById")
+                        .HasColumnType("integer")
+                        .HasColumnName("counted_by_id");
+
+                    b.Property<int?>("CountedQuantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("counted_quantity");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("integer")
+                        .HasColumnName("product_id");
+
+                    b.Property<int>("SystemQuantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("system_quantity");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("unit_price");
+
+                    b.HasKey("Id")
+                        .HasName("pk_stock_count_lines");
+
+                    b.HasIndex("CountedById")
+                        .HasDatabaseName("ix_stock_count_lines_counted_by_id");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_stock_count_lines_product_id");
+
+                    b.HasIndex("CountId", "ProductId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_stock_count_lines_product");
+
+                    b.ToTable("stock_count_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_stock_count_lines_counted", "counted_quantity IS NULL OR counted_quantity >= 0");
+
+                            t.HasCheckConstraint("ck_stock_count_lines_price", "unit_price >= 0");
                         });
                 });
 
@@ -3215,6 +3367,53 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.Navigation("Staff");
                 });
 
+            modelBuilder.Entity("Gym.Domain.StockCount", b =>
+                {
+                    b.HasOne("Gym.Domain.ProductCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_counts_product_categories_category_id");
+
+                    b.HasOne("Gym.Domain.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("ClosedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_counts_staff_closed_by_id");
+
+                    b.HasOne("Gym.Domain.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("StartedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_counts_staff_started_by_id");
+                });
+
+            modelBuilder.Entity("Gym.Domain.StockCountLine", b =>
+                {
+                    b.HasOne("Gym.Domain.StockCount", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("CountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_count_lines_stock_counts_count_id");
+
+                    b.HasOne("Gym.Domain.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("CountedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_stock_count_lines_staff_counted_by_id");
+
+                    b.HasOne("Gym.Domain.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_stock_count_lines_products_product_id");
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("Gym.Domain.StockMovement", b =>
                 {
                     b.HasOne("Gym.Domain.Product", "Product")
@@ -3291,6 +3490,11 @@ namespace Gym.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Gym.Domain.Sale", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Gym.Domain.StockCount", b =>
                 {
                     b.Navigation("Lines");
                 });

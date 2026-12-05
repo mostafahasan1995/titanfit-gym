@@ -24,7 +24,29 @@ public interface ILocalFirstApi : IGymApi
 
     /// <summary>The first sync of a new station (everything, with the photos): call after login; quick when done before.</summary>
     Task<bool> EnsureInitialSyncAsync(IProgress<string>? progress = null, CancellationToken ct = default);
+
+    /// <summary>
+    /// The server's stable id (H2, from station.json <c>serverId</c>; learned from <c>/health</c> when unknown). While it is
+    /// known, a server that cannot be reached is retried every few seconds and found again on the LAN by this id when its
+    /// address changed (<see cref="ServerLocated"/>).
+    /// </summary>
+    Guid? ServerId { get; set; }
+
+    /// <summary>
+    /// The server's id was learned, or the server was found at another address (the API already uses it): save both in
+    /// station.json. Raised on any thread.
+    /// </summary>
+    event EventHandler<ServerLocation>? ServerLocated;
+
+    /// <summary>
+    /// Like <see cref="WrapLive(ILiveConnection)"/>; <paramref name="forAddress"/> makes the live connection for a new
+    /// server address when the server was found elsewhere (H2), so the pages keep their subscriptions.
+    /// </summary>
+    ILiveConnection WrapLive(ILiveConnection server, Func<Uri, ILiveConnection> forAddress);
 }
+
+/// <summary>Where the station's server is (H2): its address and stable id.</summary>
+public sealed record ServerLocation(Uri Url, Guid ServerId);
 
 /// <summary>The station's sync state for the header, the offline banner, the needs-attention list and the shift close.</summary>
 public interface ISyncStatus : INotifyPropertyChanged
@@ -44,8 +66,17 @@ public interface ISyncStatus : INotifyPropertyChanged
     /// <summary>When this PC last got the server's changes (UTC).</summary>
     DateTime? LastSyncAt { get; }
 
-    /// <summary>A shift may be closed only online with nothing waiting (so the cash count is right).</summary>
-    bool CanCloseShift => IsOnline && PendingCount == 0;
+    /// <summary>
+    /// When the oldest change still waiting on this PC was made (UTC; null when nothing waits): with
+    /// <see cref="PendingCount"/> and <see cref="LastSyncAt"/> what the "last sync · N waiting" indicator shows (H2).
+    /// </summary>
+    DateTime? OldestPendingAt { get; }
+
+    /// <summary>
+    /// H2 (owner, 2026-12-05): a shift can always be closed, also offline: the close goes through the outbox like a sale and
+    /// the server applies it on sync (the L1 rule "online with nothing waiting" is gone). Kept for the screens.
+    /// </summary>
+    bool CanCloseShift => true;
 
     /// <summary>Sends and downloads now; false when the server cannot be reached.</summary>
     Task<bool> SyncNowAsync(CancellationToken ct = default);

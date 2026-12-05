@@ -163,6 +163,7 @@ public sealed partial class SampleGymApi
 
         SeedCafeteria(random);
         SeedHr();
+        SeedCafeNet();
     }
 
     private void SeedCafeteria(Random random)

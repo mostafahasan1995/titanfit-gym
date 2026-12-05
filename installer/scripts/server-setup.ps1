@@ -4,7 +4,8 @@
       -Action stop       Stops the TitanFit services before the files are replaced (upgrade).
       -Action install    First install: creates the PostgreSQL 17 cluster (port 5433, localhost only), the
                          "titanfit" role and database with random passwords, and server.json.
-                         Every run: registers both services, the firewall rule, starts them and waits for /health.
+                         Every run: registers both services, the firewall rules (TCP 5080, UDP 5081 discovery), the
+                         server id in server.json (once), starts them and waits for /health.
                          An existing database and server.json are kept as they are.
       -Action uninstall  Removes the services and the firewall rule. KEEPS %ProgramData%\TitanFit (database, photos,
                          settings): by default an uninstall never deletes gym data.
@@ -61,6 +62,8 @@ $ApiPort = 5080
 $DbPort = 5433
 $PgMajor = '17'
 $FirewallRule = 'TitanFit-Server-TCP-5080'
+$DiscoveryPort = 5081
+$DiscoveryRule = 'TitanFit-Server-UDP-5081'   # H2: LAN discovery (the stations find the server by its id)
 $EventSource = 'Gym.Api'   # the server's warnings and errors go to the Application event log under this source
 
 $DataRoot = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'TitanFit'
@@ -366,6 +369,22 @@ SELECT 'CREATE DATABASE titanfit OWNER titanfit' WHERE NOT EXISTS (SELECT FROM p
     Write-Log "Server settings saved to $ServerConfig (SYSTEM and Administrators only)."
 }
 
+# H2: the server's stable id for the LAN discovery (a GUID made once; upgrades keep it, so server.json is not rewritten).
+function Set-ServerId {
+    $config = Read-JsonFile $ServerConfig
+    if ($null -eq $config) { throw "$ServerConfig is missing or not valid JSON." }
+    $current = [string]$config.ServerId
+    $parsed = [guid]::Empty
+    if ([guid]::TryParse($current, [ref]$parsed) -and $parsed -ne [guid]::Empty) {
+        Write-Log "Server id $parsed (kept)."
+        return
+    }
+    $id = [guid]::NewGuid().ToString()
+    $config | Add-Member -NotePropertyName ServerId -NotePropertyValue $id -Force
+    Write-ProtectedFile $ServerConfig ($config | ConvertTo-Json -Depth 5)
+    Write-Log "Server id $id saved to $ServerConfig (the stations find this server on the network by it)."
+}
+
 # ---------------------------------------------------------------------------------------------------------------
 # API service, firewall, health
 # ---------------------------------------------------------------------------------------------------------------
@@ -408,6 +427,11 @@ function Set-FirewallRule {
         -Description 'Lets the TitanFit stations on the same local network reach the server.' `
         -Direction Inbound -Action Allow -Protocol TCP -LocalPort $ApiPort -RemoteAddress LocalSubnet -Profile Domain, Private | Out-Null
     Write-Log "Firewall rule ${FirewallRule}: inbound TCP $ApiPort, local subnet only, Private and Domain networks."
+    Remove-NetFirewallRule -Name $DiscoveryRule -ErrorAction SilentlyContinue
+    New-NetFirewallRule -Name $DiscoveryRule -DisplayName "TitanFit Server discovery (UDP $DiscoveryPort, local network)" -Group 'TitanFit' `
+        -Description 'Lets the TitanFit stations on the same local network find the server.' `
+        -Direction Inbound -Action Allow -Protocol UDP -LocalPort $DiscoveryPort -RemoteAddress LocalSubnet -Profile Domain, Private | Out-Null
+    Write-Log "Firewall rule ${DiscoveryRule}: inbound UDP $DiscoveryPort, local subnet only, Private and Domain networks."
 }
 
 function Wait-ForHealth {
@@ -478,6 +502,7 @@ function Invoke-Install {
     Start-ServiceAndWait $DbService
     Wait-ForDatabase
     Initialize-AppDatabase $newSuperPassword
+    Set-ServerId
 
     Register-EventSource
     Register-ApiService
@@ -611,6 +636,7 @@ function Invoke-Uninstall {
     } catch { Write-Log "ERROR: $($_.Exception.Message)"; $failed = $true }
     try {
         Remove-NetFirewallRule -Name $FirewallRule -ErrorAction SilentlyContinue
+        Remove-NetFirewallRule -Name $DiscoveryRule -ErrorAction SilentlyContinue
     } catch { Write-Log "ERROR: $($_.Exception.Message)"; $failed = $true }
     if (-not $WipeData) {
         Write-Log "Kept: $DataRoot (database, backups, photos, keys, settings). Delete it by hand only if the data is no longer needed."

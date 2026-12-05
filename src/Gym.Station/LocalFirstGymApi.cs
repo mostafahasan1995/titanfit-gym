@@ -57,6 +57,7 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
         var engine = await SyncEngine.CreateAsync(store, options.Remote, time, ct);
         engine.AllowedRoles = options.AllowedRoles;
         var api = new LocalFirstGymApi(store, engine, options.Remote, options.AllowedRoles, time);
+        api.AttachNetwork();
         engine.Start();
         return api;
     }
@@ -549,31 +550,22 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
         ReadAsync((db, clock) => Shifts(db, clock).GetCurrentAsync(Me.Id, ct), ct);
 
     /// <summary>
-    /// Only online with nothing waiting on this PC (owner, 2026-12-01: the cash count must include every sale): it sends
-    /// first, then closes on the server (<c>shift_close_offline</c> / <c>shift_close_pending</c> otherwise).
+    /// H2 (owner, 2026-12-05): closed on this PC at once, also offline (the summary and the report come from this PC's copy:
+    /// "closed offline at …"), and sent through the outbox after the sales made before it, so the server's cash count
+    /// has them; online the server's summary comes back (with "synced at"). A shift opened offline is sent without its
+    /// provisional id: the server closes the cashier's open shift.
     /// </summary>
     public async Task<ShiftSummaryDto> CloseShiftAsync(int id, CloseShiftRequest request, CancellationToken ct = default)
     {
-        await engine.SyncNowAsync(ct);
-        if (!engine.IsOnline)
+        ArgumentNullException.ThrowIfNull(request);
+        var result = await WriteAsync(SyncOpKinds.ShiftClose, new ShiftCloseOp(id > 0 ? id : null, request), StationName, ct: ct);
+        var summary = (ShiftSummaryDto)result.Local!;
+        if (result.Applied && result.Server!.Outcome?.ShiftId is { } shiftId
+            && await TryReadAsync((db, clock) => Shifts(db, clock).GetSummaryAsync(shiftId, Me.Id, IsAdmin, ct), ct) is { } synced)
         {
-            throw new GymApiException(HttpStatusCode.Conflict, "shift_close_offline", "A shift can be closed only while the server can be reached.");
+            return synced;
         }
 
-        if (engine.PendingCount > 0)
-        {
-            throw new GymApiException(
-                HttpStatusCode.Conflict, "shift_close_pending", "Some sales of this PC are not sent yet: wait until they are sent, then close the shift.");
-        }
-
-        var shiftId = id;
-        if (id <= 0 && await GetCurrentShiftAsync(ct) is { } current)
-        {
-            shiftId = current.Id;
-        }
-
-        var summary = await engine.OnlineAsync(c => remote.CloseShiftAsync(shiftId, request, c), ct);
-        await engine.SyncNowAsync(ct);
         return summary;
     }
 

@@ -4,7 +4,8 @@
       ./installer/tests/install-smoke.ps1 -InstallersDir artifacts/installers -LogDir artifacts/install-logs
 
     1. Server setup, silent: both services run, the database listens on localhost:5433 only, /health is ok,
-       server.json is readable only by SYSTEM and Administrators, firewall rule, first admin, login, pg_dump,
+       server.json is readable only by SYSTEM and Administrators, firewall rules (TCP 5080, UDP 5081), the server id and
+       the LAN discovery answer (H2: loopback and the LAN address), first admin, login, pg_dump,
        "Back up now" through the API (file in the protected backups folder) and restore-backup.ps1; the installed
        Admin app's --self-test (SkiaSharp, HarfBuzz, the dashboard chart); the exchange rate reminder: its logon start
        (HKLM Run), the rate status without a login from this PC, "Keep same rate", and Gym.Admin.exe --rate-reminder --check;
@@ -217,6 +218,50 @@ function Assert-ServerRunning([string]$When) {
     }
     $health = Get-Json '/health'
     Assert-True ($health.status -eq 'ok') "GET /health status ok, version $($health.version) ($When)"
+}
+
+# H2: one LAN discovery request by UDP to the server at $Address; the parsed JSON answer, or $null after 3 s.
+function Invoke-Discovery([string]$Address) {
+    $udp = New-Object System.Net.Sockets.UdpClient(0)
+    try {
+        $udp.Client.ReceiveTimeout = 3000
+        $request = [System.Text.Encoding]::UTF8.GetBytes('TITANFIT-DISCOVER 1')
+        [void]$udp.Send($request, $request.Length, $Address, 5081)
+        $remote = New-Object System.Net.IPEndPoint([System.Net.IPAddress]::Any, 0)
+        $data = $udp.Receive([ref]$remote)
+        return [System.Text.Encoding]::UTF8.GetString($data) | ConvertFrom-Json
+    } catch {
+        Write-Host "    discovery via ${Address}: $($_.Exception.Message)"
+        return $null
+    } finally {
+        $udp.Close()
+    }
+}
+
+# H2: the server answers the LAN discovery (loopback and its own LAN address) with the id in server.json, its version,
+# port 5080 and its addresses; /health gives the same id.
+function Assert-Discovery([string]$When) {
+    $serverId = [string](Get-Content -Raw $serverJson | ConvertFrom-Json).ServerId
+    $parsed = [guid]::Empty
+    Assert-True ([guid]::TryParse($serverId, [ref]$parsed) -and $parsed -ne [guid]::Empty) "server.json has a ServerId ($serverId, $When)"
+    $health = Get-Json '/health'
+    Assert-True ([string]$health.serverId -eq $serverId) "GET /health gives the server id ($($health.serverId), $When)"
+    $lan = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+        Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -ExpandProperty IPAddress)
+    foreach ($address in @('127.0.0.1') + @($lan | Select-Object -First 1)) {
+        $reply = $null
+        for ($try = 1; $try -le 10 -and $null -eq $reply; $try++) {
+            $reply = Invoke-Discovery $address
+            if ($null -eq $reply) { Start-Sleep -Seconds 2 }
+        }
+        Assert-True ($null -ne $reply) "UDP 5081 discovery answered via $address ($When)"
+        if ($null -eq $reply) { continue }
+        Assert-True ([string]$reply.serverId -eq $serverId) "discovery via ${address}: server id $($reply.serverId)"
+        Assert-True ($reply.httpPort -eq 5080 -and [string]$reply.version -eq [string]$health.version) "discovery via ${address}: port $($reply.httpPort), version $($reply.version)"
+        Assert-True ([string]$reply.machine -eq $env:COMPUTERNAME -and [string]$reply.gymName) "discovery via ${address}: PC $($reply.machine), gym $($reply.gymName)"
+        $addresses = @($reply.addresses)
+        Assert-True ($addresses.Count -ge 1 -and ($lan.Count -eq 0 -or ($addresses | Where-Object { $lan -contains $_ }))) "discovery via ${address}: LAN addresses $($addresses -join ', ')"
+    }
 }
 
 function Assert-Login([string]$When) {
@@ -587,6 +632,13 @@ try {
     Assert-True ($port.Protocol -eq 'TCP' -and $port.LocalPort -eq '5080') 'firewall rule: TCP 5080'
     Assert-True ($address.RemoteAddress -eq 'LocalSubnet') "firewall rule: remote address $($address.RemoteAddress)"
     Assert-True ("$($rule.Profile)" -eq 'Domain, Private') "firewall rule: profiles $($rule.Profile)"
+    $udpRule = Get-NetFirewallRule -Name 'TitanFit-Server-UDP-5081'
+    $udpAddress = $udpRule | Get-NetFirewallAddressFilter
+    $udpPort = $udpRule | Get-NetFirewallPortFilter
+    Assert-True ($udpRule.Enabled -eq 'True' -and $udpRule.Direction -eq 'Inbound' -and $udpRule.Action -eq 'Allow') 'discovery firewall rule: inbound allow'
+    Assert-True ($udpPort.Protocol -eq 'UDP' -and $udpPort.LocalPort -eq '5081') 'discovery firewall rule: UDP 5081'
+    Assert-True ($udpAddress.RemoteAddress -eq 'LocalSubnet' -and "$($udpRule.Profile)" -eq 'Domain, Private') "discovery firewall rule: $($udpAddress.RemoteAddress), $($udpRule.Profile)"
+    Assert-Discovery 'fresh install'
 
     foreach ($tool in 'pg_dump', 'pg_restore', 'psql') { Assert-True (Test-Path "$pgBin\$tool.exe") "$tool.exe installed" }
     Assert-True (Test-Path "$appDir\Admin\Gym.Admin.exe") 'Admin app installed (default component)'
@@ -689,6 +741,8 @@ try {
     Assert-True ((Get-Json '/api/setup/status').needsSetup -eq $false) 'data kept: the admin still exists'
     Assert-Login 'after upgrade'
     Assert-True (@(Get-NetFirewallRule -Name 'TitanFit-Server-TCP-5080').Count -eq 1) 'still exactly one firewall rule'
+    Assert-True (@(Get-NetFirewallRule -Name 'TitanFit-Server-UDP-5081').Count -eq 1) 'still exactly one discovery firewall rule'
+    Assert-Discovery 'after upgrade (the same server id)'
     Assert-True ((Get-ReminderStart) -eq $reminderStart) 'the rate reminder still starts at logon after the upgrade'
 
     # 3. Station setup ------------------------------------------------------------------------------------------
@@ -782,6 +836,7 @@ try {
     Invoke-Uninstall $serverAppId 'server-uninstall.log'
     Assert-ServicesGone
     Assert-True (-not (Get-NetFirewallRule -Name 'TitanFit-Server-TCP-5080' -ErrorAction SilentlyContinue)) 'firewall rule removed'
+    Assert-True (-not (Get-NetFirewallRule -Name 'TitanFit-Server-UDP-5081' -ErrorAction SilentlyContinue)) 'discovery firewall rule removed'
     Assert-True ($null -eq (Get-ReminderStart)) 'the rate reminder logon start removed (HKLM Run)'
     Assert-True (-not (Test-Path "$appDir\Server\Gym.Api.exe") -and -not (Test-Path "$pgBin\postgres.exe")) 'server and PostgreSQL program files removed'
     foreach ($kept in 'pgdata\PG_VERSION', 'server.json', 'database-admin.json', 'keys\jwt-signing.key', 'station.json', 'local\reception.db', 'local\station.key', "backups\$($backup.Body.fileName)") {
@@ -883,6 +938,7 @@ try {
     Show-LogLines (Join-Path $LogDir 'server-uninstall-wipe.log') '/WIPEDATA|  \| |PowerShell exit code'
     Assert-ServicesGone
     Assert-True (-not (Get-NetFirewallRule -Name 'TitanFit-Server-TCP-5080' -ErrorAction SilentlyContinue)) 'firewall rule removed'
+    Assert-True (-not (Get-NetFirewallRule -Name 'TitanFit-Server-UDP-5081' -ErrorAction SilentlyContinue)) 'discovery firewall rule removed'
     Assert-True (-not (Test-Path "$appDir\Server\Gym.Api.exe") -and -not (Test-Path "$pgBin\postgres.exe")) 'server and PostgreSQL program files removed'
     foreach ($name in $serverOwned) {
         Assert-True (-not (Test-Path (Join-Path $dataRoot $name))) "deleted: %ProgramData%\TitanFit\$name"

@@ -72,6 +72,7 @@ public sealed class StationWindow : Window
 
         api = services.CreateApi(Settings);
         api.SessionExpired += OnSessionExpired;
+        AttachServerLocated(api);
         ApplyLanguageToRoot();
         TitleBarColors.Apply(this);
         ContentRendered += OnFirstRendered;
@@ -189,10 +190,17 @@ public sealed class StationWindow : Window
         }
 
         var serverChanged = updated.ServerUri != Settings.ServerUri;
-        Settings = updated;
+
+        // H2: another address is another server: its id is learned again (the LAN search must not go back to the old one).
+        Settings = serverChanged ? updated with { ServerId = null } : updated;
         if (serverChanged)
         {
             api.SessionExpired -= OnSessionExpired;
+            if (api is ILocalFirstApi located)
+            {
+                located.ServerLocated -= OnServerLocated;
+            }
+
             if (api is IAsyncDisposable old)
             {
                 // A local-first station: its database is closed and opened again with the new server address.
@@ -201,6 +209,7 @@ public sealed class StationWindow : Window
 
             api = services.CreateApi(Settings);
             api.SessionExpired += OnSessionExpired;
+            AttachServerLocated(api);
             ShowLogin(context is null ? null : CommonText.SignInAgainNewServer);
         }
         else
@@ -408,6 +417,39 @@ public sealed class StationWindow : Window
 
     private void OnLiveStatusChanged(LiveStatus status) =>
         _ = Dispatcher.InvokeAsync(() => Shell?.SetLiveStatus(status));
+
+    private void AttachServerLocated(IGymApi current)
+    {
+        if (current is ILocalFirstApi local)
+        {
+            local.ServerLocated += OnServerLocated;
+        }
+    }
+
+    /// <summary>
+    /// H2: the station learned its server's id, or found the server at another address on the LAN (the API and the live
+    /// connection already use it): station.json keeps both, so the next start goes straight there.
+    /// </summary>
+    private void OnServerLocated(object? sender, ServerLocation location) =>
+        _ = Dispatcher.InvokeAsync(() =>
+        {
+            if (!ReferenceEquals(sender, api))
+            {
+                return;
+            }
+
+            Settings = Settings with { ServerUrl = location.Url.GetLeftPart(UriPartial.Authority), ServerId = location.ServerId };
+            if (context is not null)
+            {
+                context.Station = Settings;
+                Shell?.UpdateStation();
+            }
+
+            if (!services.IsSample && services.Store.Exists)
+            {
+                services.Store.TrySave(Settings);
+            }
+        });
 
     private void OnSessionExpired(object? sender, EventArgs e) =>
         _ = Dispatcher.InvokeAsync(() =>

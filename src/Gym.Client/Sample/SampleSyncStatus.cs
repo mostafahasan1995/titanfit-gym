@@ -26,6 +26,8 @@ public sealed class SampleSyncStatus : ISyncStatus
 
     public DateTime? LastSyncAt { get; private set; } = DateTime.UtcNow.AddMinutes(-2);
 
+    public DateTime? OldestPendingAt { get; private set; }
+
     public Task<bool> SyncNowAsync(CancellationToken ct = default) => Task.FromResult(online);
 
     public Task DismissAsync(Guid opId, CancellationToken ct = default)
@@ -41,8 +43,10 @@ public sealed class SampleSyncStatus : ISyncStatus
         online = false;
         pending = waiting;
         LastSyncAt = DateTime.UtcNow.AddMinutes(-25);
+        OldestPendingAt = waiting > 0 ? DateTime.UtcNow.AddMinutes(-20) : null;
         Changed(nameof(IsOnline));
         Changed(nameof(PendingCount));
+        Changed(nameof(OldestPendingAt));
     }
 
     /// <summary>Back online with nothing waiting and nothing to look at.</summary>
@@ -52,8 +56,10 @@ public sealed class SampleSyncStatus : ISyncStatus
         pending = 0;
         attention = [];
         LastSyncAt = DateTime.UtcNow;
+        OldestPendingAt = null;
         Changed(nameof(IsOnline));
         Changed(nameof(PendingCount));
+        Changed(nameof(OldestPendingAt));
         Changed(nameof(Attention));
     }
 
