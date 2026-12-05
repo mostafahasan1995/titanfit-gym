@@ -8,8 +8,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Alexandria and IBM Plex Sans Arabic (SIL Open Font License, see Fonts/*-OFL.txt). -->
+    <!-- Cairo, static weights 300 to 800 (SIL Open Font License, see Fonts/Cairo-OFL.txt). -->
     <Resource Include="Fonts\*.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The five UI sounds of the luxe design (SoundService): granted, denied, sale, error, sync-done. -->
+    <EmbeddedResource Include="Sounds\*.wav" LogicalName="Gym.UI.Sounds.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

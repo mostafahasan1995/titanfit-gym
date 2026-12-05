@@ -62,6 +62,22 @@ public static class CommonText
 
     public static LocalText Station { get; } = new("Station", "المحطة");
 
+    // Sound and motion (luxe design)
+
+    public static LocalText SoundOn { get; } = new("Sound", "الصوت");
+
+    public static LocalText SoundMuted { get; } = new("Muted", "مكتوم");
+
+    public static LocalText SoundMute { get; } = new("Mute the sounds on this PC", "كتم الأصوات على هذا الجهاز");
+
+    public static LocalText SoundTurnOn { get; } = new("Turn the sounds on", "تشغيل الأصوات");
+
+    public static LocalText ReduceMotion { get; } = new("Reduce motion on this PC", "تقليل الحركة على هذا الجهاز");
+
+    public static LocalText ReduceMotionHint { get; } = new(
+        "For slower PCs: screens change without animations. Also on by itself when Windows animations are off.",
+        "للأجهزة الأبطأ: تتغير الشاشات بلا حركة. يعمل تلقائيًا أيضًا عند إيقاف الحركة في ويندوز.");
+
     public static LocalText NotSignedIn { get; } = new("Not signed in", "لم يتم تسجيل الدخول");
 
     public static LocalText ServerNotConnected { get; } = new("Server not connected", "الخادم غير متصل");

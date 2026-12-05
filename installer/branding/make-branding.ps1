@@ -1,5 +1,5 @@
 <#
-    Renders the setup images from the brand assets in the repo (src/Gym.UI/Themes/Logo.xaml and the Alexandria
+    Renders the setup images from the brand assets in the repo (src/Gym.UI/Themes/Logo.xaml and the Cairo
     font): the wizard images (PNG, Deep Teal), the small top-right images and titanfit.ico.
     Runs on Windows PowerShell 5.1 (WPF, STA) on the CI runner:
       powershell -NoProfile -File installer/branding/make-branding.ps1 -RepoDir . -OutDir artifacts/branding
@@ -21,12 +21,12 @@ $mark = $logo['Drawing.LogoMark']
 if ($null -eq $mark) { throw 'Drawing.LogoMark not found in Logo.xaml' }
 
 $fontFolder = New-Object Uri(((Join-Path $RepoDir 'src\Gym.UI\Fonts') -replace '\\', '/') + '/')
-$alexandria = New-Object Windows.Media.FontFamily($fontFolder, './#Alexandria')
+$alexandria = New-Object Windows.Media.FontFamily($fontFolder, './#Cairo')
 $typeface = New-Object Windows.Media.Typeface($alexandria, [Windows.FontStyles]::Normal, [Windows.FontWeights]::ExtraBold,
     [Windows.FontStretches]::Normal)
 $glyphs = $null
-if (-not $typeface.TryGetGlyphTypeface([ref]$glyphs) -or $glyphs.FontUri.AbsolutePath -notmatch 'Alexandria') {
-    throw 'The Alexandria font did not load.'
+if (-not $typeface.TryGetGlyphTypeface([ref]$glyphs) -or $glyphs.FontUri.AbsolutePath -notmatch 'Cairo') {
+    throw 'The Cairo font did not load.'
 }
 Write-Host "Wordmark font: $($glyphs.FontUri)"
 

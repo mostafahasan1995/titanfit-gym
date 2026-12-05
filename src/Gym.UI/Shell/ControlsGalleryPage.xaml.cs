@@ -29,6 +29,8 @@ public static class GalleryText
 
     public static LocalText Renew { get; } = new("Renew", "تجديد");
 
+    public static LocalText CheckIn { get; } = new("Check in", "تسجيل دخول");
+
     public static LocalText Disabled { get; } = new("Disabled", "غير متاح");
 
     public static LocalText NamePlaceholder { get; } = new("e.g. Omar Al-Khatib", "مثال: عمر الخطيب");

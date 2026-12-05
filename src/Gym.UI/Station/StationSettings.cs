@@ -34,6 +34,17 @@ public sealed record StationSettings
     [JsonConverter(typeof(ThemeCodeConverter))]
     public AppTheme Theme { get; init; } = AppTheme.Dark;
 
+    /// <summary>
+    /// The Sound / Muted button in the header of the Reception and Cafeteria apps: true = no sounds on this PC. Missing = sound on.
+    /// </summary>
+    public bool SoundMuted { get; init; }
+
+    /// <summary>
+    /// "Reduce motion on this PC" (Server settings): no animations (see <see cref="Motion"/>). Also on by itself when
+    /// Windows animations are off. Missing = animations on.
+    /// </summary>
+    public bool ReducedMotion { get; init; }
+
     /// <summary>The webcam to use (Reception), by its Windows name. Null = the first one.</summary>
     public string? CameraName { get; init; }
 

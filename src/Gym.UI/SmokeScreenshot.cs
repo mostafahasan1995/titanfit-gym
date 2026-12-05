@@ -110,7 +110,13 @@ public static class SmokeScreenshot
     {
         UiTheme.Current = theme;
         Console.WriteLine($"Theme: {theme.ToCode()}");
+
+        // The screenshots show every screen in its final state (no animation in flight), and the layout check sees no
+        // element moved by a transition.
+        Motion.ForceReduced = true;
+        VerifyEmbeddedFont("Font.Heading", FontWeights.Light);
         VerifyEmbeddedFont("Font.Heading", FontWeights.Bold);
+        VerifyEmbeddedFont("Font.Heading", FontWeights.ExtraBold);
         VerifyEmbeddedFont("Font.Body", FontWeights.Normal);
         VerifyEmbeddedFont("Font.Body", FontWeights.SemiBold);
         var dpiAwareness = DpiAwareness.Current();

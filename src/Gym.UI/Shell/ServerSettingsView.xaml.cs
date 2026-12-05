@@ -27,6 +27,7 @@ public partial class ServerSettingsView : UserControl
         StationBox.TextChanged += (_, _) => FollowTextDirection(StationBox);
         StationBox.Text = string.IsNullOrWhiteSpace(current.StationName) ? defaultStationName : current.StationName;
         FollowTextDirection(StationBox);
+        ReduceMotionBox.IsChecked = current.ReducedMotion;
         ApplyLanguage();
     }
 
@@ -41,6 +42,8 @@ public partial class ServerSettingsView : UserControl
         StationField.Label = CommonText.StationName.For(language);
         StationField.Hint = CommonText.StationNameHint.For(language);
         TestButton.Content = CommonText.TestConnection.For(language);
+        ReduceMotionBox.Content = CommonText.ReduceMotion.For(language);
+        MotionField.Hint = CommonText.ReduceMotionHint.For(language);
         FileText.Text = CommonText.SettingsFile.Format(language, services.Store.FilePath);
         AutomationProperties.SetName(ServerBox, CommonText.ServerAddress.For(language));
         AutomationProperties.SetName(StationBox, CommonText.StationName.For(language));
@@ -64,6 +67,8 @@ public partial class ServerSettingsView : UserControl
             StationName = station.Length == 0 || station == defaultStationName ? null : station,
             Language = UiLanguage.Current,
             Theme = UiTheme.Current,
+            ReducedMotion = ReduceMotionBox.IsChecked == true,
+            SoundMuted = SoundService.IsMuted,
         };
         if (!services.IsSample)
         {

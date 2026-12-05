@@ -28,6 +28,11 @@
             <TextBox x:Name="StationBox" MaxLength="{x:Static station:StationSettings.StationNameMaxLength}" />
         </controls:FormField>
 
+        <!-- Luxe design: no animations on this PC (also automatic when Windows animations are off). -->
+        <controls:FormField x:Name="MotionField" Margin="0,16,0,0">
+            <CheckBox x:Name="ReduceMotionBox" />
+        </controls:FormField>
+
         <TextBlock x:Name="FileText" Style="{DynamicResource Text.Overline}" Margin="2,18,2,0" TextWrapping="Wrap" TextTrimming="None" />
     </StackPanel>
 </UserControl>

@@ -25,6 +25,9 @@ internal static class CafeteriaApp
         AppName = CafeteriaText.AppName,
         NavLabel = CafeteriaText.NavLabel,
         DefaultStationName = "Cafeteria 1",
+
+        // Luxe design: the sale / error sounds and the Sound / Muted button in the header.
+        HasSounds = true,
         Pages =
         [
             new("cashier", UiIcons.Cart, CafeteriaText.Cashier, context => new CashierPage(context)) { Title = CafeteriaText.CashierTitle },

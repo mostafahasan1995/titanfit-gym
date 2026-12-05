@@ -25,11 +25,11 @@ public sealed class ThemeSwitch : Border
         panel.Children.Add(LightButton);
         Child = panel;
         Padding = new Thickness(4);
-        CornerRadius = new CornerRadius(12);
+        CornerRadius = new CornerRadius(14);
         BorderThickness = new Thickness(1);
         VerticalAlignment = VerticalAlignment.Center;
-        SetResourceReference(BackgroundProperty, "Brush.Panel");
-        SetResourceReference(BorderBrushProperty, "Brush.Line");
+        SetResourceReference(BackgroundProperty, "Brush.Inset");
+        SetResourceReference(BorderBrushProperty, "Brush.GlassBorder");
 
         PropertyChangedEventManager.AddHandler(UiLanguage.Instance, OnSourceChanged, nameof(UiLanguage.Language));
         PropertyChangedEventManager.AddHandler(UiTheme.Instance, OnSourceChanged, nameof(UiTheme.Theme));

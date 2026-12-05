@@ -10,9 +10,10 @@
                     xmlns:ui="clr-namespace:Gym.UI"
                     xmlns:controls="clr-namespace:Gym.UI.Controls">
 
-    <!-- Fonts (embedded, SIL OFL): Alexandria for headings and numbers, IBM Plex Sans Arabic for body text. -->
-    <FontFamily x:Key="Font.Heading">pack://application:,,,/Gym.UI;component/Fonts/#Alexandria</FontFamily>
-    <FontFamily x:Key="Font.Body">pack://application:,,,/Gym.UI;component/Fonts/#IBM Plex Sans Arabic</FontFamily>
+    <!-- Font (embedded, SIL OFL): Cairo, static weights Light 300 to ExtraBold 800 (luxe design: one family, big numbers in
+         Light). Font.Heading and Font.Body stay two keys so a page can still pick. -->
+    <FontFamily x:Key="Font.Heading">pack://application:,,,/Gym.UI;component/Fonts/#Cairo</FontFamily>
+    <FontFamily x:Key="Font.Body">pack://application:,,,/Gym.UI;component/Fonts/#Cairo</FontFamily>
 
     <!-- Keyboard focus ring (the design's 2 px light outline). -->
     <Style x:Key="Focus.Visual">
@@ -63,39 +64,52 @@
     </Style>
     <Style x:Key="Text.H1" TargetType="TextBlock" BasedOn="{StaticResource Text.Base}">
         <Setter Property="FontFamily" Value="{StaticResource Font.Heading}" />
-        <Setter Property="FontSize" Value="26" />
-        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="FontSize" Value="28" />
+        <Setter Property="FontWeight" Value="ExtraBold" />
     </Style>
     <Style x:Key="Text.H2" TargetType="TextBlock" BasedOn="{StaticResource Text.Base}">
         <Setter Property="FontFamily" Value="{StaticResource Font.Heading}" />
-        <Setter Property="FontSize" Value="18" />
-        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="FontSize" Value="19" />
+        <Setter Property="FontWeight" Value="Bold" />
     </Style>
-    <!-- Big numbers (KPIs, totals). -->
+    <!-- Big numbers (KPIs, totals): thin and elegant (Cairo Light). -->
     <Style x:Key="Text.Number" TargetType="TextBlock" BasedOn="{StaticResource Text.Base}">
         <Setter Property="FontFamily" Value="{StaticResource Font.Heading}" />
-        <Setter Property="FontSize" Value="32" />
-        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="FontSize" Value="34" />
+        <Setter Property="FontWeight" Value="Light" />
     </Style>
     <Style x:Key="Text.Display" TargetType="TextBlock" BasedOn="{StaticResource Text.Base}">
         <Setter Property="FontFamily" Value="{StaticResource Font.Heading}" />
         <Setter Property="FontSize" Value="88" />
-        <Setter Property="FontWeight" Value="ExtraBold" />
+        <Setter Property="FontWeight" Value="Light" />
     </Style>
 
-    <!-- Cards and panels -->
+    <!-- Cards and panels (luxe glass): a translucent gradient over the window backdrop, a lit top edge, large radius.
+         No live blur and no drop shadow (cheap on modest PCs). -->
     <Style x:Key="Card" TargetType="Border">
-        <Setter Property="Background" Value="{DynamicResource Brush.Panel}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Glass}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.GlassEdge}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="20" />
+        <Setter Property="CornerRadius" Value="22" />
         <Setter Property="Padding" Value="24" />
     </Style>
+    <!-- Secondary glass: tiles, rows of recent entries, the manual entry box. -->
+    <Style x:Key="Card.Soft" TargetType="Border" BasedOn="{StaticResource Card}">
+        <Setter Property="Background" Value="{DynamicResource Brush.GlassSoft}" />
+        <Setter Property="CornerRadius" Value="18" />
+        <Setter Property="Padding" Value="16" />
+    </Style>
+    <!-- Money panel (gold only for money and premium moments): a warm light in the corner and a gold edge. -->
+    <Style x:Key="Card.Gold" TargetType="Border" BasedOn="{StaticResource Card}">
+        <Setter Property="Background" Value="{DynamicResource Brush.GlassGold}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.GoldLine}" />
+    </Style>
+    <!-- An inset on glass (facts, totals, a form group). -->
     <Style x:Key="Card.Inset" TargetType="Border">
-        <Setter Property="Background" Value="{DynamicResource Brush.Panel2}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Inset}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.InsetLine}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="14" />
+        <Setter Property="CornerRadius" Value="16" />
         <Setter Property="Padding" Value="16" />
     </Style>
     <Style x:Key="Chip" TargetType="Border">
@@ -110,11 +124,20 @@
         <Setter Property="Background" Value="{DynamicResource Brush.Line}" />
         <Setter Property="Margin" Value="0,12" />
     </Style>
+    <!-- Hairline that fades at both ends (under a card's header). -->
+    <Style x:Key="Divider.Hair" TargetType="Border">
+        <Setter Property="Height" Value="1" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Hair}" />
+        <Setter Property="Margin" Value="0,12" />
+    </Style>
 
     <!-- Buttons. One template; the variants change colours. Hover and press add a light overlay.
          ui:ThemeAssist.Icon puts a line icon before the text. -->
     <ControlTemplate x:Key="Button.Template" TargetType="ButtonBase">
         <Grid x:Name="Root">
+            <!-- Luxe: a soft glow under bright buttons (ui:ThemeAssist.Glow), pre-rendered. -->
+            <Border x:Name="Glow" Margin="10,14,10,-12" IsHitTestVisible="False" Opacity="0.8"
+                    Background="{Binding Path=(ui:ThemeAssist.Glow), RelativeSource={RelativeSource TemplatedParent}}" />
             <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                     BorderThickness="{TemplateBinding BorderThickness}"
                     CornerRadius="{Binding Path=(ui:ThemeAssist.CornerRadius), RelativeSource={RelativeSource TemplatedParent}}" />
@@ -147,14 +170,16 @@
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
                 <Setter TargetName="Root" Property="Opacity" Value="0.45" />
+                <Setter TargetName="Glow" Property="Visibility" Value="Collapsed" />
             </Trigger>
         </ControlTemplate.Triggers>
     </ControlTemplate>
 
-    <!-- Secondary (default): panel colour with a border. -->
+    <!-- Secondary (default): glass with a border. Every button gives a little when pressed (ui:Motion.PressFeedback). -->
     <Style x:Key="Button.Secondary" TargetType="ButtonBase">
         <Setter Property="Template" Value="{StaticResource Button.Template}" />
-        <Setter Property="ui:ThemeAssist.CornerRadius" Value="12" />
+        <Setter Property="ui:Motion.PressFeedback" Value="True" />
+        <Setter Property="ui:ThemeAssist.CornerRadius" Value="14" />
         <Setter Property="MinHeight" Value="48" />
         <Setter Property="MinWidth" Value="48" />
         <Setter Property="Padding" Value="20,0" />
@@ -162,8 +187,8 @@
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-        <Setter Property="Background" Value="{DynamicResource Brush.Panel2}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Chip}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.GlassBorderStrong}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -172,27 +197,41 @@
     </Style>
     <Style TargetType="Button" BasedOn="{StaticResource Button.Secondary}" />
 
-    <!-- Primary: aqua to turquoise gradient with dark text. -->
+    <!-- Primary: light aqua to turquoise, top to bottom, with dark text, a lit top edge and a soft aqua glow. -->
     <Style x:Key="Button.Primary" TargetType="ButtonBase" BasedOn="{StaticResource Button.Secondary}">
-        <Setter Property="Background" Value="{DynamicResource Brush.AccentGradient}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.AccentButton}" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.TextOnAccent}" />
-        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.ButtonHighlight}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
         <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="ui:ThemeAssist.Glow" Value="{DynamicResource Brush.AccentGlow}" />
     </Style>
 
-    <!-- Gold: money, renew, premium. -->
+    <!-- Gold: money and premium moments only (charge, renew). Dark brown text, gold glow. -->
     <Style x:Key="Button.Gold" TargetType="ButtonBase" BasedOn="{StaticResource Button.Primary}">
         <Setter Property="Background" Value="{DynamicResource Brush.GoldGradient}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextOnGold}" />
+        <Setter Property="FontWeight" Value="ExtraBold" />
+        <Setter Property="ui:ThemeAssist.Glow" Value="{DynamicResource Brush.GoldGlow}" />
     </Style>
 
     <!-- Danger: delete, cancel a sale. -->
     <Style x:Key="Button.Danger" TargetType="ButtonBase" BasedOn="{StaticResource Button.Primary}">
         <Setter Property="Background" Value="{DynamicResource Brush.BadFill}" />
+        <Setter Property="ui:ThemeAssist.Glow" Value="{DynamicResource Brush.BadGlow}" />
+    </Style>
+
+    <!-- Tinted: an aqua-tinted glass button (Check in by number, Sound, an active segment). -->
+    <Style x:Key="Button.Tinted" TargetType="ButtonBase" BasedOn="{StaticResource Button.Secondary}">
+        <Setter Property="Background" Value="{DynamicResource Brush.Tinted}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.TintedLine}" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TintedText}" />
+        <Setter Property="FontWeight" Value="Bold" />
     </Style>
 
     <!-- Ghost: transparent with a border, e.g. "Log out". -->
     <Style x:Key="Button.Ghost" TargetType="ButtonBase" BasedOn="{StaticResource Button.Secondary}">
-        <Setter Property="ui:ThemeAssist.CornerRadius" Value="10" />
+        <Setter Property="ui:ThemeAssist.CornerRadius" Value="14" />
         <Setter Property="MinHeight" Value="44" />
         <Setter Property="Padding" Value="12,0" />
         <Setter Property="FontSize" Value="14" />
@@ -208,8 +247,9 @@
         <Setter Property="MinHeight" Value="44" />
         <Setter Property="MinWidth" Value="44" />
         <Setter Property="Padding" Value="0" />
-        <Setter Property="Background" Value="{DynamicResource Brush.Panel}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+        <Setter Property="ui:ThemeAssist.CornerRadius" Value="14" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Chip}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.GlassBorder}" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
     </Style>
 
@@ -239,8 +279,8 @@
         <Setter Property="FontFamily" Value="{StaticResource Font.Body}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-        <Setter Property="Background" Value="{DynamicResource Brush.Field}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Input}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.GlassBorderStrong}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CaretBrush" Value="{DynamicResource Brush.Text}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource Brush.Accent}" />
@@ -248,7 +288,7 @@
         <Setter Property="MinHeight" Value="48" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-        <Setter Property="ui:ThemeAssist.CornerRadius" Value="12" />
+        <Setter Property="ui:ThemeAssist.CornerRadius" Value="14" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
@@ -293,8 +333,8 @@
         <Setter Property="FontFamily" Value="{StaticResource Font.Body}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-        <Setter Property="Background" Value="{DynamicResource Brush.Field}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Input}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.GlassBorderStrong}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CaretBrush" Value="{DynamicResource Brush.Text}" />
         <Setter Property="SelectionBrush" Value="{DynamicResource Brush.Accent}" />
@@ -302,7 +342,7 @@
         <Setter Property="MinHeight" Value="48" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-        <Setter Property="ui:ThemeAssist.CornerRadius" Value="12" />
+        <Setter Property="ui:ThemeAssist.CornerRadius" Value="14" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="PasswordBox">
@@ -380,8 +420,8 @@
         <Setter Property="FontFamily" Value="{StaticResource Font.Body}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-        <Setter Property="Background" Value="{DynamicResource Brush.Field}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Input}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.GlassBorderStrong}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="14,0" />
         <Setter Property="MinHeight" Value="48" />
@@ -394,7 +434,7 @@
                 <ControlTemplate TargetType="ComboBox">
                     <Grid>
                         <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12" />
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="14" />
                         <Grid Margin="{TemplateBinding Padding}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -733,8 +773,8 @@
         <Setter Property="FontFamily" Value="{StaticResource Font.Body}" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-        <Setter Property="Background" Value="{DynamicResource Brush.Field}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Input}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.GlassBorderStrong}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="14,0,4,0" />
         <Setter Property="MinHeight" Value="48" />
@@ -746,7 +786,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="DatePicker">
                     <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="12">
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="14">
                         <Grid x:Name="PART_Root" Margin="{TemplateBinding Padding}">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -1070,14 +1110,15 @@
         </Setter>
     </Style>
 
-    <!-- Sidebar navigation item. Content = label, Tag = icon Geometry. -->
+    <!-- Sidebar navigation item (luxe): the active one is aqua-tinted glass with a lit edge, an aqua bar with its glow at
+         the outer side and an aqua icon. Content = label, Tag = icon Geometry. -->
     <Style x:Key="Nav.Item" TargetType="RadioButton">
         <Setter Property="MinHeight" Value="46" />
-        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="Padding" Value="14,0" />
         <Setter Property="FontFamily" Value="{StaticResource Font.Body}" />
         <Setter Property="FontSize" Value="15" />
-        <Setter Property="FontWeight" Value="Medium" />
-        <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="Cursor" Value="Hand" />
@@ -1086,15 +1127,17 @@
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
                     <Grid>
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="10" />
-                        <Border x:Name="Indicator" Width="3" Height="22" CornerRadius="1.5" Visibility="Collapsed"
-                                HorizontalAlignment="Left" VerticalAlignment="Center"
-                                Background="{DynamicResource Brush.AccentGradient}" />
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="14" BorderThickness="1" BorderBrush="Transparent" />
+                        <Border x:Name="IndicatorGlow" Width="18" Margin="0,8" Visibility="Collapsed" HorizontalAlignment="Left"
+                                Background="{DynamicResource Brush.AccentGlow}" IsHitTestVisible="False" />
+                        <Border x:Name="Indicator" Width="4" Height="24" CornerRadius="2" Visibility="Collapsed"
+                                HorizontalAlignment="Left" VerticalAlignment="Center" Margin="1,0,0,0"
+                                Background="{DynamicResource Brush.AccentButton}" />
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
                             <Viewbox Width="20" Height="20" VerticalAlignment="Center">
                                 <Canvas Width="24" Height="24">
                                     <Path x:Name="Icon" Style="{StaticResource Icon.Line}"
-                                          Stroke="{TemplateBinding Foreground}"
+                                          Stroke="{DynamicResource Brush.TextSecondary}"
                                           Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
                                 </Canvas>
                             </Viewbox>
@@ -1107,11 +1150,13 @@
                             <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.NavActive}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brush.NavActiveLine}" />
                             <Setter TargetName="Indicator" Property="Visibility" Value="Visible" />
-                            <Setter TargetName="Icon" Property="Stroke" Value="{DynamicResource Brush.AccentGradient}" />
+                            <Setter TargetName="IndicatorGlow" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Icon" Property="Stroke" Value="{DynamicResource Brush.Accent}" />
                             <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-                            <Setter Property="FontWeight" Value="SemiBold" />
+                            <Setter Property="FontWeight" Value="Bold" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -1121,7 +1166,7 @@
 
     <!-- EN / عربي segmented toggle. -->
     <Style x:Key="Lang.Toggle" TargetType="RadioButton">
-        <Setter Property="MinWidth" Value="56" />
+        <Setter Property="MinWidth" Value="50" />
         <Setter Property="Height" Value="40" />
         <Setter Property="Padding" Value="12,0" />
         <Setter Property="FontFamily" Value="{StaticResource Font.Body}" />
@@ -1134,8 +1179,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8"
-                            Padding="{TemplateBinding Padding}">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="10" BorderThickness="0,1,0,0"
+                            BorderBrush="Transparent" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -1143,8 +1188,9 @@
                             <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
-                            <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.Tinted}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brush.GlassEdge}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Brush.TintedText}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

@@ -27,6 +27,8 @@
                             <Button Style="{DynamicResource Button.Primary}" ui:Responsive.ScrollsWithContent="True" Margin="0,0,8,8" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Check}"
                                     Content="{ui:Loc {x:Static ui:CommonText.Save}}" />
                             <Button Style="{DynamicResource Button.Secondary}" Margin="0,0,8,8" Content="{ui:Loc {x:Static ui:CommonText.Cancel}}" />
+                            <Button Style="{DynamicResource Button.Tinted}" Margin="0,0,8,8" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Check}"
+                                    Content="{ui:Loc {x:Static shell:GalleryText.CheckIn}}" />
                             <Button Style="{DynamicResource Button.Gold}" ui:Responsive.ScrollsWithContent="True" Margin="0,0,8,8" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Renew}"
                                     Content="{ui:Loc {x:Static shell:GalleryText.Renew}}" />
                             <Button Style="{DynamicResource Button.Danger}" ui:Responsive.ScrollsWithContent="True" Margin="0,0,8,8" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Trash}"

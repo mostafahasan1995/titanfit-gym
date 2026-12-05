@@ -20,6 +20,9 @@ public static class SyncText
 
     public static LocalText Syncing { get; } = new("Syncing…", "جارٍ المزامنة…");
 
+    /// <summary>The chip for a moment after the changes waiting reached the server.</summary>
+    public static LocalText Synced { get; } = new("Synced · online", "تمت المزامنة · متصل");
+
     public static LocalText NeedsAttentionChip { get; } = new("{0} need attention", "{0} بحاجة لمتابعة");
 
     public static LocalText SyncStatus { get; } = new("Sync with the server", "المزامنة مع الخادم");

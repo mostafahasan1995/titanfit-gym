@@ -40,6 +40,7 @@ public sealed class OverlayHost : Grid, IShellUi
     {
         var toast = new ToastView { Kind = kind, Message = message };
         toasts.Children.Add(toast);
+        Motion.Rise(toast, 0, 16, 300);
         while (toasts.Children.Count > MaxToasts)
         {
             toasts.Children.RemoveAt(0);
@@ -191,6 +192,10 @@ public sealed class OverlayHost : Grid, IShellUi
 
         open.Add((layer, result));
         dialogs.Children.Add(layer);
+
+        // Luxe motion: the scrim fades in and the card rises into place (nothing with reduced motion).
+        Motion.FadeIn(layer, 0, 200);
+        Motion.Pop(frame, 40, 0.97, 14, 300);
         frame.Loaded += (_, _) => _ = Dispatcher.InvokeAsync(
             () =>
             {

@@ -13,7 +13,7 @@ public sealed class Wordmark : TextBlock
     public Wordmark()
     {
         FlowDirection = FlowDirection.LeftToRight;
-        FontWeight = FontWeights.Bold;
+        FontWeight = FontWeights.ExtraBold;
         SetResourceReference(FontFamilyProperty, "Font.Heading");
         SetResourceReference(ForegroundProperty, "Brush.Wordmark");
 

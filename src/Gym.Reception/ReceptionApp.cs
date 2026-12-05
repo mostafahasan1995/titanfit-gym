@@ -26,6 +26,9 @@ internal static class ReceptionApp
         NavLabel = ReceptionText.NavLabel,
         DefaultStationName = "Reception 1",
 
+        // Luxe design: the granted / denied sounds and the Sound / Muted button in the header.
+        HasSounds = true,
+
         // Touch screen, check-in read from a distance: drawn larger on big screens than the other apps.
         ScaleReference = UiScale.TouchReference,
         Pages =

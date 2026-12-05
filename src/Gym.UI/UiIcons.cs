@@ -90,6 +90,24 @@ public static class UiIcons
     /// <summary>Dark theme (the theme switch).</summary>
     public static Geometry Moon { get; } = Make("M20.5,12.8 A8.5,8.5 0 1 1 11.2,3.5 A6.6,6.6 0 0 0 20.5,12.8 Z");
 
+    /// <summary>Sound on (the Sound / Muted button).</summary>
+    public static Geometry Volume { get; } = Make("M11,5 L6,9 H3 v6 h3 l5,4 Z M15.5,8.5 a5,5 0 0 1 0,7 M18.5,5.5 a9,9 0 0 1 0,13");
+
+    /// <summary>Sound off (muted).</summary>
+    public static Geometry VolumeOff { get; } = Make("M11,5 L6,9 H3 v6 h3 l5,4 Z M16,9.5 l5,5 M21,9.5 l-5,5");
+
+    /// <summary>Offline (the status chip of a station).</summary>
+    public static Geometry WifiOff { get; } = Make("M3,3 L21,21 M8.5,15.9 a5,5 0 0 1 7,0 M5,12.4 a10,10 0 0 1 4.2,-2.3 M2,8.8 a15,15 0 0 1 4.5,-2.7 M14.6,9.9 A10,10 0 0 1 19,12.4 M12,19.5 h0.01");
+
+    /// <summary>Sending the changes (two arrows in a circle).</summary>
+    public static Geometry Sync { get; } = Make("M20,11 a8,8 0 0 0 -14.9,-3.5 M4,4 v4 h4 M4,13 a8,8 0 0 0 14.9,3.5 M20,20 v-4 h-4");
+
+    /// <summary>Going up (a trend chip).</summary>
+    public static Geometry Trend { get; } = Make("M3,17 l6,-6 l4,4 l8,-8 M15,7 h6 v6");
+
+    /// <summary>Live (a dot in a ring).</summary>
+    public static Geometry Live { get; } = Make("M9,12 A3,3 0 1 0 15,12 A3,3 0 1 0 9,12 Z M4.5,12 A7.5,7.5 0 1 0 19.5,12 A7.5,7.5 0 1 0 4.5,12 Z");
+
     /// <summary>Icons that point somewhere (log out, chevrons left and right): mirrored in Arabic, the others are not.</summary>
     public static bool IsDirectional(Geometry geometry) =>
         ReferenceEquals(geometry, Logout) || ReferenceEquals(geometry, ChevronLeft) || ReferenceEquals(geometry, ChevronRight);

@@ -21,8 +21,8 @@
                 </Border>
                 <controls:Wordmark FontSize="16" Margin="12,0,0,0" VerticalAlignment="Center" />
             </StackPanel>
-            <Border DockPanel.Dock="Right" Padding="4" CornerRadius="12" Background="{DynamicResource Brush.Panel}"
-                    BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
+            <Border DockPanel.Dock="Right" Padding="4" CornerRadius="14" Background="{DynamicResource Brush.Inset}"
+                    BorderBrush="{DynamicResource Brush.GlassBorder}" BorderThickness="1">
                 <StackPanel x:Name="LanguageGroup" Orientation="Horizontal">
                     <RadioButton x:Name="EnglishButton" Style="{DynamicResource Lang.Toggle}" GroupName="LoginLanguage"
                                  Content="EN" Checked="OnLanguageChecked" />

@@ -28,6 +28,19 @@ public sealed class MoneyText : TextBlock
     public static readonly DependencyProperty CurrencyProperty = DependencyProperty.Register(
         nameof(Currency), typeof(Currency), typeof(MoneyText), new FrameworkPropertyMetadata(InputCurrency, OnChanged));
 
+    /// <summary>
+    /// Luxe motion: a new <see cref="Amount"/> counts to its value (totals, revenue), like <see cref="CountUpText"/>.
+    /// The first amount counts up from 0. Off by default; reduced motion shows the amount at once.
+    /// </summary>
+    public static readonly DependencyProperty CountsUpProperty = DependencyProperty.Register(
+        nameof(CountsUp), typeof(bool), typeof(MoneyText), new FrameworkPropertyMetadata(false));
+
+    /// <summary>The amount on screen while it counts (animated).</summary>
+    public static readonly DependencyProperty ShownAmountProperty = DependencyProperty.Register(
+        nameof(ShownAmount), typeof(double), typeof(MoneyText), new FrameworkPropertyMetadata(0d, OnChanged));
+
+    private bool counted;
+
     public MoneyText()
     {
         PropertyChangedEventManager.AddHandler(UiLanguage.Instance, OnLanguageChanged, nameof(UiLanguage.Language));
@@ -56,7 +69,51 @@ public sealed class MoneyText : TextBlock
         set => SetValue(CurrencyProperty, value);
     }
 
-    private static void OnChanged(DependencyObject d, DependencyPropertyChangedEventArgs e) => ((MoneyText)d).Update();
+    /// <summary>Counts the amount: on with <see cref="CountsUp"/>.</summary>
+    public bool CountsUp
+    {
+        get => (bool)GetValue(CountsUpProperty);
+        set => SetValue(CountsUpProperty, value);
+    }
+
+    public double ShownAmount => (double)GetValue(ShownAmountProperty);
+
+    /// <summary>Delay before counting, in ms.</summary>
+    public double CountDelay { get; set; }
+
+    /// <summary>Counts again from 0 (a page shown again).</summary>
+    public void Replay()
+    {
+        if (CountsUp)
+        {
+            CountTo(0);
+        }
+    }
+
+    private static void OnChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        var money = (MoneyText)d;
+        if (e.Property == AmountProperty && money.CountsUp)
+        {
+            money.CountTo(money.counted ? money.ShownAmount : 0);
+            money.counted = true;
+        }
+
+        money.Update();
+    }
+
+    private void CountTo(double from)
+    {
+        var to = (double)Amount;
+        SetValue(ShownAmountProperty, to);
+        if (Motion.IsReduced || from.Equals(to))
+        {
+            BeginAnimation(ShownAmountProperty, null);
+            return;
+        }
+
+        BeginAnimation(ShownAmountProperty, Motion.Tween(from, to, CountDelay, 950, Motion.OutSoft));
+    }
 
     private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e) => Update();
 
@@ -66,6 +123,13 @@ public sealed class MoneyText : TextBlock
     private void Update()
     {
         var currency = ShownCurrency;
-        Text = ShowCurrency ? Money.Format(currency, Amount, UiLanguage.Current) : Money.FormatAmount(currency, Amount);
+        var amount = Amount;
+        if (CountsUp && counted)
+        {
+            // While counting: the animated amount, rounded like the currency (whole pounds, cents).
+            amount = Math.Round((decimal)ShownAmount, currency == Currency.Syp ? 0 : 2, MidpointRounding.AwayFromZero);
+        }
+
+        Text = ShowCurrency ? Money.Format(currency, amount, UiLanguage.Current) : Money.FormatAmount(currency, amount);
     }
 }

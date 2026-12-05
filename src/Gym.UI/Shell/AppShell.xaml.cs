@@ -20,6 +20,11 @@ public partial class AppShell : UserControl
     private LiveStatus liveStatus = LiveStatus.Offline;
     private Currency? shownCurrency;
 
+    // The station's status chip: the changes waiting at the last update, and "Synced" shown until then.
+    private int lastPending = -1;
+    private DateTime syncedUntil = DateTime.MinValue;
+    private System.Windows.Threading.DispatcherTimer? syncedTimer;
+
     internal AppShell(AppDefinition app, PageContext context)
     {
         ArgumentNullException.ThrowIfNull(app);
@@ -42,6 +47,8 @@ public partial class AppShell : UserControl
         navItems = app.Pages.Select((p, i) => new NavItem(i, p.Icon, StartsGroup(app.Pages, i))).ToList();
         NavList.ItemsSource = navItems;
         ThemeToggle.ThemeRequested += (_, theme) => ThemeRequested?.Invoke(this, theme);
+        SoundButton.Visibility = app.HasSounds ? Visibility.Visible : Visibility.Collapsed;
+        SoundButton.MuteRequested += (_, muted) => MuteRequested?.Invoke(this, muted);
         PropertyChangedEventManager.AddHandler(ExchangeRates.Current, OnRateChanged, string.Empty);
         if (context.Sync is { } sync)
         {
@@ -59,6 +66,9 @@ public partial class AppShell : UserControl
     internal event EventHandler<AppLanguage>? LanguageRequested;
 
     internal event EventHandler<AppTheme>? ThemeRequested;
+
+    /// <summary>The Sound / Muted button: true = mute this PC.</summary>
+    internal event EventHandler<bool>? MuteRequested;
 
     public AppDefinition App { get; }
 
@@ -205,12 +215,12 @@ public partial class AppShell : UserControl
 
         var (brush, text) = status switch
         {
-            LiveStatus.Connected => ("Brush.Good", CommonText.LiveConnected),
-            LiveStatus.Connecting => ("Brush.Warning", CommonText.LiveConnecting),
-            LiveStatus.Reconnecting => ("Brush.Warning", CommonText.LiveReconnecting),
-            _ => ("Brush.Bad", CommonText.LiveOffline),
+            LiveStatus.Connected => ("Good", CommonText.LiveConnected),
+            LiveStatus.Connecting => ("Warning", CommonText.LiveConnecting),
+            LiveStatus.Reconnecting => ("Warning", CommonText.LiveReconnecting),
+            _ => ("Bad", CommonText.LiveOffline),
         };
-        LiveDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, brush);
+        SetChip(ChipLook.Plain, "Brush." + brush, null);
         LiveText.Text = text.For(UiLanguage.Current);
         LiveShortText.Text = LiveText.Text;
     }
@@ -229,15 +239,61 @@ public partial class AppShell : UserControl
         var language = UiLanguage.Current;
         var online = sync.IsOnline || (liveStatus == LiveStatus.Connected && sync.PendingCount == 0);
         var pending = sync.PendingCount;
-        var (brush, text) = (online, pending) switch
+
+        // Luxe design: the moment the changes waiting reach the server, the chip turns green ("Synced · online") with a
+        // light glass tone, then goes back to "Online" (2.5 s; it stays in the sample of the smoke screenshots).
+        if (online && pending == 0 && lastPending > 0)
         {
-            (true, 0) when sync.IsSyncing => ("Brush.Good", SyncText.Syncing.For(language)),
-            (true, 0) => ("Brush.Good", SyncText.Online.For(language)),
-            (true, _) => ("Brush.Warning", SyncText.OnlinePending.Format(language, pending)),
-            (false, 0) => ("Brush.Bad", SyncText.Offline.For(language)),
-            _ => ("Brush.Bad", SyncText.OfflinePending.Format(language, pending)),
-        };
-        LiveDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, brush);
+            syncedUntil = Context.IsSample ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(2.5);
+            SoundService.Play(UiSound.SyncDone);
+            Motion.Bump(LiveBorder, 1.04, 140, 600);
+            Motion.Flash(LiveGlow, 1, 140, 1200);
+            if (!Context.IsSample)
+            {
+                syncedTimer?.Stop();
+                syncedTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(2.6) };
+                syncedTimer.Tick += (_, _) =>
+                {
+                    syncedTimer?.Stop();
+                    UpdateSync();
+                };
+                syncedTimer.Start();
+            }
+        }
+        else if (!online || pending > 0)
+        {
+            syncedUntil = DateTime.MinValue;
+        }
+
+        if (pending > lastPending && lastPending >= 0 && !online)
+        {
+            // One more waiting: the amber chip nods.
+            Motion.Bump(LiveBorder, 1.04, 120, 500);
+        }
+
+        lastPending = pending;
+        string text;
+        if (!online)
+        {
+            text = pending > 0 ? SyncText.OfflinePending.Format(language, pending) : SyncText.Offline.For(language);
+            SetChip(ChipLook.Warning, "Brush.Warning", UiIcons.WifiOff);
+        }
+        else if (pending > 0 || sync.IsSyncing)
+        {
+            text = pending > 0 ? SyncText.OnlinePending.Format(language, pending) : SyncText.Syncing.For(language);
+            SetChip(ChipLook.Tinted, "Brush.Accent", UiIcons.Sync);
+        }
+        else if (DateTime.UtcNow < syncedUntil)
+        {
+            text = SyncText.Synced.For(language);
+            SetChip(ChipLook.Good, "Brush.Good", UiIcons.Check);
+        }
+        else
+        {
+            text = SyncText.Online.For(language);
+            SetChip(ChipLook.Plain, "Brush.Good", null);
+        }
+
         LiveText.Text = BidiText.FixNumbers(text, language);
         // Compact (narrow window): only the number of changes waiting next to the light.
         LiveShortText.Text = pending > 0 ? pending.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
@@ -276,6 +332,43 @@ public partial class AppShell : UserControl
         if (SyncBanner.Visibility == Visibility.Visible)
         {
             SyncBanner.ToolTip = SyncBannerText.Text;
+        }
+    }
+
+    private enum ChipLook
+    {
+        Plain,
+        Warning,
+        Tinted,
+        Good,
+    }
+
+    /// <summary>
+    /// The status chip's look: plain glass with a coloured light (and its glow), or a tinted chip (amber offline, aqua
+    /// sending, green just synced) with an icon instead of the light.
+    /// </summary>
+    private void SetChip(ChipLook look, string color, Geometry? icon)
+    {
+        var (background, border, foreground) = look switch
+        {
+            ChipLook.Warning => ("Brush.WarningSoft", "Brush.WarningLine", "Brush.Warning"),
+            ChipLook.Tinted => ("Brush.Tinted", "Brush.TintedLine", "Brush.TintedText"),
+            ChipLook.Good => ("Brush.GoodSoft", "Brush.GoodLine", "Brush.Good"),
+            _ => ("Brush.Chip", "Brush.GlassBorder", "Brush.TextTertiary"),
+        };
+        LiveBorder.SetResourceReference(Border.BackgroundProperty, background);
+        LiveBorder.SetResourceReference(Border.BorderBrushProperty, border);
+        LiveText.SetResourceReference(TextBlock.ForegroundProperty, foreground);
+        LiveShortText.SetResourceReference(TextBlock.ForegroundProperty, foreground);
+        LiveDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, color);
+        LiveGlow.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, color + "Glow");
+        LiveDot.Visibility = icon is null ? Visibility.Visible : Visibility.Collapsed;
+        LiveGlow.Visibility = icon is null || look == ChipLook.Good ? Visibility.Visible : Visibility.Collapsed;
+        LiveIcon.Visibility = icon is null ? Visibility.Collapsed : Visibility.Visible;
+        if (icon is not null)
+        {
+            LiveIcon.Data = icon;
+            LiveIcon.SetResourceReference(Controls.Icon.ForegroundProperty, color);
         }
     }
 
@@ -454,7 +547,13 @@ public partial class AppShell : UserControl
         PageHost.MinWidth = view.MinWidth;
         PageHost.MinHeight = view.MinHeight;
         PageScroller.ScrollToHome();
+        var changed = !ReferenceEquals(PageHost.Content, view);
         PageHost.Content = view;
+        if (changed)
+        {
+            // Luxe motion: the page fades and rises into place (300 ms; nothing with reduced motion).
+            Motion.Rise(view, 0, 10, 300);
+        }
     }
 
     /// <summary>Stops the page loading (logout).</summary>

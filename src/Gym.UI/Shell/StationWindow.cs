@@ -42,6 +42,12 @@ public sealed class StationWindow : Window
         UiLanguage.Current = language ?? Settings.Language;
         UiTheme.Current = theme ?? Settings.Theme;
 
+        // Luxe design: this PC's motion and sound settings. Sounds only in the Reception and Cafeteria apps, never in the
+        // smoke screenshots.
+        Motion.Configure(Settings.ReducedMotion);
+        SoundService.IsEnabled = app.HasSounds && !services.IsSample;
+        SoundService.IsMuted = Settings.SoundMuted;
+
         SetResourceReference(StyleProperty, "Window.TitanFit");
         SetResourceReference(IconProperty, "Image.AppIcon");
         // Opens maximized on the monitor's work area (the taskbar stays visible); "restore" gives a large centred window.
@@ -63,6 +69,7 @@ public sealed class StationWindow : Window
         TextElement.SetFontSize(Root, 14);
         TextOptions.SetTextFormattingMode(Root, TextFormattingMode.Ideal);
         NumberSubstitution.SetSubstitution(Root, NumberSubstitutionMethod.European);
+        Root.Children.Add(new Controls.Backdrop());
         Root.Children.Add(viewHost);
         Root.Children.Add(Overlay);
         UiTheme.Attach(Root);
@@ -194,6 +201,7 @@ public sealed class StationWindow : Window
 
         // H2: another address is another server: its id is learned again (the LAN search must not go back to the old one).
         Settings = serverChanged ? updated with { ServerId = null } : updated;
+        Motion.Configure(Settings.ReducedMotion);
         if (serverChanged)
         {
             api.SessionExpired -= OnSessionExpired;
@@ -276,6 +284,30 @@ public sealed class StationWindow : Window
         }
     }
 
+    /// <summary>
+    /// The Sound / Muted button (Reception, Cafeteria): mutes or turns on the sounds at once and remembers it in
+    /// station.json (<c>soundMuted</c>), like the theme.
+    /// </summary>
+    public void SetMuted(bool muted)
+    {
+        SoundService.IsMuted = muted;
+        if (Settings.SoundMuted == muted)
+        {
+            return;
+        }
+
+        Settings = Settings with { SoundMuted = muted };
+        if (context is not null)
+        {
+            context.Station = Settings;
+        }
+
+        if (!services.IsSample && services.Store.Exists)
+        {
+            services.Store.TrySave(Settings);
+        }
+    }
+
     protected override void OnClosed(EventArgs e)
     {
         StopLive();
@@ -318,6 +350,7 @@ public sealed class StationWindow : Window
         shell.ServerSettingsRequested += async (_, _) => await OpenServerSettingsAsync(firstRun: false).ConfigureAwait(true);
         shell.LanguageRequested += (_, language) => SetLanguage(language);
         shell.ThemeRequested += (_, theme) => SetTheme(theme);
+        shell.MuteRequested += (_, muted) => SetMuted(muted);
         Login = null;
         Shell = shell;
         viewHost.Content = shell;

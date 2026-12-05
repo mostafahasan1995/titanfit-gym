@@ -119,9 +119,11 @@ public static partial class SelfTest
     {
         var files = new[]
         {
-            SmokeScreenshot.EmbeddedFontUri("Font.Heading", FontWeights.Bold),
+            SmokeScreenshot.EmbeddedFontUri("Font.Heading", FontWeights.Light),
             SmokeScreenshot.EmbeddedFontUri("Font.Body", FontWeights.Normal),
             SmokeScreenshot.EmbeddedFontUri("Font.Body", FontWeights.SemiBold),
+            SmokeScreenshot.EmbeddedFontUri("Font.Heading", FontWeights.Bold),
+            SmokeScreenshot.EmbeddedFontUri("Font.Heading", FontWeights.ExtraBold),
         };
         return string.Join(", ", files.Select(uri => uri[(uri.LastIndexOf('/') + 1)..]));
     }

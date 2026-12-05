@@ -13,8 +13,8 @@
 
     <!-- Surfaces -->
     <Color x:Key="Color.Background">#F4F8F9</Color>
-    <Color x:Key="Color.Sidebar">#0C2830</Color>          <!-- the sidebar stays dark teal -->
-    <Color x:Key="Color.SidebarBottom">#0A1F26</Color>
+    <Color x:Key="Color.Sidebar">#1B3A45</Color>          <!-- the sidebar stays dark teal -->
+    <Color x:Key="Color.SidebarBottom">#0C2029</Color>
     <Color x:Key="Color.Panel">#FFFFFF</Color>
     <Color x:Key="Color.Panel2">#EAF2F4</Color>
     <Color x:Key="Color.Field">#FFFFFF</Color>          <!-- inputs and pop-ups (lists, calendar, tool tips, toasts): white with a border, as in the mockups -->
@@ -41,9 +41,9 @@
     <Color x:Key="Color.AccentFill">#22D8F0</Color>
     <Color x:Key="Color.TurquoiseFill">#14C2B8</Color>
     <Color x:Key="Color.GoldFill">#D6A93A</Color>
-    <Color x:Key="Color.GoodFill">#3DD68C</Color>
-    <Color x:Key="Color.WarningFill">#F5B83D</Color>
-    <Color x:Key="Color.BadFill">#F26D6D</Color>
+    <Color x:Key="Color.GoodFill">#3EE0A6</Color>
+    <Color x:Key="Color.WarningFill">#F5B547</Color>
+    <Color x:Key="Color.BadFill">#FF7B7B</Color>
 
     <!-- Paper: the member QR and the receipt preview stay black on white in every theme. -->
     <Color x:Key="Color.Paper">#FFFFFF</Color>
@@ -114,7 +114,7 @@
     <SolidColorBrush x:Key="Brush.Scrim" Color="{StaticResource Color.Scrim}" />
 
     <!-- Sidebar: the same dark teal gradient as Deep Teal. -->
-    <LinearGradientBrush x:Key="Brush.SidebarGradient" StartPoint="0,0" EndPoint="0,1">
+    <LinearGradientBrush x:Key="Brush.SidebarGradient" StartPoint="0.3,0" EndPoint="0.7,1">
         <GradientStop Offset="0" Color="{StaticResource Color.Sidebar}" />
         <GradientStop Offset="1" Color="{StaticResource Color.SidebarBottom}" />
     </LinearGradientBrush>
@@ -131,5 +131,162 @@
         <GradientStop Offset="0.55" Color="{StaticResource Color.GoldFill}" />
         <GradientStop Offset="1" Color="{StaticResource Color.GoldDark}" />
     </LinearGradientBrush>
+
+    <!-- Luxe (owner-approved design, 2026-12-05): glass, backdrop light, glows. docs/PLAN.md, "UI and theme". -->
+    <Color x:Key="Color.GlassTop">#F2FFFFFF</Color>   <!-- glass panels: translucent gradient over the backdrop, with the top sheen -->
+    <Color x:Key="Color.GlassMid">#E6FFFFFF</Color>
+    <Color x:Key="Color.GlassBottom">#DBFBFDFD</Color>
+    <Color x:Key="Color.GlassSoftTop">#D9FFFFFF</Color>   <!-- secondary glass (recent tiles, manual entry) -->
+    <Color x:Key="Color.GlassSoftBottom">#BFF7FAFB</Color>
+    <Color x:Key="Color.GlassGoldTop">#F2FFF8E6</Color>   <!-- the money card: a warm gold light in the corner -->
+    <Color x:Key="Color.GlassBorder">#1F0B3A44</Color>   <!-- 1 px edge of glass -->
+    <Color x:Key="Color.GlassBorderStrong">#330B3A44</Color>   <!-- inputs, secondary buttons -->
+    <Color x:Key="Color.GlassHighlight">#FFFFFFFF</Color>   <!-- the lit top edge of glass -->
+    <Color x:Key="Color.Inset">#080B2228</Color>   <!-- insets on glass (facts table, cart shift box) -->
+    <Color x:Key="Color.InsetLine">#140B2228</Color>
+    <Color x:Key="Color.Input">#FFFFFF</Color>   <!-- text boxes, drop-downs, date pickers -->
+    <Color x:Key="Color.ChipTop">#FFFFFFFF</Color>   <!-- header chips and secondary buttons -->
+    <Color x:Key="Color.ChipBottom">#F2F7FAFB</Color>
+    <Color x:Key="Color.Dialog">#FFFFFF</Color>   <!-- dialogs and the sale-complete card: nearly opaque glass -->
+    <Color x:Key="Color.DialogBottom">#F7FAFB</Color>
+    <Color x:Key="Color.BackdropCenter">#F9FCFC</Color>   <!-- window backdrop: soft radial light -->
+    <Color x:Key="Color.BackdropGlow">#240E9FB5</Color>   <!-- aqua light at the top -->
+    <Color x:Key="Color.BackdropGold">#17B8892A</Color>   <!-- gold light at the bottom -->
+    <Color x:Key="Color.Noise">#08000000</Color>   <!-- film grain (Backdrop, drawn once) -->
+    <Color x:Key="Color.AccentHi">#5BE7F6</Color>   <!-- top of the primary button -->
+    <Color x:Key="Color.TextOnGold">#2A1D05</Color>   <!-- text on the gold button -->
+    <Color x:Key="Color.GoldTextTop">#9A7118</Color>   <!-- gold money text: a vertical gradient -->
+    <Color x:Key="Color.GoldTextBottom">#6B4E0E</Color>
+    <Color x:Key="Color.ButtonHighlight">#73FFFFFF</Color>   <!-- 1 px lit top edge of bright buttons -->
+    <Color x:Key="Color.NavActiveStart">#0F0E9FB5</Color>   <!-- active sidebar item -->
+    <Color x:Key="Color.NavActiveEnd">#2B0E9FB5</Color>
+    <Color x:Key="Color.NavActiveLine">#4D0E9FB5</Color>
+    <Color x:Key="Color.TintedTop">#290E9FB5</Color>   <!-- aqua-tinted buttons and toggles (Sound, Check in, the on segment) -->
+    <Color x:Key="Color.TintedBottom">#0D0E9FB5</Color>
+    <Color x:Key="Color.TintedLine">#660E9FB5</Color>
+    <Color x:Key="Color.TintedText">#075A66</Color>
+    <Color x:Key="Color.AccentGlow">#4D0E9FB5</Color>   <!-- pre-rendered glows (opacity is animated, never a blur) -->
+    <Color x:Key="Color.GoldGlow">#59B8892A</Color>
+    <Color x:Key="Color.GoodGlow">#4D0A7046</Color>
+    <Color x:Key="Color.WarningGlow">#4D8A5300</Color>
+    <Color x:Key="Color.BadGlow">#4DB03030</Color>
+
+    <SolidColorBrush x:Key="Brush.GlassBorder" Color="{StaticResource Color.GlassBorder}" />
+    <SolidColorBrush x:Key="Brush.GlassBorderStrong" Color="{StaticResource Color.GlassBorderStrong}" />
+    <SolidColorBrush x:Key="Brush.Inset" Color="{StaticResource Color.Inset}" />
+    <SolidColorBrush x:Key="Brush.InsetLine" Color="{StaticResource Color.InsetLine}" />
+    <SolidColorBrush x:Key="Brush.Input" Color="{StaticResource Color.Input}" />
+    <SolidColorBrush x:Key="Brush.TextOnGold" Color="{StaticResource Color.TextOnGold}" />
+    <SolidColorBrush x:Key="Brush.NavActiveLine" Color="{StaticResource Color.NavActiveLine}" />
+    <SolidColorBrush x:Key="Brush.TintedLine" Color="{StaticResource Color.TintedLine}" />
+    <SolidColorBrush x:Key="Brush.TintedText" Color="{StaticResource Color.TintedText}" />
+    <SolidColorBrush x:Key="Brush.AccentHi" Color="{StaticResource Color.AccentHi}" />
+    <!-- Glass panel (Card): one translucent gradient, the sheen folded into its top. -->
+    <LinearGradientBrush x:Key="Brush.Glass" StartPoint="0.3,0" EndPoint="0.7,1">
+        <GradientStop Offset="0" Color="{StaticResource Color.GlassTop}" />
+        <GradientStop Offset="0.34" Color="{StaticResource Color.GlassMid}" />
+        <GradientStop Offset="1" Color="{StaticResource Color.GlassBottom}" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Brush.GlassSoft" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="{StaticResource Color.GlassSoftTop}" />
+        <GradientStop Offset="1" Color="{StaticResource Color.GlassSoftBottom}" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Brush.GlassGold" StartPoint="0.1,0" EndPoint="0.6,1">
+        <GradientStop Offset="0" Color="{StaticResource Color.GlassGoldTop}" />
+        <GradientStop Offset="0.45" Color="{StaticResource Color.GlassMid}" />
+        <GradientStop Offset="1" Color="{StaticResource Color.GlassBottom}" />
+    </LinearGradientBrush>
+    <!-- Border of glass: lit at the top edge. -->
+    <LinearGradientBrush x:Key="Brush.GlassEdge" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="{StaticResource Color.GlassHighlight}" />
+        <GradientStop Offset="0.1" Color="{StaticResource Color.GlassBorder}" />
+        <GradientStop Offset="1" Color="{StaticResource Color.GlassBorder}" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Brush.Chip" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="{StaticResource Color.ChipTop}" />
+        <GradientStop Offset="1" Color="{StaticResource Color.ChipBottom}" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Brush.Dialog" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="{StaticResource Color.Dialog}" />
+        <GradientStop Offset="1" Color="{StaticResource Color.DialogBottom}" />
+    </LinearGradientBrush>
+    <!-- Hairline divider, fading at both ends. -->
+    <LinearGradientBrush x:Key="Brush.Hair" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Offset="0" Color="#000B3A44" />
+        <GradientStop Offset="0.5" Color="{StaticResource Color.GlassBorderStrong}" />
+        <GradientStop Offset="1" Color="#000B3A44" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Brush.NavActive" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Offset="0" Color="{StaticResource Color.NavActiveEnd}" />
+        <GradientStop Offset="1" Color="{StaticResource Color.NavActiveStart}" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Brush.Tinted" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="{StaticResource Color.TintedTop}" />
+        <GradientStop Offset="1" Color="{StaticResource Color.TintedBottom}" />
+    </LinearGradientBrush>
+    <!-- Primary button: light aqua at the top to turquoise. -->
+    <LinearGradientBrush x:Key="Brush.AccentButton" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="{StaticResource Color.AccentHi}" />
+        <GradientStop Offset="0.45" Color="{StaticResource Color.AccentFill}" />
+        <GradientStop Offset="1" Color="{StaticResource Color.TurquoiseFill}" />
+    </LinearGradientBrush>
+    <!-- Gold money text (MoneyText, totals). -->
+    <LinearGradientBrush x:Key="Brush.GoldText" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Offset="0" Color="{StaticResource Color.GoldTextTop}" />
+        <GradientStop Offset="0.58" Color="{StaticResource Color.Gold}" />
+        <GradientStop Offset="1" Color="{StaticResource Color.GoldTextBottom}" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="Brush.ButtonHighlight" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Offset="0" Color="{StaticResource Color.ButtonHighlight}" />
+        <GradientStop Offset="1" Color="{StaticResource Color.ButtonHighlight}" />
+    </LinearGradientBrush>
+    <!-- Soft glow behind a badge or button (pre-rendered). -->
+    <RadialGradientBrush x:Key="Brush.AccentGlow" Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+        <GradientStop Offset="0" Color="{StaticResource Color.AccentGlow}" />
+        <GradientStop Offset="1" Color="#000E9FB5" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Brush.GoldGlow" Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+        <GradientStop Offset="0" Color="{StaticResource Color.GoldGlow}" />
+        <GradientStop Offset="1" Color="#00B8892A" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Brush.GoodGlow" Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+        <GradientStop Offset="0" Color="{StaticResource Color.GoodGlow}" />
+        <GradientStop Offset="1" Color="#000A7046" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Brush.WarningGlow" Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+        <GradientStop Offset="0" Color="{StaticResource Color.WarningGlow}" />
+        <GradientStop Offset="1" Color="#008A5300" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Brush.BadGlow" Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+        <GradientStop Offset="0" Color="{StaticResource Color.BadGlow}" />
+        <GradientStop Offset="1" Color="#00B03030" />
+    </RadialGradientBrush>
+    <!-- The result card's status light from the top. -->
+    <RadialGradientBrush x:Key="Brush.GoodTint" Center="0.7,0" GradientOrigin="0.7,0" RadiusX="0.75" RadiusY="1">
+        <GradientStop Offset="0" Color="{StaticResource Color.GoodGlow}" />
+        <GradientStop Offset="0.7" Color="#000A7046" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Brush.WarningTint" Center="0.7,0" GradientOrigin="0.7,0" RadiusX="0.75" RadiusY="1">
+        <GradientStop Offset="0" Color="{StaticResource Color.WarningGlow}" />
+        <GradientStop Offset="0.7" Color="#008A5300" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Brush.BadTint" Center="0.7,0" GradientOrigin="0.7,0" RadiusX="0.75" RadiusY="1">
+        <GradientStop Offset="0" Color="{StaticResource Color.BadGlow}" />
+        <GradientStop Offset="0.7" Color="#00B03030" />
+    </RadialGradientBrush>
+    <!-- Window backdrop (Backdrop control, behind every screen). -->
+    <RadialGradientBrush x:Key="Brush.BackdropBase" Center="0.4,0.5" GradientOrigin="0.4,0.5" RadiusX="0.75" RadiusY="0.85">
+        <GradientStop Offset="0" Color="{StaticResource Color.BackdropCenter}" />
+        <GradientStop Offset="0.7" Color="{StaticResource Color.Background}" />
+        <GradientStop Offset="1" Color="{StaticResource Color.Background}" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Brush.BackdropGlow" Center="0.78,-0.08" GradientOrigin="0.78,-0.08" RadiusX="0.6" RadiusY="0.62">
+        <GradientStop Offset="0" Color="{StaticResource Color.BackdropGlow}" />
+        <GradientStop Offset="0.62" Color="#000E9FB5" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="Brush.BackdropGold" Center="0.08,1.08" GradientOrigin="0.08,1.08" RadiusX="0.5" RadiusY="0.6">
+        <GradientStop Offset="0" Color="{StaticResource Color.BackdropGold}" />
+        <GradientStop Offset="0.6" Color="#00B8892A" />
+    </RadialGradientBrush>
 
 </ResourceDictionary>

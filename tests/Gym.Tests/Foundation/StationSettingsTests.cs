@@ -105,7 +105,7 @@ public sealed class StationSettingsTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
         File.WriteAllText(FilePath, """
             {
-                "serverUrl":  "http://the-old-reception-server-name.local:5080",
+                "serverUrl":  "http://the-old-reception-server-name-at-the-front-desk-on-the-first-floor.local:5080",
                 "stationName":  "Reception 2",
                 "language":  "ar",
                 "theme":  "light",
