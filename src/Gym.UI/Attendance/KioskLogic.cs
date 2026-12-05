@@ -169,6 +169,7 @@ public static class KioskCard
                     Sound = KioskSound.Denied,
                 };
             case PunchOutcome.StaffInactive:
+            case PunchOutcome.StaffDeleted: // H2: a deleted staff member's scan is not recorded either (the stage 2 screens may word it apart)
                 return new KioskCardModel
                 {
                     Tone = KioskTone.Bad,
