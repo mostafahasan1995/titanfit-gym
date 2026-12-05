@@ -81,6 +81,9 @@ public sealed class MoneyText : TextBlock
     /// <summary>Delay before counting, in ms.</summary>
     public double CountDelay { get; set; }
 
+    /// <summary>How long a count takes, in ms (950; a cart total 380).</summary>
+    public double CountDuration { get; set; } = 950;
+
     /// <summary>Counts again from 0 (a page shown again).</summary>
     public void Replay()
     {
@@ -112,7 +115,7 @@ public sealed class MoneyText : TextBlock
             return;
         }
 
-        BeginAnimation(ShownAmountProperty, Motion.Tween(from, to, CountDelay, 950, Motion.OutSoft));
+        BeginAnimation(ShownAmountProperty, Motion.Tween(from, to, CountDelay, CountDuration, Motion.OutSoft));
     }
 
     private void OnLanguageChanged(object? sender, PropertyChangedEventArgs e) => Update();
