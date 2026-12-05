@@ -106,36 +106,26 @@ public sealed partial class SampleGymApi
     {
         var cashier = staff.First(s => s.Role == StaffRole.Cashier);
         var admin = staff.First(s => s.Role == StaffRole.Admin);
-        var active = products.Where(p => p.IsActive).OrderBy(p => p.Id).ToList();
-        if (active.Count < 6)
+        // The differences touch items whose stock no screen or test depends on (energy drink, orange juice, rice cakes).
+        if (!products.Any(p => p.Id == 3) || !products.Any(p => p.Id == 4) || !products.Any(p => p.Id == 12))
         {
             return;
         }
 
         var lastWeek = StartCount(null, "جرد الأسبوع الماضي", At(Today.AddDays(-8), 23, 0), admin);
-        CountLine(lastWeek, active[0].Id, -2);
-        CountLine(lastWeek, active[1].Id, 0);
-        CountLine(lastWeek, active[2].Id, -1);
-        CountLine(lastWeek, active[3].Id, 0);
+        foreach (var line in lastWeek.Lines.Where(l => Product(l.ProductId).IsActive).Take(6))
+        {
+            CountLine(lastWeek, line.ProductId, 0);
+        }
+
+        CountLine(lastWeek, 3, -2);
+        CountLine(lastWeek, 12, -1);
         ApplyCount(lastWeek, "Weekly count", At(Today.AddDays(-8), 23, 30), admin);
 
-        var drinks = active.First().CategoryId;
-        var thisWeek = StartCount(drinks, "Drinks count", At(Today.AddDays(-1), 22, 30), cashier);
+        var thisWeek = StartCount(Product(3).CategoryId, "Drinks count", At(Today.AddDays(-1), 22, 30), cashier);
         foreach (var line in thisWeek.Lines)
         {
-            line.Counted = line.System;
-            line.CountedAt = thisWeek.StartedAt.AddMinutes(5);
-            line.CountedBy = cashier.FullName;
-        }
-
-        if (thisWeek.Lines.Count > 0)
-        {
-            thisWeek.Lines[0].Counted = Math.Max(0, thisWeek.Lines[0].System - 1);
-        }
-
-        if (thisWeek.Lines.Count > 1)
-        {
-            thisWeek.Lines[1].Counted = thisWeek.Lines[1].System + 2;
+            CountLine(thisWeek, line.ProductId, line.ProductId switch { 3 => -1, 4 => 2, _ => 0 });
         }
 
         ApplyCount(thisWeek, "Broken bottle; delivery not entered", At(Today.AddDays(-1), 22, 50), cashier);

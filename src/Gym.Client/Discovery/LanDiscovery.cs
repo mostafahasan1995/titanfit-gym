@@ -11,7 +11,9 @@ public sealed record DiscoveredServer(DiscoveryReply Reply, IPAddress From)
     public Guid ServerId => Reply.ServerId;
 
     /// <summary>The server's address for the apps: the address that answered, with its HTTP port.</summary>
-    public Uri Url => new($"http://{(From.AddressFamily == AddressFamily.InterNetworkV6 ? $"[{From}]" : From.ToString())}:{Reply.HttpPort}/");
+    public Uri Url => new("http://" + Host + ":" + Reply.HttpPort.ToString(System.Globalization.CultureInfo.InvariantCulture) + "/");
+
+    private string Host => From.AddressFamily == AddressFamily.InterNetworkV6 ? "[" + From + "]" : From.ToString();
 
     /// <summary>What a picker shows: the gym name and the PC name.</summary>
     public string Name => string.IsNullOrWhiteSpace(Reply.GymName) || Reply.GymName == Reply.Machine

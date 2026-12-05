@@ -18,7 +18,9 @@ internal sealed class DiscoveryResponder(IConfiguration configuration, ServerIde
     private static readonly TimeSpan GymNameCache = TimeSpan.FromSeconds(30);
 
     private readonly TaskCompletionSource<int> bound = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private (string Name, DateTime At)? gymName;
+    private volatile string gymName = GymSettings.DefaultGymName;
+    private DateTime gymNameAt = DateTime.MinValue;
+    private int refreshing;
 
     /// <summary>The UDP port it listens on once started (0 when it is off or could not listen).</summary>
     public Task<int> BoundPort => bound.Task;
@@ -54,6 +56,8 @@ internal sealed class DiscoveryResponder(IConfiguration configuration, ServerIde
             }
 
             bound.TrySetResult(((IPEndPoint)udp.Client.LocalEndPoint!).Port);
+            Interlocked.Exchange(ref refreshing, 1);
+            _ = RefreshGymNameAsync(stoppingToken);
             logger.LogInformation("LAN discovery: answering on UDP {Port} as server {ServerId}.", port, identity.ServerId);
             while (!stoppingToken.IsCancellationRequested)
             {
@@ -76,12 +80,25 @@ internal sealed class DiscoveryResponder(IConfiguration configuration, ServerIde
                 {
                     logger.LogDebug(e, "LAN discovery: a datagram could not be answered.");
                 }
+                catch (Exception e) when (e is not OperationCanceledException)
+                {
+                    // Never stops answering: the next request is tried again.
+                    logger.LogWarning(e, "LAN discovery: an answer failed.");
+                }
             }
         }
     }
 
-    public async Task<DiscoveryReply> BuildReplyAsync(CancellationToken ct) =>
-        new(identity.ServerId, Environment.MachineName, await GymNameAsync(ct), HttpPort(configuration), LanAddresses(), AppVersion.Current);
+    /// <summary>The answer, at once: the gym name is the last one read (it is read again in the background every 30 s).</summary>
+    public Task<DiscoveryReply> BuildReplyAsync(CancellationToken ct)
+    {
+        if (DateTime.UtcNow - gymNameAt > GymNameCache && Interlocked.Exchange(ref refreshing, 1) == 0)
+        {
+            _ = RefreshGymNameAsync(ct);
+        }
+
+        return Task.FromResult(new DiscoveryReply(identity.ServerId, Environment.MachineName, gymName, HttpPort(configuration), LanAddresses(), AppVersion.Current));
+    }
 
     /// <summary>The HTTP port: <c>Discovery:HttpPort</c>, else the first port in <c>Urls</c>, else 5080.</summary>
     internal static int HttpPort(IConfiguration configuration)
@@ -122,27 +139,22 @@ internal sealed class DiscoveryResponder(IConfiguration configuration, ServerIde
         }
     }
 
-    private async Task<string> GymNameAsync(CancellationToken ct)
+    private async Task RefreshGymNameAsync(CancellationToken ct)
     {
-        if (gymName is { } cached && DateTime.UtcNow - cached.At < GymNameCache)
-        {
-            return cached.Name;
-        }
-
-        string name;
         try
         {
             await using var scope = scopes.CreateAsyncScope();
-            name = (await scope.ServiceProvider.GetRequiredService<SettingsService>().GetAsync(ct)).GymName;
+            gymName = (await scope.ServiceProvider.GetRequiredService<SettingsService>().GetAsync(ct)).GymName;
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            // No database (yet): the default name; the id and the address are what the stations need.
+            // No database (yet): the name stays as it was; the id and the address are what the stations need.
             logger.LogDebug(e, "LAN discovery: the gym name could not be read.");
-            name = GymSettings.DefaultGymName;
         }
-
-        gymName = (name, DateTime.UtcNow);
-        return name;
+        finally
+        {
+            gymNameAt = DateTime.UtcNow;
+            Interlocked.Exchange(ref refreshing, 0);
+        }
     }
 }

@@ -61,8 +61,8 @@ public partial class ShiftClosePage : PageView
     }
 
     /// <summary>
-    /// Local-first (owner, 2026-12-01): the shift is closed only online with nothing of this PC waiting, so the cash count
-    /// includes every sale. Otherwise the button is off and the reason is shown.
+    /// H2 (owner, 2026-12-05): a shift can be closed also offline (the close goes through the outbox after the sales), so
+    /// <see cref="ISyncStatus.CanCloseShift"/> is always true now and the blocked state below is no longer reached.
     /// </summary>
     private void UpdateCloseState()
     {
