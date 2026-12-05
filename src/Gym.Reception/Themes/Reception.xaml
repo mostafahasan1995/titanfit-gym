@@ -10,8 +10,8 @@
         <Setter Property="MinHeight" Value="64" />
         <Setter Property="Padding" Value="14,10" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-        <Setter Property="Background" Value="{DynamicResource Brush.Panel2}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Chip}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.GlassBorderStrong}" />
         <Setter Property="BorderThickness" Value="1.5" />
         <Setter Property="FontFamily" Value="{DynamicResource Font.Body}" />
         <Setter Property="FontSize" Value="15" />
@@ -24,8 +24,8 @@
                 <ControlTemplate TargetType="RadioButton">
                     <Grid>
                         <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="14" />
-                        <Border x:Name="Overlay" Background="Transparent" CornerRadius="14" />
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="16" />
+                        <Border x:Name="Overlay" Background="Transparent" CornerRadius="16" />
                         <ContentPresenter Margin="{TemplateBinding Padding}"
                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
@@ -35,7 +35,7 @@
                             <Setter TargetName="Overlay" Property="Background" Value="{DynamicResource Brush.Hover}" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.Tinted}" />
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
@@ -70,7 +70,7 @@
     <!-- A small fact: caption above, value below (plan, start, end, ...). -->
     <Style x:Key="Fact.Caption" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{DynamicResource Font.Body}" />
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="13" />
         <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>

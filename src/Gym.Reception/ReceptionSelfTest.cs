@@ -73,18 +73,21 @@ internal static class ReceptionSelfTest
             : throw new InvalidOperationException($"ZXing read \"{read}\" instead of the code.");
     }
 
+    /// <summary>The check-in sounds of the luxe design (Gym.UI SoundService: granted, denied, error), read, not played.</summary>
     internal static string CheckInSounds()
     {
         var sounds = new List<string>();
-        foreach (var name in new[] { "ok.wav", "warning.wav", "denied.wav" })
+        foreach (var sound in new[] { UiSound.Granted, UiSound.Denied, UiSound.Error })
         {
-            var wav = Sounds.Read(name);
-            if (wav.Length < 1_000 || Encoding.ASCII.GetString(wav, 0, 4) != "RIFF" || Encoding.ASCII.GetString(wav, 8, 4) != "WAVE")
+            var name = SoundService.FileName(sound);
+            var wav = SoundService.Read(sound);
+            var seconds = SoundService.DurationSeconds(wav);
+            if (wav.Length < 1_000 || Encoding.ASCII.GetString(wav, 0, 4) != "RIFF" || Encoding.ASCII.GetString(wav, 8, 4) != "WAVE" || seconds <= 0)
             {
                 throw new InvalidDataException($"{name} is not a WAV file ({wav.Length} bytes).");
             }
 
-            sounds.Add($"{name} {wav.Length} bytes");
+            sounds.Add(FormattableString.Invariant($"{name} {wav.Length} bytes {seconds:0.00} s"));
         }
 
         return string.Join(", ", sounds);

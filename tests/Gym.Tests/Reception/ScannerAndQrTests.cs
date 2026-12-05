@@ -178,12 +178,12 @@ public sealed class ScannerAndQrTests
     }
 
     [Theory]
-    [InlineData("ok.wav")]
-    [InlineData("warning.wav")]
-    [InlineData("denied.wav")]
-    public void The_check_in_sounds_are_embedded_wav_files(string name)
+    [InlineData(Gym.UI.UiSound.Granted)]
+    [InlineData(Gym.UI.UiSound.Denied)]
+    [InlineData(Gym.UI.UiSound.Error)]
+    public void The_check_in_sounds_are_embedded_wav_files(Gym.UI.UiSound sound)
     {
-        var wav = Sounds.Read(name);
+        var wav = Gym.UI.SoundService.Read(sound);
 
         Assert.True(wav.Length > 4_000);
         Assert.Equal("RIFF", System.Text.Encoding.ASCII.GetString(wav, 0, 4));

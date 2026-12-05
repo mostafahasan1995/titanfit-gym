@@ -12,8 +12,9 @@
     <UserControl.Resources>
         <ResourceDictionary Source="/Gym.UI;component/Themes/DeepTeal.xaml" />
     </UserControl.Resources>
-    <Border x:Name="Frame" CornerRadius="20" Background="{DynamicResource Brush.LogoTile}"
-            BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
+    <!-- Luxe: a dark glass panel with a lit edge (opaque, so it stays dark on the Light backdrop). -->
+    <Border x:Name="Frame" CornerRadius="22" Background="{DynamicResource Brush.SidebarGradient}"
+            BorderBrush="{DynamicResource Brush.GlassEdge}" BorderThickness="1">
         <Grid x:Name="Inner" ClipToBounds="True">
             <Image x:Name="PreviewImage" Stretch="UniformToFill" FlowDirection="LeftToRight"
                    HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
@@ -28,6 +29,8 @@
                      Visibility="{Binding Visibility, ElementName=ScanFrame}">
                 <Grid x:Name="ScanFrame" Width="240" Height="240"
                       HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <!-- A soft aqua lamp behind the frame (static). -->
+                    <Ellipse Margin="-70" Fill="{DynamicResource Brush.AccentGlow}" Opacity="0.45" IsHitTestVisible="False" />
                     <Border Width="44" Height="44" HorizontalAlignment="Left" VerticalAlignment="Top"
                             BorderThickness="4,4,0,0" CornerRadius="18,0,0,0" BorderBrush="{DynamicResource Brush.Accent}" />
                     <Border Width="44" Height="44" HorizontalAlignment="Right" VerticalAlignment="Top"
@@ -44,6 +47,19 @@
                             <TranslateTransform x:Name="ScanLineOffset" Y="60" />
                         </Border.RenderTransform>
                     </Border>
+                    <!-- Luxe: a code was read. The frame flashes light and the corners light up (opacity only, then gone). -->
+                    <Border x:Name="ReadFlash" Margin="8" CornerRadius="16" Background="{DynamicResource Brush.AccentGlow}" Opacity="0"
+                            IsHitTestVisible="False" />
+                    <Grid x:Name="FlashCorners" Opacity="0" IsHitTestVisible="False">
+                        <Border Width="44" Height="44" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                BorderThickness="4,4,0,0" CornerRadius="18,0,0,0" BorderBrush="{DynamicResource Brush.Text}" />
+                        <Border Width="44" Height="44" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                BorderThickness="0,4,4,0" CornerRadius="0,18,0,0" BorderBrush="{DynamicResource Brush.Text}" />
+                        <Border Width="44" Height="44" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                                BorderThickness="4,0,0,4" CornerRadius="0,0,0,18" BorderBrush="{DynamicResource Brush.Text}" />
+                        <Border Width="44" Height="44" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                BorderThickness="0,0,4,4" CornerRadius="0,0,18,0" BorderBrush="{DynamicResource Brush.Text}" />
+                    </Grid>
                 </Grid>
             </Viewbox>
 
@@ -57,7 +73,7 @@
 
             <!-- Status chip -->
             <Border x:Name="StatusChip" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16" Padding="12,6"
-                    CornerRadius="999" Background="{DynamicResource Brush.Scrim}" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
+                    CornerRadius="14" Background="{DynamicResource Brush.Scrim}" BorderBrush="{DynamicResource Brush.GlassBorder}" BorderThickness="1">
                 <StackPanel Orientation="Horizontal">
                     <Ellipse x:Name="StatusDot" Width="8" Height="8" VerticalAlignment="Center" Fill="{DynamicResource Brush.Accent}" />
                     <TextBlock x:Name="StatusText" Margin="8,0,0,0" FontSize="13" VerticalAlignment="Center"
@@ -67,7 +83,7 @@
 
             <!-- Hint at the bottom -->
             <StackPanel x:Name="HintPanel" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="24,0,24,26">
-                <TextBlock x:Name="HintTitle" FontFamily="{DynamicResource Font.Heading}" FontSize="20" FontWeight="SemiBold"
+                <TextBlock x:Name="HintTitle" FontFamily="{DynamicResource Font.Heading}" FontSize="22" FontWeight="ExtraBold"
                            Foreground="{DynamicResource Brush.Text}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
                 <TextBlock x:Name="HintText" Margin="0,4,0,0" FontSize="14" Foreground="{DynamicResource Brush.TextSecondary}"
                            HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
