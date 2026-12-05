@@ -363,6 +363,11 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
 
                 continue;
             }
+            catch (GymApiException e) when (IsAppAccessLost(e))
+            {
+                await AppAccessLostAsync(ct);
+                return false;
+            }
             catch (Exception e) when (IsServerFailure(e, ct) || e is GymApiException { StatusCode: HttpStatusCode.Unauthorized })
             {
                 SetOnline(false);
@@ -467,6 +472,11 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
                     break;
                 }
             }
+        }
+        catch (GymApiException e) when (IsAppAccessLost(e))
+        {
+            await AppAccessLostAsync(ct);
+            return null;
         }
         catch (Exception e) when (IsServerFailure(e, ct) || e is GymApiException { StatusCode: HttpStatusCode.Unauthorized })
         {
@@ -744,6 +754,28 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
             SetOnline(false);
             return false;
         }
+    }
+
+    /// <summary>The server says this login may no longer use this station's app (H2: its app permission was taken away).</summary>
+    private static bool IsAppAccessLost(GymApiException e) => e.StatusCode == HttpStatusCode.Forbidden && e.Code == "not_allowed";
+
+    /// <summary>
+    /// The signed-in login lost this app (H2): his offline login on this PC goes, the session ends (back to the login
+    /// screen); the changes waiting here stay and are sent with the next login that may use the app.
+    /// </summary>
+    private async Task AppAccessLostAsync(CancellationToken ct)
+    {
+        SetOnline(true);
+        if (username is { } user)
+        {
+            await using var connection = store.OpenConnection();
+            await Bookkeeping.ForgetLoginAsync(connection, user, ct);
+        }
+
+        username = null;
+        password = null;
+        transport.AccessToken = null;
+        SessionRevoked?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>The server refused the token (it ran out after 12 hours, or the server restarted with a new key): a new login.</summary>

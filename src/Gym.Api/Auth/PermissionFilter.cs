@@ -17,6 +17,7 @@ internal static class PermissionFilter
             throw new ArgumentException("Name at least one permission.", nameof(names));
         }
 
+        builder.WithMetadata(new RequiredPermissions(names));
         return builder.AddEndpointFilter(async (context, next) =>
         {
             var access = await context.HttpContext.AccessAsync();
@@ -29,3 +30,6 @@ internal static class PermissionFilter
         });
     }
 }
+
+/// <summary>The permissions an endpoint needs (any of them), as endpoint metadata (the tests list every endpoint's).</summary>
+public sealed record RequiredPermissions(IReadOnlyList<string> Names);

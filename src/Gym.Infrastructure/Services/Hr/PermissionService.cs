@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace Gym.Infrastructure.Services;
 
 /// <summary>
@@ -284,8 +282,9 @@ public sealed class PermissionService(GymDbContext db, GymClock clock)
     private static List<string> Ordered(IEnumerable<string> names) =>
         names.Distinct(StringComparer.Ordinal).OrderBy(Index).ThenBy(n => n, StringComparer.Ordinal).ToList();
 
+    /// <summary>The audit detail: <c>before=a,b;after=a,c</c> (an override as <c>+name</c> or <c>-name</c>).</summary>
     private static string Change(IReadOnlyList<string> before, IReadOnlyList<string> after) =>
-        JsonSerializer.Serialize(new { before, after }, GymJson.Options);
+        "before=" + string.Join(",", before) + ";after=" + string.Join(",", after);
 
     private async Task<Dictionary<int, string>> StaffNamesAsync(IEnumerable<int> ids, CancellationToken ct)
     {

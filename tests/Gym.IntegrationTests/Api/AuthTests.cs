@@ -157,16 +157,26 @@ public sealed class AuthTests(ApiFactory fx) : IClassFixture<ApiFactory>
         Assert.False(trainer.CanLogIn);
         Assert.Null(trainer.Username);
         Assert.Equal("0933111222", trainer.Phone);
-        var noRole = await Assert.ThrowsAsync<GymApiException>(() =>
-            admin.UpdateStaffAsync(trainer.Id, new UpdateStaffRequest(trainer.FullName, StaffType.ClubTrainer, Username: "coach.rami")));
-        Assert.Equal("role_required", noRole.Code);
-
-        var withLogin = await admin.UpdateStaffAsync(trainer.Id, new UpdateStaffRequest(trainer.FullName, StaffType.ClubTrainer, Username: "coach.rami", Role: StaffRole.Reception));
+        // H2: a login needs no role; what it may do comes from his position (the Trainer: nothing) and his overrides.
+        var withLogin = await admin.UpdateStaffAsync(trainer.Id, new UpdateStaffRequest(trainer.FullName, StaffType.ClubTrainer, Username: "coach.rami"));
         Assert.False(withLogin.CanLogIn); // no password yet
+        Assert.Null(withLogin.Role);
         await admin.ResetStaffPasswordAsync(trainer.Id, "coach-test-pass");
         var coach = fx.Anonymous();
+        var login = await coach.LoginAsync("coach.rami", "coach-test-pass");
+        Assert.Equal(AccessDto.None.Permissions, login.Access!.Permissions);
+        await AssertForbiddenAsync(() => coach.SearchMembersAsync());
+
+        // The role of the old Staff screen is a label only now: Reception gives him nothing by itself.
+        await admin.UpdateStaffAsync(trainer.Id, new UpdateStaffRequest(trainer.FullName, StaffType.ClubTrainer, Username: "coach.rami", Role: StaffRole.Reception));
+        coach = fx.Anonymous();
         await coach.LoginAsync("coach.rami", "coach-test-pass");
         Assert.Equal(StaffRole.Reception, (await coach.GetMeAsync()).Role);
+        await AssertForbiddenAsync(() => coach.SearchMembersAsync());
+
+        // His own grant opens the Reception app's member search for him.
+        await admin.SetStaffPermissionsAsync(trainer.Id, new SetStaffPermissionsRequest([new(PermissionNames.AppReception, true)]));
+        await coach.SearchMembersAsync();
     }
 
     [Fact]

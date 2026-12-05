@@ -145,7 +145,7 @@ public sealed partial class SampleGymApi
     // Employees, cards, schedule
 
     public Task<IReadOnlyList<EmployeeDto>> GetEmployeesAsync(bool includeInactive = true, CancellationToken ct = default) =>
-        ListOf(staff.Where(s => includeInactive || s.IsActive).OrderBy(s => s.Id).Select(s => ToEmployee(Employee(s.Id))));
+        ListOf(staff.Where(s => s.Deleted is null && (includeInactive || s.IsActive)).OrderBy(s => s.Id).Select(s => ToEmployee(Employee(s.Id))));
 
     public Task<EmployeeDto> GetEmployeeAsync(int staffId, CancellationToken ct = default) => Task.FromResult(ToEmployee(Employee(staffId)));
 

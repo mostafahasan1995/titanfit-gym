@@ -62,7 +62,7 @@ public sealed class HrSyncTests(ApiFactory fx, ITestOutputHelper output) : IClas
 
             var serverRows = await Compare.ServerAsync(fx, ModelScope.Reception);
             var stationRows = await Compare.StationAsync(station);
-            foreach (var table in new[] { "attendance_punches", "staff_cards", "positions", "work_shifts", "role_permissions", "staff" })
+            foreach (var table in new[] { "attendance_punches", "staff_cards", "positions", "work_shifts", "position_permissions", "staff_permissions", "staff" })
             {
                 Assert.Equal(serverRows.Single(t => t.Table == table).Rows, stationRows.Single(t => t.Table == table).Rows);
             }
