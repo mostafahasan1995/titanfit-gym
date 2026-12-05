@@ -25,7 +25,9 @@ internal static class AuthEndpoints
             .RequireAuthorization(Policies.AnyStaff);
 
         // H2: the login's effective permissions now (after a PermissionsChanged event).
-        auth.MapGet("/access", (HttpContext http) => http.AccessAsync()).RequireAuthorization(Policies.AnyStaff);
+        // (Not a lambda of HttpContext alone: that would be taken as a RequestDelegate and write nothing.)
+        auth.MapGet("/access", (ClaimsPrincipal user, PermissionService permissions, CancellationToken ct) => permissions.AccessAsync(user.StaffId(), ct))
+            .RequireAuthorization(Policies.AnyStaff);
 
         auth.MapPost("/change-password", async (ChangePasswordRequest request, ClaimsPrincipal user, StaffService staff, CancellationToken ct) =>
         {
