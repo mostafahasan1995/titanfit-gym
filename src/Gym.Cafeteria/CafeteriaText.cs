@@ -125,8 +125,6 @@ public static class CafeteriaText
     /// <summary>{0} = the receipt number, {1} = the time.</summary>
     public static LocalText SaleDetail { get; } = new("Receipt {0} · cash · {1}", "إيصال رقم {0} · نقدًا · {1}");
 
-    public static LocalText Total { get; } = new("Total", "المجموع");
-
     public static LocalText PaidInPounds { get; } = new("Paid in pounds", "المدفوع بالليرة");
 
     public static LocalText Received { get; } = new("Received", "المستلم");
