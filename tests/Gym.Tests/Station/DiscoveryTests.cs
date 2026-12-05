@@ -137,7 +137,7 @@ public sealed class DiscoveryTests
         var remote = new GymApiClient(new HttpClient(new MovedServer(factory.Server.CreateHandler())) { BaseAddress = new Uri("http://old-address:5080/") });
         var api = await LocalFirstGymApi.OpenAsync(new LocalFirstOptions(
             Path.Combine(folder, StationStore.FileName(ModelScope.Cafeteria)), ModelScope.Cafeteria, new FixedStationKey(RandomNumberGenerator.GetBytes(32)),
-            remote, [StaffRole.Cashier, StaffRole.Admin]));
+            remote, PermissionNames.AppCafeteria));
         try
         {
             await Assert.ThrowsAsync<HttpRequestException>(() => api.GetHealthAsync());
