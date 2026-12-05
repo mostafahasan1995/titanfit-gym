@@ -116,6 +116,25 @@ public static class CafeteriaText
 
     public static LocalText NewOrder { get; } = new("New order", "طلب جديد");
 
+    // Cashier: the luxe design (the scanner chip and the "Sale complete" card)
+
+    public static LocalText ScannerReady { get; } = new("Scanner ready", "الماسح جاهز");
+
+    public static LocalText SaleComplete { get; } = new("Sale complete", "تمّت عملية البيع");
+
+    /// <summary>{0} = the receipt number, {1} = the time.</summary>
+    public static LocalText SaleDetail { get; } = new("Receipt {0} · cash · {1}", "إيصال رقم {0} · نقدًا · {1}");
+
+    public static LocalText PaidInPounds { get; } = new("Paid in pounds", "المدفوع بالليرة");
+
+    public static LocalText Received { get; } = new("Received", "المستلم");
+
+    public static LocalText SaleSynced { get; } = new("Synced with the server", "تمت مزامنة العملية مع الخادم");
+
+    public static LocalText SaleSending { get; } = new("Saved on this PC · sending to the server", "محفوظة على الجهاز · جارٍ إرسالها إلى الخادم");
+
+    public static LocalText SaleSavedOffline { get; } = new("Saved on this PC · sent when the server is back", "محفوظة على الجهاز · تُزامن عند عودة الاتصال");
+
     public static LocalText ClearOrderTitle { get; } = new("Clear the order?", "مسح الطلب؟");
 
     public static LocalText ClearOrderText { get; } = new("All items are taken out of the order.", "ستتم إزالة جميع الأصناف من الطلب.");

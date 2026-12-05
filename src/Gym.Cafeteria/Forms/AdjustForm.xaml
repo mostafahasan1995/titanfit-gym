@@ -17,8 +17,8 @@
             </DockPanel>
         </Border>
 
-        <Border Margin="0,16,0,0" Padding="4" CornerRadius="12" HorizontalAlignment="Left" Background="{DynamicResource Brush.Panel}"
-                BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
+        <Border Margin="0,16,0,0" Padding="4" CornerRadius="14" HorizontalAlignment="Left" Background="{DynamicResource Brush.Inset}"
+                BorderBrush="{DynamicResource Brush.GlassBorder}" BorderThickness="1">
             <StackPanel Orientation="Horizontal">
                 <RadioButton x:Name="ChangeMode" Style="{DynamicResource Lang.Toggle}" GroupName="AdjustMode" IsChecked="True" Padding="14,0"
                              Content="{ui:Loc {x:Static local:CafeteriaText.AdjustByChange}}" Checked="OnModeChanged" />

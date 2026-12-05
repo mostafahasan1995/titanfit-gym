@@ -99,7 +99,7 @@
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate DataType="{x:Type inventory:StockRow}">
                                             <controls:MoneyText Amount="{Binding Price}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
-                                                                Foreground="{DynamicResource Brush.Gold}" HorizontalAlignment="Left" />
+                                                                Foreground="{DynamicResource Brush.GoldText}" HorizontalAlignment="Left" />
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
@@ -169,7 +169,7 @@
                                     <StackPanel>
                                         <TextBlock Style="{DynamicResource Text.Overline}" Text="{ui:Loc {x:Static local:CafeteriaText.Price}}" />
                                         <controls:MoneyText x:Name="DetailPrice" FontFamily="{DynamicResource Font.Heading}" FontSize="18"
-                                                            FontWeight="Bold" Margin="0,9,0,0" HorizontalAlignment="Left" Foreground="{DynamicResource Brush.Gold}" />
+                                                            FontWeight="Bold" Margin="0,9,0,0" HorizontalAlignment="Left" Foreground="{DynamicResource Brush.GoldText}" />
                                         <controls:SypText x:Name="DetailPriceSyp" FontSize="12" Margin="0,2,0,0" HorizontalAlignment="Left" />
                                     </StackPanel>
                                 </Border>

@@ -1,9 +1,10 @@
 using System.ComponentModel;
-using System.Media;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using Gym.Cafeteria.Hardware;
 using Gym.Cafeteria.Receipts;
@@ -18,6 +19,9 @@ namespace Gym.Cafeteria.Pages;
 /// <summary>One item on the low-stock banner.</summary>
 public sealed record LowStockChip(string Name, string Stock);
 
+/// <summary>One line of the receipt on the "Sale complete" card: "Water 500 ml × 2" and its amount.</summary>
+public sealed record SaleLineView(string Text, string Amount);
+
 /// <summary>
 /// The cashier (POS) screen. The logic is in <see cref="CashierViewModel"/>; this class wires the controls, the
 /// barcode scanner (keyboard wedge on the window), live stock updates and the receipt printer.
@@ -27,7 +31,11 @@ public partial class CashierPage : PageView
     public static readonly DependencyProperty TileColumnsProperty = DependencyProperty.Register(
         nameof(TileColumns), typeof(int), typeof(CashierPage), new FrameworkPropertyMetadata(4));
 
-    private const double MinTileWidth = 172;
+    private const double MinTileWidth = 162;
+
+    // The gold seal's drawing: dash lengths in stroke widths (ring: 80 px circle, 3.5 px stroke; check: about 48 px, 5.5 px stroke).
+    private const double RingDash = 70;
+    private const double CheckDash = 9.5;
     private const int BannerItems = 3;
 
     private readonly CashierViewModel model;
@@ -39,6 +47,7 @@ public partial class CashierPage : PageView
     private ReceiptDto? paid;
     private LocalText? printStatus;
     private string? printError;
+    private decimal? shownShiftTotal;
 
     public CashierPage(PageContext context)
         : base(context)
@@ -76,6 +85,14 @@ public partial class CashierPage : PageView
         // A new rate (or none any more) changes the amount in pounds and the quick amounts.
         PropertyChangedEventManager.AddHandler(model.Rates, (_, _) => UpdateOrder(), string.Empty);
 
+        // The sale card says whether the sale reached the server, live.
+        if (Context.Sync is { } sync)
+        {
+            PropertyChangedEventManager.AddHandler(sync, (_, _) => _ = Dispatcher.InvokeAsync(UpdateSaleSyncNote), string.Empty);
+        }
+
+        SealRing.StrokeDashArray = new DoubleCollection([RingDash, RingDash]);
+        SealCheck.StrokeDashArray = new DoubleCollection([CheckDash, CheckDash]);
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         UpdateOrder();
@@ -248,13 +265,27 @@ public partial class CashierPage : PageView
         ChargeButton.IsEnabled = !cart.IsEmpty;
         ClearButton.IsEnabled = !cart.IsEmpty;
         var showPaid = paid is not null && cart.IsEmpty;
-        ItemCountText.Visibility = showPaid ? Visibility.Collapsed : Visibility.Visible;
         PaidPanel.Visibility = showPaid ? Visibility.Visible : Visibility.Collapsed;
-        OrderFooter.Visibility = showPaid ? Visibility.Collapsed : Visibility.Visible;
-        LinesScroller.Visibility = showPaid ? Visibility.Collapsed : Visibility.Visible;
+        OrderContent.Visibility = showPaid ? Visibility.Collapsed : Visibility.Visible;
         EmptyCart.Visibility = !showPaid && cart.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
-        QuickCashList.ItemsSource = CashMath.QuickAmounts(due.Amount, due.Currency).Select(a => new QuickCash(a, due.Currency)).ToList();
+        quickCashKey = null;
         UpdateChange();
+    }
+
+    private string? quickCashKey;
+
+    /// <summary>The quick amounts for the amount due; the one typed in is aqua-tinted (rebuilt only when that changes).</summary>
+    private void UpdateQuickCash(Currency currency, decimal due, decimal? cash)
+    {
+        var amounts = CashMath.QuickAmounts(due, currency);
+        var key = string.Join("|", amounts) + "/" + currency + "/" + cash;
+        if (key == quickCashKey)
+        {
+            return;
+        }
+
+        quickCashKey = key;
+        QuickCashList.ItemsSource = amounts.Select(a => new QuickCash(a, currency) { IsSelected = cash == a }).ToList();
     }
 
     private void UpdateChange()
@@ -273,6 +304,7 @@ public partial class CashierPage : PageView
         ChangeText.Currency = due.Currency;
         ChangeText.Amount = change ?? 0;
         ChangeLabel.Opacity = change is not null || tooLow ? 1 : 0.5;
+        UpdateQuickCash(due.Currency, due.Amount, cash);
     }
 
     private void UpdateShift()
@@ -287,6 +319,14 @@ public partial class CashierPage : PageView
             ShiftTotalText.Currency = summary.Shift.CashCurrency;
             ShiftTotalText.Amount = summary.SalesTotal;
             ShiftTotalText.Visibility = Visibility.Visible;
+
+            // After a sale the shift total nods (luxe motion).
+            if (shownShiftTotal is { } before && summary.SalesTotal > before)
+            {
+                Motion.Bump(ShiftTotalText, 1.12, 120, 600);
+            }
+
+            shownShiftTotal = summary.SalesTotal;
         }
         else
         {
@@ -312,13 +352,27 @@ public partial class CashierPage : PageView
             : "";
     }
 
-    private void ShowPaid(ReceiptDto receipt)
+    /// <summary>
+    /// The "Sale complete" card (still 06): receipt number and time, the lines, the gold total, the cash received and the
+    /// change (counting up), printing and whether the sale reached the server. <paramref name="animate"/>: the entrance
+    /// (fade, drop, the gold seal drawing itself, the sparks) right after the sale.
+    /// </summary>
+    private void ShowPaid(ReceiptDto receipt, bool animate = false)
     {
         var language = Context.Language;
-        var paidText = receipt.Currency == Currency.Syp && receipt.PriceCurrency == Currency.Usd
-            ? Money.FormatWithSyp(receipt.Total, ReceiptLayout.AmountDue(receipt), language)
-            : Money.Format(receipt.PriceCurrency, receipt.Total, language);
-        PaidDetailText.Text = BidiText.FixNumbers(CafeteriaText.PaidDetail.Format(language, SyncText.ReceiptNumber(receipt.Number, receipt.LocalNumber, language), paidText), language);
+        PaidDetailText.Text = BidiText.FixNumbers(
+            CafeteriaText.SaleDetail.Format(language, SyncText.ReceiptNumber(receipt.Number, receipt.LocalNumber, language), DateText.Time(receipt.At)), language);
+        SaleLines.ItemsSource = receipt.Lines.Select(line => new SaleLineView(
+            LineText(ReceiptLayout.ProductName(line.NameEn, line.NameAr, language), line.Quantity, language),
+            Money.Format(receipt.PriceCurrency, line.LineTotal, language))).ToList();
+        SaleTotalText.Currency = receipt.PriceCurrency;
+        SaleTotalText.Amount = receipt.Total;
+        var inPounds = receipt.Currency == Currency.Syp && receipt.PriceCurrency == Currency.Usd;
+        SaleSypRow.Visibility = inPounds ? Visibility.Visible : Visibility.Collapsed;
+        SaleSypText.Text = Money.FormatSyp(ReceiptLayout.AmountDue(receipt), language);
+        SaleReceivedRow.Visibility = receipt.CashReceived is not null ? Visibility.Visible : Visibility.Collapsed;
+        SaleReceivedText.Currency = receipt.Currency;
+        SaleReceivedText.Amount = receipt.CashReceived ?? 0;
         PaidChangePanel.Visibility = receipt.Change is > 0 ? Visibility.Visible : Visibility.Collapsed;
         PaidChangeText.Currency = receipt.Currency;
         PaidChangeText.Amount = receipt.Change ?? 0;
@@ -329,6 +383,89 @@ public partial class CashierPage : PageView
         PrintStatusText.SetResourceReference(TextBlock.ForegroundProperty, printBrush);
         PrintIcon.SetResourceReference(Gym.UI.Controls.Icon.ForegroundProperty, printBrush);
         ReprintButton.IsEnabled = !Context.IsSample;
+        UpdateSaleSyncNote();
+        if (animate)
+        {
+            AnimateSaleCard();
+        }
+    }
+
+    /// <summary>"Water 500 ml × 2": the name keeps its own direction, the count stays in reading order.</summary>
+    private static string LineText(string name, int quantity, AppLanguage language)
+    {
+        var text = name + " × " + NumberText.Format(quantity);
+        return language == AppLanguage.Arabic && !BidiText.HasRtl(name) ? BidiText.Ltr(text) : BidiText.FixNumbers(text, language);
+    }
+
+    /// <summary>The sale card's second note: synced, still sending, or saved on this PC until the server is back.</summary>
+    private void UpdateSaleSyncNote()
+    {
+        if (paid is not { } receipt)
+        {
+            return;
+        }
+
+        var sync = Context.Sync;
+        var offline = receipt.IsProvisional && (sync is null || !sync.IsOnline);
+        var (text, brush, icon) = offline || (sync is not null && !sync.IsOnline)
+            ? (CafeteriaText.SaleSavedOffline, "Brush.Warning", UiIcons.WifiOff)
+            : sync is { PendingCount: > 0 } || receipt.IsProvisional
+                ? (CafeteriaText.SaleSending, "Brush.Accent", UiIcons.Sync)
+                : (CafeteriaText.SaleSynced, "Brush.Good", UiIcons.Check);
+        SaleSyncText.Text = text.For(Context.Language);
+        SaleSyncText.SetResourceReference(TextBlock.ForegroundProperty, brush);
+        SaleSyncIcon.Data = icon;
+        SaleSyncIcon.SetResourceReference(Gym.UI.Controls.Icon.ForegroundProperty, brush);
+    }
+
+    /// <summary>
+    /// The card falls into place (fade, 24 px, 97 %), the gold seal grows with a small overshoot while its ring draws
+    /// itself and then the check, six gold sparks fly out, then the receipt, the buttons and the notes fade in.
+    /// Opacity and transforms only; nothing with reduced motion.
+    /// </summary>
+    private void AnimateSaleCard()
+    {
+        Sparks.Children.Clear();
+        PaidChangeText.Replay();
+        SealRing.StrokeDashOffset = 0;
+        SealCheck.StrokeDashOffset = 0;
+        if (Motion.IsReduced)
+        {
+            SealRing.BeginAnimation(Shape.StrokeDashOffsetProperty, null);
+            SealCheck.BeginAnimation(Shape.StrokeDashOffsetProperty, null);
+            return;
+        }
+
+        Motion.Pop(PaidPanel, 0, 0.97, -24, 340);
+        var seal = Motion.Parts(Seal).Scale;
+        var grow = Motion.Tween(0.6, 1, 80, 420, Motion.Back);
+        seal.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
+        seal.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
+        SealRing.BeginAnimation(Shape.StrokeDashOffsetProperty, Motion.Tween(RingDash, 0, 120, 520, Motion.InOut));
+        SealCheck.BeginAnimation(Shape.StrokeDashOffsetProperty, Motion.Tween(CheckDash, 0, 420, 300));
+        Motion.FadeIn(SalePaper, 300, 360);
+        Motion.FadeIn(SaleButtons, 500, 360);
+        Motion.FadeIn(SalePrintNote, 650, 360);
+        Motion.FadeIn(SaleSyncNote, 750, 360);
+
+        var scale = Seal.ActualWidth > 0 ? Seal.ActualWidth / 88 : 1;
+        for (var i = 0; i < 6; i++)
+        {
+            var spark = new Grid { Width = 16, Height = 16, Margin = new Thickness(-8, -8, 0, 0), Opacity = 0, IsHitTestVisible = false };
+            var glow = new Ellipse();
+            glow.SetResourceReference(Shape.FillProperty, "Brush.GoldGlow");
+            var core = new Ellipse { Width = 6, Height = 6 };
+            core.SetResourceReference(Shape.FillProperty, "Brush.GoldLight");
+            spark.Children.Add(glow);
+            spark.Children.Add(core);
+            Sparks.Children.Add(spark);
+            var angle = (-Math.PI / 2) + ((i - 2.5) * 0.5);
+            var move = Motion.Parts(spark).Move;
+            var delay = 520 + (i * 50);
+            move.BeginAnimation(TranslateTransform.XProperty, Motion.Tween(Math.Cos(angle) * 32 * scale, Math.Cos(angle) * 68 * scale, delay, 1000));
+            move.BeginAnimation(TranslateTransform.YProperty, Motion.Tween(Math.Sin(angle) * 32 * scale, (Math.Sin(angle) * 68 * scale) - (8 * scale), delay, 1000));
+            Motion.Flash(spark, 1, 320, 680, delay);
+        }
     }
 
     private void StartNewOrder()
@@ -340,7 +477,7 @@ public partial class CashierPage : PageView
         UpdateOrder();
     }
 
-    private void AddProduct(ProductDto product)
+    private AddResult AddProduct(ProductDto product)
     {
         if (paid is not null)
         {
@@ -349,8 +486,13 @@ public partial class CashierPage : PageView
 
         var language = Context.Language;
         var name = ReceiptLayout.ProductName(product.NameEn, product.NameAr, language);
-        switch (model.Add(product))
+        var wasInCart = model.Cart.QuantityOf(product.Id);
+        var result = model.Add(product);
+        switch (result)
         {
+            case AddResult.Added:
+                AnimateAdded(product.Id, wasInCart == 0);
+                break;
             case AddResult.OutOfStock:
                 Warn(CafeteriaText.ItemOutOfStock.Format(language, name));
                 break;
@@ -361,15 +503,68 @@ public partial class CashierPage : PageView
                 Warn(CafeteriaText.ItemNotForSale.Format(language, name));
                 break;
         }
+
+        return result;
     }
+
+    /// <summary>
+    /// Luxe motion after an item went into the cart: a new line slides in from the items with an aqua light that fades
+    /// (and scrolls into view), or the line's quantity nods; the tile's ×N badge pops in or bumps.
+    /// </summary>
+    private void AnimateAdded(int productId, bool newLine)
+    {
+        if (Motion.IsReduced)
+        {
+            return;
+        }
+
+        _ = Dispatcher.InvokeAsync(
+            () =>
+            {
+                if (model.Cart.Find(productId) is { } line && LineList.ItemContainerGenerator.ContainerFromItem(line) is ContentPresenter row)
+                {
+                    if (newLine)
+                    {
+                        Motion.SlideIn(row, -46, 40, 360);
+                        if (TemplatePart<UIElement>(row, "Highlight") is { } light)
+                        {
+                            Motion.Flash(light, 1, 80, 1200, 60);
+                        }
+
+                        row.BringIntoView();
+                    }
+                    else if (TemplatePart<UIElement>(row, "QuantityText") is { } quantity)
+                    {
+                        Motion.Bump(quantity, 1.35, 100, 300);
+                    }
+                }
+
+                if (model.Tiles.FirstOrDefault(t => t.Id == productId) is { } tile
+                    && TileList.ItemContainerGenerator.ContainerFromItem(tile) is ContentPresenter cell
+                    && TemplatePart<UIElement>(cell, "Badge") is { } badge)
+                {
+                    if (newLine)
+                    {
+                        Motion.Enter(badge, 40, 0.3, 320);
+                    }
+                    else
+                    {
+                        Motion.Bump(badge, 1.25, 90, 300);
+                    }
+                }
+            },
+            DispatcherPriority.Loaded);
+    }
+
+    /// <summary>A named element of an item's data template.</summary>
+    private static T? TemplatePart<T>(ContentPresenter presenter, string name)
+        where T : class =>
+        presenter.ContentTemplate?.FindName(name, presenter) as T;
 
     private void Warn(string message)
     {
-        if (!Context.IsSample)
-        {
-            SystemSounds.Exclamation.Play();
-        }
-
+        // Luxe sounds: two low clicks (never in the smoke screenshots; muted with the Sound button).
+        SoundService.Play(UiSound.Error);
         Context.Ui.Toast(message, ToastKind.Warning);
     }
 
@@ -396,6 +591,9 @@ public partial class CashierPage : PageView
             var name = ReceiptLayout.ProductName(outcome.Product.NameEn, outcome.Product.NameAr, Context.Language);
             switch (outcome.Result)
             {
+                case AddResult.Added:
+                    AnimateAdded(outcome.Product.Id, model.Cart.QuantityOf(outcome.Product.Id) == 1);
+                    break;
                 case AddResult.OutOfStock:
                     Warn(CafeteriaText.ItemOutOfStock.Format(Context.Language, name));
                     break;
@@ -440,7 +638,8 @@ public partial class CashierPage : PageView
             printStatus = Context.IsSample ? CafeteriaText.SampleNotPrinted : CafeteriaText.Printing;
             CashInput.Text = "";
             UpdateOrder();
-            ShowPaid(receipt);
+            SoundService.Play(UiSound.Sale);
+            ShowPaid(receipt, animate: true);
             await Dispatcher.Yield(DispatcherPriority.Background);
             Print(receipt);
             return;
@@ -448,6 +647,7 @@ public partial class CashierPage : PageView
 
         if (outcome.Shortages.Count > 0)
         {
+            SoundService.Play(UiSound.Error);
             await ShowShortagesAsync(outcome.Shortages).ConfigureAwait(true);
         }
         else if (outcome.Error is TaskCanceledException)
@@ -640,10 +840,34 @@ public partial class CashierPage : PageView
 
     private void OnTileClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: ProductTile tile })
+        if (sender is Button { DataContext: ProductTile tile } button && AddProduct(tile.Product) != AddResult.Added)
         {
-            AddProduct(tile.Product);
+            // Cannot be sold now (out of stock, no more in stock, not for sale): the tile shakes and its red ring flashes.
+            Motion.Shake(button, 0, 8, 600, 3);
+            if (button.Template?.FindName("PART_BadRing", button) is UIElement ring)
+            {
+                Motion.Flash(ring, 1, 80, 900);
+            }
         }
+    }
+
+    /// <summary>A soft aqua ripple spreads from the finger (or the mouse) over the tile, 520 ms.</summary>
+    private void OnTilePointerDown(object sender, MouseButtonEventArgs e)
+    {
+        if (Motion.IsReduced || sender is not Button button
+            || button.Template?.FindName("PART_Ripple", button) is not Ellipse ripple || ripple.Parent is not Canvas canvas)
+        {
+            return;
+        }
+
+        var at = e.GetPosition(canvas);
+        Canvas.SetLeft(ripple, at.X - (ripple.Width / 2));
+        Canvas.SetTop(ripple, at.Y - (ripple.Height / 2));
+        var scale = Motion.Parts(ripple).Scale;
+        var grow = Motion.Tween(1, 14, 0, 520);
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
+        ripple.BeginAnimation(OpacityProperty, Motion.Tween(0.9, 0, 0, 520));
     }
 
     private void OnCategoryChecked(object sender, RoutedEventArgs e)
@@ -670,7 +894,7 @@ public partial class CashierPage : PageView
             e.Handled = true;
             SearchInput.Text = "";
             model.Search = "";
-            AddProduct(product);
+            _ = AddProduct(product);
         }
     }
 
@@ -684,10 +908,16 @@ public partial class CashierPage : PageView
 
     private void OnIncreaseClick(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: CartLine line } && !model.Cart.Increase(line))
+        if (sender is FrameworkElement { DataContext: CartLine line })
         {
-            var name = line.Name;
-            Warn(CafeteriaText.NoMoreInStock.Format(Context.Language, name, NumberText.Format(line.Product.Stock)));
+            if (model.Cart.Increase(line))
+            {
+                AnimateAdded(line.ProductId, newLine: false);
+            }
+            else
+            {
+                Warn(CafeteriaText.NoMoreInStock.Format(Context.Language, line.Name, NumberText.Format(line.Product.Stock)));
+            }
         }
     }
 

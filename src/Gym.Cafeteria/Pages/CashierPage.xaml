@@ -1,6 +1,8 @@
 <!--
-    The cashier (POS) screen, after design/Cafeteria-POS.dc.html: low-stock banner, search / barcode box, category tabs and
-    big product tiles on the left; the order (cart with + and −, cash received, change, total, Charge) on the right.
+    The cashier (POS) screen in the luxe design (owner-approved 2026-12-05, stills 05 and 06): an amber glass low-stock
+    strip, the glass scan / search box, category chips and glass product tiles on the left; the order (shift, cart lines
+    sliding in, cash received, change, the gold total and Charge) on the right, and after a sale the "Sale complete" card
+    with the gold seal over the order.
     A USB barcode scanner in keyboard mode works anywhere on this screen (see Hardware/BarcodeWedge.cs).
     Logic: Sales/CashierViewModel.cs. Strings: CafeteriaText.cs.
 -->
@@ -14,29 +16,50 @@
                 xmlns:pages="clr-namespace:Gym.Cafeteria.Pages"
                 xmlns:sales="clr-namespace:Gym.Cafeteria.Sales">
     <shell:PageView.Resources>
-        <!-- A product tile: panel card, accent border while the item is in the cart. -->
+        <!--
+            A product tile: glass with a lit edge. In the cart: an aqua ring with a soft halo. Pressed: it gives (0.95) and a
+            soft aqua ripple spreads from the finger (PART_Ripple, code). A tap that cannot add the item: it shakes and the
+            red ring flashes (PART_BadRing, code). An item out of stock stays tappable (dimmed) so the cashier gets that answer.
+        -->
         <Style x:Key="Tile" TargetType="Button">
-            <Setter Property="Background" Value="{DynamicResource Brush.Panel}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Line}" />
+            <Setter Property="Background" Value="{DynamicResource Brush.Glass}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.GlassEdge}" />
             <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
-            <Setter Property="BorderThickness" Value="1.5" />
-            <Setter Property="Padding" Value="14" />
-            <Setter Property="MinHeight" Value="148" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="14,14,14,12" />
+            <Setter Property="MinHeight" Value="156" />
             <Setter Property="Margin" Value="6" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Stretch" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="ui:Motion.PressFeedback" Value="True" />
+            <Setter Property="ui:Motion.PressScale" Value="0.95" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
                         <Grid x:Name="Root">
+                            <Border x:Name="Halo" Margin="-4" CornerRadius="22" BorderThickness="4" Opacity="0" IsHitTestVisible="False"
+                                    BorderBrush="{DynamicResource Brush.AccentLine}" />
                             <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="16" />
-                            <Border x:Name="Overlay" Background="Transparent" CornerRadius="16" />
+                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="18" />
+                            <Grid ClipToBounds="True" IsHitTestVisible="False" Margin="1">
+                                <Canvas x:Name="PART_RippleCanvas">
+                                    <Ellipse x:Name="PART_Ripple" Width="24" Height="24" Opacity="0" Fill="{DynamicResource Brush.AccentGlow}" />
+                                </Canvas>
+                            </Grid>
+                            <Border x:Name="Overlay" Background="Transparent" CornerRadius="18" />
+                            <Border x:Name="Ring" CornerRadius="18" BorderThickness="2" Opacity="0" IsHitTestVisible="False"
+                                    BorderBrush="{DynamicResource Brush.Accent}" />
+                            <Border x:Name="PART_BadRing" CornerRadius="18" BorderThickness="2" Opacity="0" IsHitTestVisible="False"
+                                    BorderBrush="{DynamicResource Brush.Bad}" />
                             <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
                         </Grid>
                         <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsInCart}" Value="True">
+                                <Setter TargetName="Ring" Property="Opacity" Value="0.9" />
+                                <Setter TargetName="Halo" Property="Opacity" Value="0.35" />
+                            </DataTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Overlay" Property="Background" Value="{DynamicResource Brush.Hover}" />
                             </Trigger>
@@ -44,7 +67,8 @@
                                 <Setter TargetName="Overlay" Property="Background" Value="{DynamicResource Brush.Pressed}" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter Property="BorderBrush" Value="{DynamicResource Brush.Text}" />
+                                <Setter TargetName="Ring" Property="Opacity" Value="1" />
+                                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Brush.Text}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter TargetName="Root" Property="Opacity" Value="0.45" />
@@ -55,31 +79,35 @@
             </Setter>
         </Style>
 
-        <!-- A category tab: a pill with the name and the number of items. -->
+        <!-- A category chip: glass with the name and the number of items; the chosen one is aqua-tinted with a soft glow. -->
         <Style x:Key="CategoryChip" TargetType="RadioButton">
             <Setter Property="MinHeight" Value="44" />
-            <Setter Property="Padding" Value="16,0" />
+            <Setter Property="Padding" Value="18,0" />
             <Setter Property="Margin" Value="0,0,8,0" />
             <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
-            <Setter Property="Background" Value="{DynamicResource Brush.Panel}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+            <Setter Property="Background" Value="{DynamicResource Brush.Chip}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.GlassBorder}" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="1" CornerRadius="22" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter VerticalAlignment="Center" />
-                        </Border>
+                        <Grid>
+                            <Border x:Name="Glow" Margin="-6,-4,-6,-8" Background="{DynamicResource Brush.AccentGlow}" Opacity="0" IsHitTestVisible="False" />
+                            <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="1" CornerRadius="14" Padding="{TemplateBinding Padding}">
+                                <ContentPresenter VerticalAlignment="Center" />
+                            </Border>
+                        </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
-                                <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.Tinted}" />
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brush.TintedLine}" />
+                                <Setter TargetName="Glow" Property="Opacity" Value="0.45" />
+                                <Setter Property="Foreground" Value="{DynamicResource Brush.TintedText}" />
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Brush.Text}" />
@@ -90,23 +118,47 @@
             </Setter>
         </Style>
 
-        <!-- The − and + buttons of a cart line. -->
+        <!-- The − and + buttons of a cart line (inside the dark quantity pill). -->
         <Style x:Key="Stepper" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Width" Value="44" />
             <Setter Property="Height" Value="44" />
             <Setter Property="MinWidth" Value="44" />
             <Setter Property="MinHeight" Value="44" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="ui:ThemeAssist.CornerRadius" Value="10" />
-            <Setter Property="Background" Value="{DynamicResource Brush.Panel2}" />
+            <Setter Property="ui:ThemeAssist.CornerRadius" Value="11" />
+            <Setter Property="Background" Value="{DynamicResource Brush.Inset}" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
             <Setter Property="BorderThickness" Value="0" />
+        </Style>
+
+        <!-- A quick cash amount: glass; the one typed in is aqua-tinted. -->
+        <Style x:Key="QuickCashButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Margin" Value="3,0" />
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Brush.Tinted}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.TintedLine}" />
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.TintedText}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- A row of the sale-complete receipt: label at the start, amount at the end. -->
+        <Style x:Key="PaperLabel" TargetType="TextBlock" BasedOn="{StaticResource Text.Body}">
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
     </shell:PageView.Resources>
 
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="24" />
+            <ColumnDefinition Width="22" />
             <ColumnDefinition Width="0.9*" MinWidth="340" MaxWidth="404" />
         </Grid.ColumnDefinitions>
 
@@ -119,14 +171,14 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- Low-stock warning (also on the Stock screen). -->
-            <Border x:Name="LowStockBanner" Grid.Row="0" Margin="0,0,0,14" Padding="14,8" CornerRadius="14" Visibility="Collapsed"
+            <!-- Low-stock warning (also on the Stock screen): an amber glass strip with the lowest items as chips. -->
+            <Border x:Name="LowStockBanner" Grid.Row="0" Margin="0,0,0,12" Padding="16,7" CornerRadius="16" Visibility="Collapsed"
                     Background="{DynamicResource Brush.WarningSoft}" BorderBrush="{DynamicResource Brush.WarningLine}" BorderThickness="1">
                 <DockPanel>
                     <controls:Icon DockPanel.Dock="Left" Data="{x:Static ui:UiIcons.Alert}" Size="20" VerticalAlignment="Center"
                                    Foreground="{DynamicResource Brush.Warning}" />
-                    <TextBlock x:Name="LowStockTitle" DockPanel.Dock="Left" Style="{DynamicResource Text.Strong}" FontSize="14" Margin="10,0,14,0"
-                               VerticalAlignment="Center" />
+                    <TextBlock x:Name="LowStockTitle" DockPanel.Dock="Left" Style="{DynamicResource Text.Strong}" FontSize="14" FontWeight="Bold"
+                               Margin="10,0,14,0" VerticalAlignment="Center" />
                     <TextBlock x:Name="LowStockMore" DockPanel.Dock="Right" Style="{DynamicResource Text.Caption}" VerticalAlignment="Center"
                                Margin="8,0,0,0" />
                     <ItemsControl x:Name="LowStockList" Focusable="False" VerticalAlignment="Center" ClipToBounds="True">
@@ -137,11 +189,11 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type pages:LowStockChip}">
-                                <Border Margin="0,0,8,0" Padding="10,4" CornerRadius="10" Background="{DynamicResource Brush.Panel}"
-                                        BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
+                                <Border Margin="0,0,8,0" Padding="10,4" CornerRadius="11" Background="{DynamicResource Brush.Inset}"
+                                        BorderBrush="{DynamicResource Brush.InsetLine}" BorderThickness="1">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding Name}" FontSize="13" Foreground="{DynamicResource Brush.Text}" MaxWidth="150"
-                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextTertiary}"
+                                                   MaxWidth="150" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                         <TextBlock Text="{Binding Stock}" FontSize="13" FontWeight="Bold" Margin="8,0,0,0" VerticalAlignment="Center"
                                                    FontFamily="{DynamicResource Font.Heading}" Foreground="{DynamicResource Brush.Warning}" />
                                     </StackPanel>
@@ -152,14 +204,23 @@
                 </DockPanel>
             </Border>
 
-            <!-- Search or scan -->
-            <StackPanel Grid.Row="1">
-                <TextBlock Style="{DynamicResource Text.Label}" Text="{ui:Loc {x:Static local:CafeteriaText.SearchLabel}}" />
-                <controls:SearchBox x:Name="SearchInput" Margin="0,6,0,0" SearchChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown"
+            <!-- Search or scan: the glass box with "Scanner ready" at its end (the keyboard wedge listens on this screen). -->
+            <Grid Grid.Row="1">
+                <controls:SearchBox x:Name="SearchInput" SearchChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown"
+                                    AutomationProperties.Name="{ui:Loc {x:Static local:CafeteriaText.SearchLabel}}"
                                     ui:ThemeAssist.Placeholder="{ui:Loc {x:Static local:CafeteriaText.SearchPlaceholder}}" />
-            </StackPanel>
+                <Border x:Name="ScannerChip" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" Padding="10,3"
+                        CornerRadius="9" BorderThickness="1" IsHitTestVisible="False" ui:Responsive.CollapseWhenNarrow="True"
+                        Background="{DynamicResource Brush.Inset}" BorderBrush="{DynamicResource Brush.GlassBorderStrong}">
+                    <StackPanel Orientation="Horizontal">
+                        <controls:Icon Data="{x:Static ui:UiIcons.Barcode}" Size="14" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Accent}" />
+                        <TextBlock Margin="6,0,0,0" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Brush.TextSecondary}" Text="{ui:Loc {x:Static local:CafeteriaText.ScannerReady}}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
 
-            <!-- Category tabs -->
+            <!-- Category chips -->
             <ItemsControl x:Name="CategoryList" Grid.Row="2" Margin="0,14,0,8" Focusable="False">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -171,8 +232,8 @@
                         <RadioButton Style="{StaticResource CategoryChip}" GroupName="CashierCategory" Margin="0,0,8,6"
                                      IsChecked="{Binding IsSelected, Mode=TwoWay}" Checked="OnCategoryChecked">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding Count}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center"
+                                <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Count}" FontSize="12" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"
                                            Foreground="{DynamicResource Brush.TextSecondary}" />
                             </StackPanel>
                         </RadioButton>
@@ -193,32 +254,34 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type sales:ProductTile}">
-                                <Button Click="OnTileClick" IsEnabled="{Binding CanAdd}"
+                                <Button Style="{StaticResource Tile}" Click="OnTileClick" PreviewMouseLeftButtonDown="OnTilePointerDown"
                                         AutomationProperties.Name="{Binding AccessibleName}">
-                                    <Button.Style>
-                                        <Style TargetType="Button" BasedOn="{StaticResource Tile}">
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsInCart}" Value="True">
-                                                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Button.Style>
                                     <Grid>
                                         <Grid.RowDefinitions>
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="*" />
                                             <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
-                                        <Border Grid.Row="0" Width="44" Height="44" CornerRadius="12" HorizontalAlignment="Left"
-                                                Background="{DynamicResource Brush.AccentSoft}">
+                                        <!-- Icon, name and price dim when the item cannot be added (the stock line stays readable). -->
+                                        <Grid.Resources>
+                                            <Style x:Key="Dimmed" TargetType="FrameworkElement">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding CanAdd}" Value="False">
+                                                        <Setter Property="Opacity" Value="0.42" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Grid.Resources>
+                                        <Border Grid.Row="0" Width="46" Height="46" CornerRadius="14" HorizontalAlignment="Left" BorderThickness="1"
+                                                Background="{DynamicResource Brush.Tinted}" BorderBrush="{DynamicResource Brush.TintedLine}"
+                                                Style="{StaticResource Dimmed}">
                                             <controls:Icon Data="{Binding Icon}" Size="24" Foreground="{DynamicResource Brush.Accent}"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
-                                        <Border Grid.Row="0" MinWidth="30" Height="28" Padding="8,0" CornerRadius="14" HorizontalAlignment="Right"
-                                                VerticalAlignment="Top" Background="{DynamicResource Brush.AccentFill}">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
+                                        <!-- ×N in the cart: a bright aqua badge with a soft glow (it pops in and bumps on +1, code). -->
+                                        <Grid x:Name="Badge" Grid.Row="0" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                            <Grid.Style>
+                                                <Style TargetType="Grid">
                                                     <Setter Property="Visibility" Value="Collapsed" />
                                                     <Style.Triggers>
                                                         <DataTrigger Binding="{Binding IsInCart}" Value="True">
@@ -226,20 +289,26 @@
                                                         </DataTrigger>
                                                     </Style.Triggers>
                                                 </Style>
-                                            </Border.Style>
-                                            <TextBlock Text="{Binding InCartText}" FontSize="13" FontWeight="Bold" FlowDirection="LeftToRight"
-                                                       HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextOnAccent}" />
-                                        </Border>
-                                        <TextBlock Grid.Row="1" Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Margin="0,10,0,8"
-                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="42" LineHeight="20"
-                                                   LineStackingStrategy="BlockLineHeight" Foreground="{DynamicResource Brush.Text}" />
+                                            </Grid.Style>
+                                            <Border Margin="-8,-6,-8,-10" Background="{DynamicResource Brush.AccentGlow}" IsHitTestVisible="False" />
+                                            <Border MinWidth="34" Height="28" Padding="9,0" CornerRadius="10" Background="{DynamicResource Brush.AccentButton}"
+                                                    BorderBrush="{DynamicResource Brush.ButtonHighlight}" BorderThickness="0,1,0,0">
+                                                <TextBlock Text="{Binding InCartText}" FontSize="14" FontWeight="ExtraBold" FlowDirection="LeftToRight"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextOnAccent}" />
+                                            </Border>
+                                        </Grid>
+                                        <TextBlock Grid.Row="1" Text="{Binding Name}" FontSize="16" FontWeight="Bold" Margin="0,12,0,8"
+                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="44" LineHeight="21"
+                                                   LineStackingStrategy="BlockLineHeight" Foreground="{DynamicResource Brush.Text}"
+                                                   Style="{StaticResource Dimmed}" />
                                         <StackPanel Grid.Row="2">
-                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                                <controls:MoneyText Amount="{Binding Price}" FontFamily="{DynamicResource Font.Heading}" FontSize="17"
-                                                                    FontWeight="Bold" Foreground="{DynamicResource Brush.Gold}" VerticalAlignment="Bottom" />
-                                                <controls:SypText Amount="{Binding Price}" FontSize="12" Margin="8,0,0,2" VerticalAlignment="Bottom" />
-                                            </StackPanel>
-                                            <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                            <DockPanel Style="{StaticResource Dimmed}">
+                                                <controls:SypText DockPanel.Dock="Right" Amount="{Binding Price}" FontSize="11" Margin="6,0,0,3"
+                                                                  VerticalAlignment="Bottom" />
+                                                <controls:MoneyText Amount="{Binding Price}" FontSize="20" FontWeight="Bold" VerticalAlignment="Bottom"
+                                                                    HorizontalAlignment="Left" />
+                                            </DockPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                                                 <StackPanel.Style>
                                                     <Style TargetType="StackPanel">
                                                         <Setter Property="TextElement.Foreground" Value="{DynamicResource Brush.TextSecondary}" />
@@ -254,7 +323,7 @@
                                                     </Style>
                                                 </StackPanel.Style>
                                                 <controls:Icon Data="{x:Static ui:UiIcons.Box}" Size="14" Margin="0,0,6,0" VerticalAlignment="Center" />
-                                                <TextBlock Text="{Binding StockText}" FontSize="12" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding StockText}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
                                             </StackPanel>
                                         </StackPanel>
                                     </Grid>
@@ -269,82 +338,90 @@
             </ScrollViewer>
         </Grid>
 
-        <!-- Order -->
+        <!-- Order: a glass panel; after a sale the "Sale complete" card covers it. -->
         <Border Grid.Column="2" Style="{DynamicResource Card}" Padding="20">
-            <DockPanel>
-                <!-- Header: title, item count, Clear -->
-                <DockPanel DockPanel.Dock="Top">
-                    <Button x:Name="ClearButton" DockPanel.Dock="Right" Style="{DynamicResource Button.Ghost}" VerticalAlignment="Center"
-                            ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Trash}" Content="{ui:Loc {x:Static ui:CommonText.Clear}}" Click="OnClearClick" />
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Style="{DynamicResource Text.H2}" FontSize="20" FontWeight="Bold" Text="{ui:Loc {x:Static local:CafeteriaText.CurrentOrder}}" />
-                        <TextBlock x:Name="ItemCountText" Style="{DynamicResource Text.Caption}" Margin="0,2,0,0" />
-                    </StackPanel>
-                </DockPanel>
-
-                <!-- The current shift -->
-                <Border DockPanel.Dock="Top" Style="{DynamicResource Card.Inset}" Padding="12,10" Margin="0,14,0,0" ui:Responsive.CollapseWhenShort="True">
-                    <DockPanel>
-                        <controls:Icon DockPanel.Dock="Left" Data="{x:Static ui:UiIcons.Clock}" Size="20" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource Brush.Accent}" />
-                        <controls:MoneyText x:Name="ShiftTotalText" DockPanel.Dock="Right" FontFamily="{DynamicResource Font.Heading}" FontSize="15"
-                                            FontWeight="Bold" Foreground="{DynamicResource Brush.Gold}" VerticalAlignment="Center" Margin="8,0,0,0" />
-                        <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="ShiftTitleText" Style="{DynamicResource Text.Strong}" FontSize="14" />
-                            <TextBlock x:Name="ShiftDetailText" Style="{DynamicResource Text.Caption}" FontSize="12" Margin="0,1,0,0" />
+            <Grid>
+                <DockPanel x:Name="OrderContent">
+                    <!-- Header: title, item count, Clear -->
+                    <DockPanel DockPanel.Dock="Top">
+                        <Button x:Name="ClearButton" DockPanel.Dock="Right" Style="{DynamicResource Button.Ghost}" VerticalAlignment="Center"
+                                ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Trash}" Content="{ui:Loc {x:Static ui:CommonText.Clear}}" Click="OnClearClick" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Style="{DynamicResource Text.H1}" FontSize="24" Text="{ui:Loc {x:Static local:CafeteriaText.CurrentOrder}}" />
+                            <TextBlock x:Name="ItemCountText" Style="{DynamicResource Text.Caption}" Margin="0,1,0,0" />
                         </StackPanel>
                     </DockPanel>
-                </Border>
 
-                <!-- Footer: cash, change, total, Charge (hidden after a sale) -->
-                <StackPanel x:Name="OrderFooter" DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                    <!-- Cash received and the currency it is paid in, on one row (keeps the cart list tall). -->
-                    <DockPanel ui:Responsive.CollapseWhenShort="True">
-                        <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Text.Label}" Text="{ui:Loc {x:Static ui:CommonText.PayIn}}"
-                                   Visibility="{Binding Visibility, ElementName=CurrencyInput}" />
-                        <TextBlock Style="{DynamicResource Text.Label}" Text="{ui:Loc {x:Static local:CafeteriaText.CashReceived}}" />
-                    </DockPanel>
-                    <DockPanel Margin="0,6,0,0">
-                        <controls:CurrencyPicker x:Name="CurrencyInput" DockPanel.Dock="Right" Margin="10,0,0,0" VerticalAlignment="Center"
-                                                 ToolTip="{ui:Loc {x:Static ui:CommonText.PayIn}}" CurrencyChanged="OnCurrencyChanged" />
-                        <TextBox x:Name="CashInput" FlowDirection="LeftToRight" InputScope="Number" TextChanged="OnCashChanged"
-                                 ui:ThemeAssist.Placeholder="{ui:Loc {x:Static local:CafeteriaText.CashPlaceholder}}" />
-                    </DockPanel>
-                    <ItemsControl x:Name="QuickCashList" Margin="-3,8,-3,0" Focusable="False" ui:Responsive.CollapseWhenVeryShort="True">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <UniformGrid Rows="1" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Margin="3,0" MinHeight="44" Padding="4,0" FontSize="14" Click="OnQuickCashClick">
-                                    <TextBlock Text="{Binding Text}" FlowDirection="LeftToRight" />
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <DockPanel Margin="0,10,0,0" MinHeight="26">
-                        <TextBlock x:Name="ChangeLabel" Style="{DynamicResource Text.Body}" Foreground="{DynamicResource Brush.TextTertiary}"
-                                   VerticalAlignment="Center" Text="{ui:Loc {x:Static local:CafeteriaText.Change}}" />
-                        <controls:MoneyText x:Name="ChangeText" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                            FontFamily="{DynamicResource Font.Heading}" FontSize="18" FontWeight="Bold"
-                                            Foreground="{DynamicResource Brush.Good}" />
-                        <TextBlock x:Name="CashErrorText" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="13" Visibility="Collapsed"
-                                   Foreground="{DynamicResource Brush.Bad}" Text="{ui:Loc {x:Static local:CafeteriaText.CashTooLow}}" />
-                    </DockPanel>
-                    <!-- On a very short window the Charge button (it shows the amount due) stands in for the total row. -->
-                    <Border Style="{DynamicResource Divider}" Margin="0,10" ui:Responsive.CollapseWhenVeryShort="True" />
-                    <DockPanel ui:Responsive.CollapseWhenVeryShort="True">
-                        <TextBlock DockPanel.Dock="Left" Style="{DynamicResource Text.Body}" Foreground="{DynamicResource Brush.TextTertiary}"
-                                   VerticalAlignment="Bottom" Margin="0,0,0,8" Text="{ui:Loc {x:Static local:CafeteriaText.TotalCash}}" />
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                            <controls:MoneyText x:Name="TotalText" FontFamily="{DynamicResource Font.Heading}"
-                                                FontWeight="ExtraBold" VerticalAlignment="Bottom">
+                    <!-- The current shift -->
+                    <Border x:Name="ShiftCard" DockPanel.Dock="Top" Style="{DynamicResource Card.Inset}" Padding="14,10" Margin="0,14,0,0"
+                            ui:Responsive.CollapseWhenShort="True">
+                        <DockPanel>
+                            <controls:Icon DockPanel.Dock="Left" Data="{x:Static ui:UiIcons.Clock}" Size="20" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Brush.Accent}" />
+                            <controls:MoneyText x:Name="ShiftTotalText" DockPanel.Dock="Right" FontSize="18" FontWeight="Bold"
+                                                VerticalAlignment="Center" Margin="8,0,0,0" />
+                            <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="ShiftTitleText" Style="{DynamicResource Text.Strong}" FontSize="14" FontWeight="Bold" />
+                                <TextBlock x:Name="ShiftDetailText" Style="{DynamicResource Text.Caption}" FontSize="12" Margin="0,1,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Footer: cash, change, total, Charge -->
+                    <StackPanel x:Name="OrderFooter" DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                        <!-- Cash received and the currency it is paid in, on one row (keeps the cart list tall). -->
+                        <DockPanel ui:Responsive.CollapseWhenShort="True">
+                            <TextBlock DockPanel.Dock="Right" Style="{DynamicResource Text.Label}" Text="{ui:Loc {x:Static ui:CommonText.PayIn}}"
+                                       Visibility="{Binding Visibility, ElementName=CurrencyInput}" />
+                            <TextBlock Style="{DynamicResource Text.Label}" Text="{ui:Loc {x:Static local:CafeteriaText.CashReceived}}" />
+                        </DockPanel>
+                        <DockPanel Margin="0,6,0,0">
+                            <controls:CurrencyPicker x:Name="CurrencyInput" DockPanel.Dock="Right" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                     CornerRadius="14" Background="{DynamicResource Brush.Inset}" BorderBrush="{DynamicResource Brush.GlassBorder}"
+                                                     ToolTip="{ui:Loc {x:Static ui:CommonText.PayIn}}" CurrencyChanged="OnCurrencyChanged" />
+                            <TextBox x:Name="CashInput" FlowDirection="LeftToRight" InputScope="Number" TextChanged="OnCashChanged" FontSize="18" FontWeight="Bold"
+                                     ui:ThemeAssist.Placeholder="{ui:Loc {x:Static local:CafeteriaText.CashPlaceholder}}" />
+                        </DockPanel>
+                        <ItemsControl x:Name="QuickCashList" Margin="-3,8,-3,0" Focusable="False" ui:Responsive.CollapseWhenVeryShort="True">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Rows="1" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource QuickCashButton}" Click="OnQuickCashClick">
+                                        <TextBlock Text="{Binding Text}" FlowDirection="LeftToRight" />
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <DockPanel Margin="0,10,0,0" MinHeight="28">
+                            <TextBlock x:Name="ChangeLabel" Style="{DynamicResource Text.Body}" Foreground="{DynamicResource Brush.TextTertiary}"
+                                       VerticalAlignment="Center" Text="{ui:Loc {x:Static local:CafeteriaText.Change}}" />
+                            <controls:MoneyText x:Name="ChangeText" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                FontSize="21" FontWeight="Bold" CountsUp="True" CountDuration="450"
+                                                Foreground="{DynamicResource Brush.Good}" />
+                            <TextBlock x:Name="CashErrorText" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="13" Visibility="Collapsed"
+                                       Foreground="{DynamicResource Brush.Bad}" Text="{ui:Loc {x:Static local:CafeteriaText.CashTooLow}}" />
+                        </DockPanel>
+                        <!-- On a very short window the Charge button (it shows the amount due) stands in for the total row. -->
+                        <Border Style="{DynamicResource Divider.Hair}" Margin="0,10" ui:Responsive.CollapseWhenVeryShort="True" />
+                        <DockPanel ui:Responsive.CollapseWhenVeryShort="True">
+                            <StackPanel DockPanel.Dock="Left" VerticalAlignment="Bottom" Margin="0,0,10,6">
+                                <TextBlock Style="{DynamicResource Text.Body}" Foreground="{DynamicResource Brush.TextTertiary}"
+                                           Text="{ui:Loc {x:Static local:CafeteriaText.TotalCash}}" />
+                                <controls:SypText x:Name="TotalSypText" FontSize="13" Margin="0,2,0,0" HorizontalAlignment="Left" />
+                            </StackPanel>
+                            <controls:MoneyText x:Name="TotalText" HorizontalAlignment="Right" VerticalAlignment="Bottom" FontWeight="SemiBold"
+                                                CountsUp="True" CountDuration="380">
                                 <controls:MoneyText.Style>
                                     <Style TargetType="controls:MoneyText" BasedOn="{StaticResource {x:Type controls:MoneyText}}">
-                                        <Setter Property="FontSize" Value="36" />
+                                        <Setter Property="FontSize" Value="46" />
                                         <Style.Triggers>
+                                            <Trigger Property="ui:Responsive.IsShort" Value="True">
+                                                <Setter Property="FontSize" Value="38" />
+                                            </Trigger>
                                             <Trigger Property="ui:Responsive.IsVeryShort" Value="True">
                                                 <Setter Property="FontSize" Value="28" />
                                             </Trigger>
@@ -352,129 +429,219 @@
                                     </Style>
                                 </controls:MoneyText.Style>
                             </controls:MoneyText>
-                            <controls:SypText x:Name="TotalSypText" FontSize="14" Margin="8,0,0,8" VerticalAlignment="Bottom" />
-                        </StackPanel>
-                    </DockPanel>
-                    <TextBlock x:Name="DueSypText" Style="{DynamicResource Text.Strong}" FontSize="15" Margin="0,6,0,0" HorizontalAlignment="Right"
-                               Foreground="{DynamicResource Brush.Gold}" Visibility="Collapsed" />
-                    <Button x:Name="ChargeButton" Style="{DynamicResource Button.Gold}" Margin="0,12,0,0" MinHeight="64" FontSize="18"
-                            ui:ThemeAssist.CornerRadius="16" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Cash}" Click="OnChargeClick" />
-                </StackPanel>
+                        </DockPanel>
+                        <TextBlock x:Name="DueSypText" Style="{DynamicResource Text.Strong}" FontSize="15" Margin="0,6,0,0" HorizontalAlignment="Right"
+                                   Foreground="{DynamicResource Brush.Gold}" Visibility="Collapsed" />
+                        <Button x:Name="ChargeButton" Style="{DynamicResource Button.Gold}" Margin="0,14,0,0" MinHeight="64" FontSize="20"
+                                ui:ThemeAssist.CornerRadius="16" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Cash}" Click="OnChargeClick" />
+                    </StackPanel>
 
-                <!-- Cart lines, the empty state, or the paid state -->
-                <Grid Margin="0,8,0,0">
-                    <ScrollViewer x:Name="LinesScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                        <ItemsControl x:Name="LineList" Focusable="False">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type sales:CartLine}">
-                                    <Border BorderBrush="{DynamicResource Brush.Line}" BorderThickness="0,0,0,1" Padding="0,10">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" MinWidth="78" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
-                                                <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Left"
-                                                           TextWrapping="Wrap" LineHeight="19" LineStackingStrategy="BlockLineHeight" MaxHeight="38"
-                                                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.Text}" />
-                                                <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
-                                                    <controls:MoneyText Amount="{Binding UnitPrice}" FontSize="12" Foreground="{DynamicResource Brush.TextSecondary}" />
-                                                    <TextBlock Text="{ui:Loc {x:Static local:CafeteriaText.Each}}" FontSize="12" Margin="4,0,0,0"
-                                                               Foreground="{DynamicResource Brush.TextSecondary}" />
-                                                </StackPanel>
-                                                <TextBlock Text="{Binding ShortText}" FontSize="12" FontWeight="SemiBold" Margin="0,2,0,0"
-                                                           Foreground="{DynamicResource Brush.Bad}" TextWrapping="Wrap">
-                                                    <TextBlock.Style>
-                                                        <Style TargetType="TextBlock">
-                                                            <Setter Property="Visibility" Value="Collapsed" />
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding IsShort}" Value="True">
-                                                                    <Setter Property="Visibility" Value="Visible" />
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </TextBlock.Style>
-                                                </TextBlock>
-                                            </StackPanel>
-                                            <Border Grid.Column="1" Padding="3" CornerRadius="12" VerticalAlignment="Center"
-                                                    Background="{DynamicResource Brush.Background}" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <Button Click="OnDecreaseClick" AutomationProperties.Name="{Binding DecreaseName}">
-                                                        <Button.Style>
-                                                            <Style TargetType="Button" BasedOn="{StaticResource Stepper}">
-                                                                <Setter Property="ui:ThemeAssist.Icon" Value="{x:Static ui:UiIcons.Minus}" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding Quantity}" Value="1">
-                                                                        <Setter Property="ui:ThemeAssist.Icon" Value="{x:Static ui:UiIcons.Trash}" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Button.Style>
-                                                    </Button>
-                                                    <TextBlock Text="{Binding Quantity}" MinWidth="32" TextAlignment="Center" VerticalAlignment="Center"
-                                                               FontFamily="{DynamicResource Font.Heading}" FontSize="16" FontWeight="Bold"
-                                                               Foreground="{DynamicResource Brush.Text}" />
-                                                    <Button Style="{StaticResource Stepper}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Plus}"
-                                                            IsEnabled="{Binding CanIncrease}" Click="OnIncreaseClick" AutomationProperties.Name="{Binding IncreaseName}" />
-                                                </StackPanel>
+                    <!-- Cart lines (they slide in from the items) or the empty state -->
+                    <Grid Margin="0,8,0,0">
+                        <ScrollViewer x:Name="LinesScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <ItemsControl x:Name="LineList" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type sales:CartLine}">
+                                        <Grid Margin="0,0,0,2">
+                                            <!-- A new line lights up in aqua and fades (code). -->
+                                            <Border x:Name="Highlight" CornerRadius="14" Opacity="0" Background="{DynamicResource Brush.AccentSoft}" />
+                                            <Border BorderBrush="{DynamicResource Brush.InsetLine}" BorderThickness="0,0,0,1" Padding="4,10">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="Auto" MinWidth="72" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
+                                                        <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="Bold" HorizontalAlignment="Left"
+                                                                   TextWrapping="Wrap" LineHeight="20" LineStackingStrategy="BlockLineHeight" MaxHeight="40"
+                                                                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.Text}" />
+                                                        <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                            <controls:MoneyText Amount="{Binding UnitPrice}" FontSize="12" FontWeight="SemiBold"
+                                                                                Foreground="{DynamicResource Brush.TextSecondary}" />
+                                                            <TextBlock Text="{ui:Loc {x:Static local:CafeteriaText.Each}}" FontSize="12" Margin="4,0,0,0"
+                                                                       Foreground="{DynamicResource Brush.TextSecondary}" />
+                                                        </StackPanel>
+                                                        <TextBlock Text="{Binding ShortText}" FontSize="12" FontWeight="SemiBold" Margin="0,2,0,0"
+                                                                   Foreground="{DynamicResource Brush.Bad}" TextWrapping="Wrap">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsShort}" Value="True">
+                                                                            <Setter Property="Visibility" Value="Visible" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                    <Border Grid.Column="1" Padding="3" CornerRadius="14" VerticalAlignment="Center"
+                                                            Background="{DynamicResource Brush.Input}" BorderBrush="{DynamicResource Brush.GlassBorder}" BorderThickness="1">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Button Click="OnDecreaseClick" AutomationProperties.Name="{Binding DecreaseName}">
+                                                                <Button.Style>
+                                                                    <Style TargetType="Button" BasedOn="{StaticResource Stepper}">
+                                                                        <Setter Property="ui:ThemeAssist.Icon" Value="{x:Static ui:UiIcons.Minus}" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding Quantity}" Value="1">
+                                                                                <Setter Property="ui:ThemeAssist.Icon" Value="{x:Static ui:UiIcons.Trash}" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Button.Style>
+                                                            </Button>
+                                                            <TextBlock x:Name="QuantityText" Text="{Binding Quantity}" MinWidth="30" TextAlignment="Center"
+                                                                       VerticalAlignment="Center" FontFamily="{DynamicResource Font.Heading}" FontSize="17"
+                                                                       FontWeight="Bold" Foreground="{DynamicResource Brush.Text}" />
+                                                            <Button Style="{StaticResource Stepper}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Plus}"
+                                                                    IsEnabled="{Binding CanIncrease}" Click="OnIncreaseClick" AutomationProperties.Name="{Binding IncreaseName}" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <controls:MoneyText Grid.Column="2" Amount="{Binding LineTotal}" FontSize="17" FontWeight="Bold"
+                                                                        HorizontalAlignment="Right" VerticalAlignment="Center" FlowDirection="LeftToRight"
+                                                                        Foreground="{DynamicResource Brush.Text}" />
+                                                </Grid>
                                             </Border>
-                                            <controls:MoneyText Grid.Column="2" Amount="{Binding LineTotal}" ShowCurrency="False" FontSize="15" FontWeight="SemiBold"
-                                                                HorizontalAlignment="Right" VerticalAlignment="Center" FlowDirection="LeftToRight"
-                                                                Foreground="{DynamicResource Brush.Text}" />
                                         </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
 
-                    <Border x:Name="EmptyCart" CornerRadius="16" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1.5"
-                            Padding="24" Visibility="Collapsed">
-                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                            <controls:Icon Data="{x:Static ui:UiIcons.Barcode}" Size="40" HorizontalAlignment="Center"
-                                           Foreground="{DynamicResource Brush.TextSecondary}" />
-                            <TextBlock Style="{DynamicResource Text.Caption}" FontSize="14" Margin="0,12,0,0" MaxWidth="260"
-                                       TextWrapping="Wrap" TextAlignment="Center" Text="{ui:Loc {x:Static local:CafeteriaText.EmptyCart}}" />
-                        </StackPanel>
-                    </Border>
+                        <Border x:Name="EmptyCart" CornerRadius="18" BorderBrush="{DynamicResource Brush.GlassBorderStrong}" BorderThickness="1.5"
+                                Background="{DynamicResource Brush.Inset}" Padding="24" Visibility="Collapsed">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <controls:Icon Data="{x:Static ui:UiIcons.Cart}" Size="44" StrokeThickness="1.4" HorizontalAlignment="Center"
+                                               Foreground="{DynamicResource Brush.TextSecondary}" />
+                                <TextBlock Style="{DynamicResource Text.Caption}" FontSize="14" Margin="0,12,0,0" MaxWidth="260"
+                                           TextWrapping="Wrap" TextAlignment="Center" Text="{ui:Loc {x:Static local:CafeteriaText.EmptyCart}}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </DockPanel>
 
-                    <!-- Paid: the receipt number, the change, printing, New order -->
-                    <Border x:Name="PaidPanel" CornerRadius="16" Padding="20" Visibility="Collapsed"
-                            Background="{DynamicResource Brush.GoodSoft}" BorderBrush="{DynamicResource Brush.GoodLine}" BorderThickness="1">
-                        <DockPanel>
-                            <StackPanel DockPanel.Dock="Bottom">
-                                <Button x:Name="ReprintButton" Style="{DynamicResource Button.Secondary}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Printer}"
-                                        Content="{ui:Loc {x:Static local:CafeteriaText.ReprintReceipt}}" Click="OnReprintClick" />
-                                <Button Style="{DynamicResource Button.Primary}" Margin="0,10,0,0" MinHeight="64" FontSize="18" ui:ThemeAssist.CornerRadius="16"
+                <!--
+                    Sale complete (still 06): the card covers the order, with a gold light at the top and a gold edge. The gold
+                    seal draws itself (ring, then the check) and a few gold sparks fly; the receipt below, the change counting up.
+                    The buttons are docked; the receipt scrolls on a short window.
+                -->
+                <Border x:Name="PaidPanel" Margin="-6" CornerRadius="20" Visibility="Collapsed" BorderThickness="1"
+                        Background="{DynamicResource Brush.Dialog}" BorderBrush="{DynamicResource Brush.GoldLine}">
+                    <Grid>
+                        <!-- The gold light from the top (a pre-rendered glow, cut to the card). -->
+                        <Grid ClipToBounds="True" IsHitTestVisible="False" Height="200" VerticalAlignment="Top" Margin="1,1,1,0">
+                            <Border Height="300" Margin="-30,-150,-30,0" VerticalAlignment="Top" Background="{DynamicResource Brush.GoldGlow}" Opacity="0.5" />
+                        </Grid>
+                        <DockPanel Margin="20,18,20,18">
+                            <Grid x:Name="SaleButtons" DockPanel.Dock="Bottom" Margin="0,14,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="ReprintButton" Grid.Column="0" Style="{DynamicResource Button.Secondary}" MinHeight="54" Padding="10,0"
+                                        ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Printer}" Click="OnReprintClick">
+                                    <TextBlock Text="{ui:Loc {x:Static local:CafeteriaText.ReprintReceipt}}" TextWrapping="Wrap" TextAlignment="Center" />
+                                </Button>
+                                <Button Grid.Column="2" Style="{DynamicResource Button.Primary}" MinHeight="54" FontSize="17" Padding="10,0"
                                         ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Cart}" Content="{ui:Loc {x:Static local:CafeteriaText.NewOrder}}"
                                         Click="OnNewOrderClick" />
-                            </StackPanel>
-                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                <Border Width="60" Height="60" CornerRadius="30" Background="{DynamicResource Brush.GoodFill}" HorizontalAlignment="Center">
-                                    <controls:Icon Data="{x:Static ui:UiIcons.Check}" Size="32" StrokeThickness="2.4"
-                                                   Foreground="{DynamicResource Brush.TextOnAccent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                </Border>
-                                <TextBlock Style="{DynamicResource Text.H2}" FontSize="22" FontWeight="Bold" Margin="0,14,0,0" HorizontalAlignment="Center"
-                                           Text="{ui:Loc {x:Static local:CafeteriaText.PaidInCash}}" />
-                                <TextBlock x:Name="PaidDetailText" Style="{DynamicResource Text.Body}" Margin="0,6,0,0" HorizontalAlignment="Center"
-                                           Foreground="{DynamicResource Brush.TextTertiary}" />
-                                <StackPanel x:Name="PaidChangePanel" Margin="0,18,0,0" HorizontalAlignment="Center">
-                                    <TextBlock Style="{DynamicResource Text.Caption}" HorizontalAlignment="Center" Text="{ui:Loc {x:Static local:CafeteriaText.ChangeToGive}}" />
-                                    <controls:MoneyText x:Name="PaidChangeText" HorizontalAlignment="Center" Margin="0,4,0,0" FontFamily="{DynamicResource Font.Heading}"
-                                                        FontSize="34" FontWeight="ExtraBold" Foreground="{DynamicResource Brush.Gold}" />
+                            </Grid>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                                <StackPanel>
+                                    <!-- The gold seal: a soft gold disc, the ring and the check drawn in, the sparks (always left to right). -->
+                                    <Grid x:Name="Seal" HorizontalAlignment="Center" FlowDirection="LeftToRight">
+                                        <Grid.Style>
+                                            <Style TargetType="Grid">
+                                                <Setter Property="Width" Value="88" />
+                                                <Setter Property="Height" Value="88" />
+                                                <Style.Triggers>
+                                                    <Trigger Property="ui:Responsive.IsShort" Value="True">
+                                                        <Setter Property="Width" Value="64" />
+                                                        <Setter Property="Height" Value="64" />
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Grid.Style>
+                                        <Ellipse Margin="-10" Fill="{DynamicResource Brush.GoldGlow}" Opacity="0.55" IsHitTestVisible="False" />
+                                        <Ellipse Fill="{DynamicResource Brush.GoldSoft}" />
+                                        <Viewbox>
+                                            <Canvas Width="88" Height="88">
+                                                <Ellipse x:Name="SealRing" Width="80" Height="80" Canvas.Left="4" Canvas.Top="4" StrokeThickness="3.5"
+                                                         Stroke="{DynamicResource Brush.GoldGradient}" RenderTransformOrigin="0.5,0.5">
+                                                    <Ellipse.RenderTransform>
+                                                        <RotateTransform Angle="-90" />
+                                                    </Ellipse.RenderTransform>
+                                                </Ellipse>
+                                                <Path x:Name="SealCheck" Data="M 27,45 L 38,56 L 61,33" StrokeThickness="5.5" Stroke="{DynamicResource Brush.GoldLight}"
+                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                            </Canvas>
+                                        </Viewbox>
+                                        <Canvas x:Name="Sparks" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Width="0" Height="0" />
+                                    </Grid>
+                                    <TextBlock Style="{DynamicResource Text.H1}" FontSize="28" Margin="0,12,0,0" HorizontalAlignment="Center" TextWrapping="Wrap"
+                                               TextAlignment="Center" TextTrimming="None" Text="{ui:Loc {x:Static local:CafeteriaText.SaleComplete}}" />
+                                    <TextBlock x:Name="PaidDetailText" Style="{DynamicResource Text.Caption}" FontSize="13" Margin="0,2,0,0"
+                                               HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="None" />
+
+                                    <!-- The receipt -->
+                                    <Border x:Name="SalePaper" Style="{DynamicResource Card.Inset}" Margin="0,16,0,0" Padding="16,12">
+                                        <StackPanel>
+                                            <ItemsControl x:Name="SaleLines" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type pages:SaleLineView}">
+                                                        <DockPanel Margin="0,3">
+                                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Amount}" FontSize="14" FontWeight="Bold" Margin="10,0,0,0"
+                                                                       FlowDirection="LeftToRight" Foreground="{DynamicResource Brush.Text}" VerticalAlignment="Center" />
+                                                            <TextBlock Text="{Binding Text}" FontSize="14" Foreground="{DynamicResource Brush.TextTertiary}"
+                                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <Line X1="0" X2="1" Stretch="Fill" Margin="0,10,0,8" StrokeThickness="1.5" StrokeDashArray="3 2.5"
+                                                  Stroke="{DynamicResource Brush.GlassBorderStrong}" />
+                                            <DockPanel>
+                                                <TextBlock Style="{StaticResource PaperLabel}" FontSize="16" Text="{ui:Loc {x:Static local:CafeteriaText.Total}}" />
+                                                <controls:MoneyText x:Name="SaleTotalText" HorizontalAlignment="Right" FontSize="38" FontWeight="SemiBold" />
+                                            </DockPanel>
+                                            <DockPanel x:Name="SaleSypRow" Margin="0,2,0,0">
+                                                <TextBlock Style="{StaticResource PaperLabel}" FontSize="14" Text="{ui:Loc {x:Static local:CafeteriaText.PaidInPounds}}" />
+                                                <TextBlock x:Name="SaleSypText" HorizontalAlignment="Right" FontSize="15" FontWeight="Bold" FlowDirection="LeftToRight"
+                                                           Foreground="{DynamicResource Brush.Gold}" />
+                                            </DockPanel>
+                                            <DockPanel x:Name="SaleReceivedRow" Margin="0,4,0,0">
+                                                <TextBlock Style="{StaticResource PaperLabel}" FontSize="15" Text="{ui:Loc {x:Static local:CafeteriaText.Received}}" />
+                                                <controls:MoneyText x:Name="SaleReceivedText" HorizontalAlignment="Right" FontSize="15" FontWeight="Bold"
+                                                                    Foreground="{DynamicResource Brush.Text}" />
+                                            </DockPanel>
+                                            <DockPanel x:Name="PaidChangePanel" Margin="0,4,0,0">
+                                                <TextBlock Style="{StaticResource PaperLabel}" FontSize="17" FontWeight="SemiBold"
+                                                           Text="{ui:Loc {x:Static local:CafeteriaText.ChangeToGive}}" />
+                                                <controls:MoneyText x:Name="PaidChangeText" HorizontalAlignment="Right" FontSize="25" FontWeight="Bold"
+                                                                    CountsUp="True" CountDelay="700" CountDuration="600" Foreground="{DynamicResource Brush.Good}" />
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Notes: printing, and whether the sale reached the server -->
+                                    <DockPanel x:Name="SalePrintNote" Margin="4,14,4,0">
+                                        <controls:Icon x:Name="PrintIcon" DockPanel.Dock="Left" Data="{x:Static ui:UiIcons.Printer}" Size="18" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Brush.TextSecondary}" />
+                                        <TextBlock x:Name="PrintStatusText" Style="{DynamicResource Text.Caption}" FontSize="13" Margin="10,0,0,0"
+                                                   TextWrapping="Wrap" TextTrimming="None" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <DockPanel x:Name="SaleSyncNote" Margin="4,8,4,0">
+                                        <controls:Icon x:Name="SaleSyncIcon" DockPanel.Dock="Left" Size="18" StrokeThickness="2" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="SaleSyncText" FontSize="13" FontWeight="SemiBold" Margin="10,0,0,0" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    </DockPanel>
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
-                                    <controls:Icon x:Name="PrintIcon" Data="{x:Static ui:UiIcons.Printer}" Size="18" VerticalAlignment="Center"
-                                                   Foreground="{DynamicResource Brush.TextSecondary}" />
-                                    <TextBlock x:Name="PrintStatusText" Style="{DynamicResource Text.Caption}" Margin="8,0,0,0" MaxWidth="280"
-                                               TextWrapping="Wrap" VerticalAlignment="Center" />
-                                </StackPanel>
-                            </StackPanel>
+                            </ScrollViewer>
                         </DockPanel>
-                    </Border>
-                </Grid>
-            </DockPanel>
+                    </Grid>
+                </Border>
+            </Grid>
         </Border>
     </Grid>
 </shell:PageView>

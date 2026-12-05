@@ -53,7 +53,7 @@
                                 <TextBlock Style="{DynamicResource Text.Overline}" Text="{ui:Loc {x:Static local:CafeteriaText.SalesTotal}}" />
                                 <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,6,0,0" Height="36">
                                     <controls:MoneyText x:Name="SalesTotalText" FontFamily="{DynamicResource Font.Heading}" FontSize="28"
-                                                        FontWeight="Bold" Foreground="{DynamicResource Brush.Gold}" />
+                                                        FontWeight="Bold" Foreground="{DynamicResource Brush.GoldText}" />
                                 </Viewbox>
                             </StackPanel>
                         </Border>
@@ -83,7 +83,7 @@
 
                     <!-- Counted cash of a closed shift -->
                     <Border x:Name="CountedBox" DockPanel.Dock="Top" Margin="0,12,0,0" Padding="16,10" CornerRadius="14" BorderThickness="1"
-                            Visibility="Collapsed" Background="{DynamicResource Brush.Panel2}" BorderBrush="{DynamicResource Brush.Line}">
+                            Visibility="Collapsed" Background="{DynamicResource Brush.Inset}" BorderBrush="{DynamicResource Brush.InsetLine}">
                         <DockPanel>
                             <controls:MoneyText x:Name="CountedDifferenceText" DockPanel.Dock="Right" FontFamily="{DynamicResource Font.Heading}" FontSize="17"
                                                 FontWeight="Bold" VerticalAlignment="Center" />
@@ -115,7 +115,7 @@
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate DataType="{x:Type sales:SoldItem}">
                                             <controls:MoneyText Amount="{Binding Total}" Currency="{Binding Currency}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
-                                                                HorizontalAlignment="Left" Foreground="{DynamicResource Brush.Gold}" />
+                                                                HorizontalAlignment="Left" Foreground="{DynamicResource Brush.GoldText}" />
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
@@ -176,7 +176,7 @@
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" Margin="10,0,0,0">
                                         <controls:MoneyText Amount="{Binding Total}" Currency="{Binding Currency}" FontSize="14" FontWeight="Bold" HorizontalAlignment="Right"
-                                                            Foreground="{DynamicResource Brush.Gold}" />
+                                                            Foreground="{DynamicResource Brush.GoldText}" />
                                         <controls:StatusPill Tone="{Binding StatusTone}" Text="{Binding StatusText}" FontSize="11.5" Padding="8,1"
                                                              Margin="0,4,0,0" HorizontalAlignment="Right" />
                                     </StackPanel>
