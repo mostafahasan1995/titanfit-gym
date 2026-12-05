@@ -45,8 +45,11 @@ public sealed record BackupSettingsDto(
 /// </summary>
 public sealed record SaveBackupSettingsRequest(string? Folder, TimeOnly Time, int KeepLast, string? PgDumpPath = null);
 
-/// <summary>A backup file in the backup folder (<c>titanfit-YYYYMMDD-HHmm.dump</c>).</summary>
-public sealed record BackupFileDto(string Name, long SizeBytes, DateTime CreatedAt);
+/// <summary>
+/// A backup file in the backup folder (<c>titanfit-YYYYMMDD-HHmm.dump</c>). <see cref="HasFingerprintKey"/> (H2): the
+/// fingerprint key copy is next to it (<c>titanfit-YYYYMMDD-HHmm.key</c>, see <see cref="FingerprintKeyFile"/>).
+/// </summary>
+public sealed record BackupFileDto(string Name, long SizeBytes, DateTime CreatedAt, bool HasFingerprintKey = false);
 
 /// <summary>
 /// One backup run (times in UTC). When it failed, <see cref="ErrorCode"/> says why (<c>backup_folder_missing</c>,

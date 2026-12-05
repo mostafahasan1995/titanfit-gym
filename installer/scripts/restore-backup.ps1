@@ -11,9 +11,14 @@
     4. Stops the TitanFit Server service, replaces the titanfit database with the backup (as the PostgreSQL superuser
        from database-admin.json; the tables belong to the titanfit role again), starts the service (it applies newer
        migrations) and waits for http://localhost:5080/health.
+    5. The fingerprint key (H2): the backup's key copy next to it (titanfit-YYYYMMDD-HHmm.key, written with every
+       backup), or the file given with -KeyFile (e.g. a copy exported to a USB stick), goes to
+       %ProgramData%\TitanFit\keys\fingerprints-import.key; the server makes it its key at the start (the previous key
+       stays readable), so the restored fingerprints work on this PC too. Without a key copy the fingerprints of a backup
+       made on another PC cannot be read until its key file is imported in the Admin app.
 
     Everything in the database goes back to the time of the backup: members, payments, check-ins, staff and logins,
-    products, stock and sales. Photos, keys and settings files are not in the database and stay as they are.
+    products, stock and sales. Photos and settings files are not in the database and stay as they are.
     The database gets a new identity for the stations: each Reception and Cafeteria PC loads the restored data again at
     its next sync (what it had not sent yet stays in its outbox and is sent again).
     Exit code 0 = restored, 1 = failed (the service is started again), 2 = cancelled. Log: %ProgramData%\TitanFit\logs\restore.log.
@@ -21,6 +26,7 @@
 #>
 param(
     [Parameter(Mandatory = $true)][string]$BackupFile,
+    [string]$KeyFile,
     [switch]$Force,
     [switch]$SkipSafetyBackup
 )
@@ -33,6 +39,8 @@ $PgBin = Join-Path $AppDir 'pgsql\bin'
 $DataRoot = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'TitanFit'
 $DbAdminConfig = Join-Path $DataRoot 'database-admin.json'
 $SafetyDir = Join-Path $DataRoot 'backups'
+$KeysDir = Join-Path $DataRoot 'keys'
+$KeyImport = Join-Path $KeysDir 'fingerprints-import.key'
 $LogFile = Join-Path $DataRoot 'logs\restore.log'
 $ApiService = 'TitanFitServer'
 $Database = 'titanfit'
@@ -74,6 +82,18 @@ function Invoke-PgTool {
     return @($output | ForEach-Object { "$_" })
 }
 
+# True for a TitanFit fingerprint key file (the server checks the key itself again).
+function Test-KeyFile([string]$Path) {
+    try {
+        $item = Get-Item -LiteralPath $Path
+        if ($item.Length -gt 4096) { return $false }
+        $json = [System.IO.File]::ReadAllText($item.FullName) | ConvertFrom-Json
+        return ($json.format -eq 'titanfit-fingerprint-key') -and ("$($json.key)".Length -gt 0)
+    } catch {
+        return $false
+    }
+}
+
 function Wait-ForHealth {
     $deadline = (Get-Date).AddMinutes(3)
     while ((Get-Date) -lt $deadline) {
@@ -104,6 +124,23 @@ try {
     Write-Log "=== Restore from $BackupFile ($([math]::Round((Get-Item -LiteralPath $BackupFile).Length / 1MB, 1)) MB) ==="
     $list = Invoke-PgTool -Tool 'pg_restore' -Arguments @('--list', $BackupFile) -Quiet
     if (-not (($list -join "`n") -match 'TABLE public members')) { throw "$BackupFile is not a TitanFit database backup." }
+
+    # The fingerprint key that goes with the backup: -KeyFile, else the copy next to it.
+    if ($KeyFile) {
+        if (-not (Test-Path -LiteralPath $KeyFile -PathType Leaf)) { throw "Fingerprint key file not found: $KeyFile" }
+        $KeyFile = (Resolve-Path -LiteralPath $KeyFile).Path
+        if (-not (Test-KeyFile $KeyFile)) { throw "$KeyFile is not a TitanFit fingerprint key file." }
+    } else {
+        $nextTo = [System.IO.Path]::ChangeExtension($BackupFile, '.key')
+        if ((Test-Path -LiteralPath $nextTo -PathType Leaf) -and (Test-KeyFile $nextTo)) {
+            $KeyFile = $nextTo
+        } elseif (Test-Path -LiteralPath $nextTo) {
+            Write-Log "WARNING: $nextTo is not a TitanFit fingerprint key file; the fingerprint key stays as it is."
+        } else {
+            Write-Log "No fingerprint key copy next to the backup ($nextTo): the fingerprint key stays as it is."
+        }
+    }
+    if ($KeyFile) { Write-Log "Fingerprint key file: $KeyFile" }
 
     if (-not $Force) {
         Write-Host ''
@@ -137,6 +174,12 @@ try {
     $epochSql = 'DO $$ BEGIN IF to_regclass(''public.sync_meta'') IS NOT NULL THEN UPDATE sync_meta SET epoch = gen_random_uuid(); END IF; END $$;'
     [void](Invoke-PgTool -Tool 'psql' -Arguments ($connection + @('-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', $Database, '-c', $epochSql)) -Password $admin.password)
     Write-Log 'New database identity for the stations (they reload their copies).'
+
+    if ($KeyFile) {
+        New-Item -ItemType Directory -Force -Path $KeysDir | Out-Null
+        Copy-Item -LiteralPath $KeyFile -Destination $KeyImport -Force
+        Write-Log "Fingerprint key copied to $KeyImport (the server makes it its key at the start)."
+    }
 
     Write-Log "Starting $ApiService"
     Start-Service -Name $ApiService

@@ -27,3 +27,18 @@ public sealed record FingerprintTemplateDto(
     FingerPosition Finger,
     string Format,
     byte[] Template);
+
+/// <summary>
+/// The server's fingerprint templates key (H2): <see cref="KeyId"/> (the first 16 hex digits of its SHA-256, the same in
+/// every copy of the key file) and how many older keys the server still reads (after a restore or an import).
+/// </summary>
+public sealed record FingerprintKeyDto(string KeyId, int OlderKeys);
+
+/// <summary>A key file to import: as exported, or the copy next to a backup (<see cref="FingerprintKeyFile"/>).</summary>
+public sealed record ImportFingerprintKeyRequest(byte[] File);
+
+/// <summary>
+/// The import's result: the key in use now, whether it changed, how many stored templates were encrypted again with it
+/// (read with an older key) and how many no key of the server can read (enrol those fingers again).
+/// </summary>
+public sealed record FingerprintKeyImportDto(string KeyId, bool Changed, int Reencrypted, int Unreadable);

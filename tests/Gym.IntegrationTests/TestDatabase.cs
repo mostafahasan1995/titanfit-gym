@@ -36,6 +36,16 @@ public sealed class TestDatabase : IAsyncDisposable
         return new TestDatabase(server, "gym_it_" + Guid.NewGuid().ToString("N")[..12]);
     }
 
+    /// <summary>Creates the database empty (for a restore into it; otherwise the migrations create it).</summary>
+    public async Task CreateEmptyAsync()
+    {
+        var admin = new NpgsqlConnectionStringBuilder(serverConnectionString) { Database = "postgres", Pooling = false };
+        await using var connection = new NpgsqlConnection(admin.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand($"CREATE DATABASE \"{Name}\"", connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
     public GymDbContext CreateContext()
     {
         var builder = new DbContextOptionsBuilder<GymDbContext>();

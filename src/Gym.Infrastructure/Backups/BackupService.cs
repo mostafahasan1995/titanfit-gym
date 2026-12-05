@@ -13,7 +13,9 @@ namespace Gym.Infrastructure.Backups;
 /// Database backups with pg_dump (custom format, <c>pg_restore</c> reads it). The daily job (Gym.Api) and
 /// "Back up now" call <see cref="RunAsync"/>. The admin's settings and the last results are JSON files in the data
 /// folder (<c>backup-settings.json</c>, <c>backup-state.json</c>), not in the database, so they survive a restore.
-/// Each run is also written to <c>logs\backup.log</c>. One run at a time.
+/// Each run is also written to <c>logs\backup.log</c>. One run at a time. H2 (owner, 2026-12-05): every backup also
+/// writes the fingerprint key as a portable file next to its dump (<c>titanfit-YYYYMMDD-HHmm.key</c>,
+/// <see cref="FingerprintKeyFile"/>), so a restore on any PC reads the fingerprints; the retention deletes it with its dump.
 /// </summary>
 public sealed class BackupService
 {
@@ -28,18 +30,28 @@ public sealed class BackupService
     private readonly GymClock clock;
     private readonly ILogger<BackupService> logger;
     private readonly Func<string?> connectionString;
+    private readonly FingerprintCipher? cipher;
     private readonly SemaphoreSlim running = new(1, 1);
     private readonly Lock files = new();
 
     public BackupService(
-        IOptions<StorageOptions> storage, IOptions<BackupOptions> options, GymClock clock, ILogger<BackupService> logger, Func<string?> connectionString)
+        IOptions<StorageOptions> storage,
+        IOptions<BackupOptions> options,
+        GymClock clock,
+        ILogger<BackupService> logger,
+        Func<string?> connectionString,
+        FingerprintCipher? cipher = null)
     {
         this.storage = storage;
         this.options = options;
         this.clock = clock;
         this.logger = logger;
         this.connectionString = connectionString;
+        this.cipher = cipher;
     }
+
+    /// <summary>The fingerprint key copy of a backup: the dump's name with <c>.key</c> (<c>titanfit-20261205-0200.key</c>).</summary>
+    public static string KeyFileNameOf(string backupFileName) => Path.ChangeExtension(backupFileName, FingerprintKeyFile.Extension);
 
     /// <summary><c>%ProgramData%\TitanFit\backups</c> (the data folder + backups).</summary>
     public string DefaultFolder => Path.Combine(storage.Value.ResolvedDataPath, "backups");
@@ -134,7 +146,7 @@ public sealed class BackupService
         var names = Directory.EnumerateFiles(folder, BackupFileName.SearchPattern).Select(f => Path.GetFileName(f));
         return BackupRetention.NewestFirst(names)
             .Select(name => new FileInfo(Path.Combine(folder, name)))
-            .Select(file => new BackupFileDto(file.Name, file.Length, file.LastWriteTimeUtc))
+            .Select(file => new BackupFileDto(file.Name, file.Length, file.LastWriteTimeUtc, File.Exists(Path.Combine(folder, KeyFileNameOf(file.Name)))))
             .ToList();
     }
 
@@ -239,6 +251,8 @@ public sealed class BackupService
         var name = BackupFileName.NextFree(clock.LocalNow, n => File.Exists(Path.Combine(folder, n)));
         var target = Path.Combine(folder, name);
         var partial = target + ".partial";
+        var keyCopy = Path.Combine(folder, KeyFileNameOf(name));
+        var keyPartial = keyCopy + ".partial";
         try
         {
             var (exitCode, errors) = await RunPgDumpAsync(pgDump, database, partial, ct);
@@ -252,6 +266,13 @@ public sealed class BackupService
                 throw new BackupFailedException("pg_dump_failed", "pg_dump wrote no file.");
             }
 
+            // The fingerprint key goes with the dump (H2): written first, so a backup never exists without it.
+            if (cipher is not null)
+            {
+                await File.WriteAllBytesAsync(keyPartial, cipher.ExportKeyFile(clock.UtcNow), ct);
+                File.Move(keyPartial, keyCopy, overwrite: true);
+            }
+
             File.Move(partial, target);
         }
         catch (UnauthorizedAccessException ex)
@@ -261,6 +282,11 @@ public sealed class BackupService
         finally
         {
             TryDelete(partial);
+            TryDelete(keyPartial);
+            if (!File.Exists(target))
+            {
+                TryDelete(keyCopy); // no dump, no key copy
+            }
         }
 
         return (name, new FileInfo(target).Length);
@@ -338,6 +364,7 @@ public sealed class BackupService
             try
             {
                 File.Delete(Path.Combine(settings.Folder, name));
+                File.Delete(Path.Combine(settings.Folder, KeyFileNameOf(name)));
                 logger.LogInformation("Old backup deleted: {File}", name);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

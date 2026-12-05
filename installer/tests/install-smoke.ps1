@@ -6,7 +6,8 @@
     1. Server setup, silent: both services run, the database listens on localhost:5433 only, /health is ok,
        server.json is readable only by SYSTEM and Administrators, firewall rules (TCP 5080, UDP 5081), the server id and
        the LAN discovery answer (H2: loopback and the LAN address), first admin, login, pg_dump,
-       "Back up now" through the API (file in the protected backups folder) and restore-backup.ps1; the installed
+       "Back up now" through the API (file in the protected backups folder, H2: with its fingerprint key copy; the key
+       export and import) and restore-backup.ps1 (H2: it hands the key copy to the server); the installed
        Admin app's --self-test (SkiaSharp, HarfBuzz, the dashboard chart); the exchange rate reminder: its logon start
        (HKLM Run), the rate status without a login from this PC, "Keep same rate", and Gym.Admin.exe --rate-reminder --check;
        the staff attendance kiosk's Start menu shortcut "TitanFit Attendance" and Gym.Admin.exe --attendance-kiosk --check
@@ -715,6 +716,21 @@ try {
     $list = Invoke-Pg 'pg_restore' @('--list', $backupFile)
     Assert-True (($list -join "`n") -match 'TABLE public members') 'pg_restore --list reads the backup'
 
+    # H2: the fingerprint key goes with every backup (a portable copy next to the dump), and the Admin app can export it
+    # and import it back.
+    $keyInfo = Get-Json '/api/backups/fingerprint-key' $token
+    $keyCopy = [IO.Path]::ChangeExtension($backupFile, '.key')
+    Assert-True (Test-Path $keyCopy) "fingerprint key copy next to the backup: $keyCopy"
+    $copy = Get-Content -Raw $keyCopy | ConvertFrom-Json
+    Assert-True ($copy.format -eq 'titanfit-fingerprint-key' -and $copy.keyId -eq $keyInfo.keyId -and $listed[0].hasFingerprintKey) "the copy holds the server's key $($keyInfo.keyId) (GET /api/backups: hasFingerprintKey $($listed[0].hasFingerprintKey))"
+    Assert-True (((Get-Sids $keyCopy) -join ',') -eq 'S-1-5-18,S-1-5-32-544') 'key copy readable only by SYSTEM and Administrators'
+    $exported = Get-Json '/api/backups/fingerprint-key/file' $token
+    Assert-True ($exported.keyId -eq $keyInfo.keyId) "GET /api/backups/fingerprint-key/file exports key $($exported.keyId)"
+    $import = Send-Json '/api/backups/fingerprint-key' @{ file = [Convert]::ToBase64String([IO.File]::ReadAllBytes($keyCopy)) } $token 'Put'
+    Assert-True ($import.Status -eq 200 -and $import.Body.keyId -eq $keyInfo.keyId -and $import.Body.changed -eq $false) "PUT /api/backups/fingerprint-key: the same key again changes nothing (HTTP $($import.Status))"
+    $badKey = Send-Json '/api/backups/fingerprint-key' @{ file = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('not a key')) } $token 'Put'
+    Assert-True ($badKey.Status -eq 400 -and "$($badKey.Body)" -match 'fingerprint_key_invalid') "another file is refused (HTTP $($badKey.Status))"
+
     $marker = Send-Json '/api/plans' @{ months = 7; price = 777000; isActive = $true } $token
     Assert-True ($marker.Status -eq 201) "a plan added after the backup (HTTP $($marker.Status))"
     $restoreScript = Join-Path $appDir 'Setup\restore-backup.ps1'
@@ -726,6 +742,10 @@ try {
     Assert-True (-not ($plansAfter | Where-Object { $_.months -eq 7 })) "restored: the plan added after the backup is gone ($($plansAfter.Count) plans)"
     Assert-Login 'after the restore'
     Assert-True (@(Get-ChildItem $backupDir -Filter 'titanfit-before-restore-*.dump').Count -eq 1) 'the restore saved the data from before it'
+    Assert-True ((Get-Content -Raw (Join-Path $dataRoot 'logs\restore.log')) -match 'Fingerprint key copied to') 'restore.log: the backup''s key copy handed to the server'
+    Assert-True (-not (Test-Path (Join-Path $dataRoot 'keys\fingerprints-import.key'))) 'the server took the key copy at its start (fingerprints-import.key is gone)'
+    $keyAfter = Get-Json '/api/backups/fingerprint-key' $token
+    Assert-True ($keyAfter.keyId -eq $keyInfo.keyId) "the fingerprint key after the restore: $($keyAfter.keyId)"
 
     # 2. Upgrade (same setup again) -----------------------------------------------------------------------------
     Write-Step '2. Server setup again (upgrade over the running server)'

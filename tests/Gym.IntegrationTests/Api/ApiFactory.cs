@@ -21,10 +21,27 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public const string AdminPassword = "owner-test-only";
     public const string StaffPassword = "staff-test-only";
 
-    private readonly TestDatabase database = TestDatabase.Create();
-    private readonly string dataPath = Path.Combine(Path.GetTempPath(), "titanfit-it-" + Guid.NewGuid().ToString("N"));
+    private readonly TestDatabase database;
+    private readonly string dataPath;
     private readonly SemaphoreSlim adminGate = new(1, 1);
     private string? adminToken;
+
+    public ApiFactory()
+        : this(TestDatabase.Create(), NewDataPath())
+    {
+    }
+
+    /// <summary>A server on a given database and data folder (H2: "another PC" with a restored backup); both go at the end.</summary>
+    internal ApiFactory(TestDatabase database, string dataPath)
+    {
+        this.database = database;
+        this.dataPath = dataPath;
+    }
+
+    /// <summary>The data folder (<c>Storage:DataPath</c>): photos, keys, backup settings.</summary>
+    public string DataPath => dataPath;
+
+    public static string NewDataPath() => Path.Combine(Path.GetTempPath(), "titanfit-it-" + Guid.NewGuid().ToString("N"));
 
     /// <summary>pg_dump for the backup tests; must match the server's major version (CI: postgresql-client-17).</summary>
     public const string PgDumpVariable = "GYM_TEST_PG_DUMP";

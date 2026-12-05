@@ -72,7 +72,8 @@ public static class DependencyInjection
             sp.GetRequiredService<IOptions<BackupOptions>>(),
             sp.GetRequiredService<GymClock>(),
             sp.GetRequiredService<ILogger<BackupService>>(),
-            () => connectionString(sp)));
+            () => connectionString(sp),
+            sp.GetRequiredService<FingerprintCipher>()));
         return services;
     }
 }

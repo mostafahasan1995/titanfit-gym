@@ -218,6 +218,18 @@ public partial interface IGymApi
     /// <summary>The folder must exist and be writable on the server PC (codes <c>backup_folder_missing</c>, <c>backup_folder_not_writable</c>).</summary>
     Task<BackupSettingsDto> UpdateBackupSettingsAsync(SaveBackupSettingsRequest request, CancellationToken ct = default);
 
+    /// <summary>H2: the server's fingerprint key id (to compare with a saved copy) and how many older keys it still reads.</summary>
+    Task<FingerprintKeyDto> GetFingerprintKeyAsync(CancellationToken ct = default);
+
+    /// <summary>H2: the fingerprint key as a file (<see cref="FingerprintKeyFile"/>) to keep elsewhere, e.g. on a USB stick.</summary>
+    Task<byte[]> ExportFingerprintKeyAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// H2: imports a fingerprint key file (exported, or the copy next to a backup); it becomes the server's key and the stored
+    /// templates are encrypted with it (400 <c>fingerprint_key_invalid</c> for another file).
+    /// </summary>
+    Task<FingerprintKeyImportDto> ImportFingerprintKeyAsync(ImportFingerprintKeyRequest request, CancellationToken ct = default);
+
     // Alerts and the member change log (Admin)
 
     /// <summary>The admin's alerts (stations' conflicts and refused operations), newest first; by default only the open ones.</summary>
