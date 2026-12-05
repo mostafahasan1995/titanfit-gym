@@ -277,7 +277,11 @@ public class Leave
 
     public int StaffId { get; set; }
 
+    /// <summary>The built-in kind (H1); for a type the manager added, the nearest one (see <see cref="LeaveTypeEntry.Kind"/>).</summary>
     public LeaveType Type { get; set; }
+
+    /// <summary>Its leave type (H2, <c>leave_types</c>); null on rows from before H2: the built-in type of <see cref="Type"/>.</summary>
+    public int? LeaveTypeId { get; set; }
 
     public DateOnly From { get; set; }
 
@@ -359,6 +363,9 @@ public class PayAdjustment
     public int Month { get; set; }
 
     public PayAdjustmentKind Kind { get; set; }
+
+    /// <summary>Its type (H2, <c>pay_item_types</c>), or null: a plain bonus or deduction.</summary>
+    public int? TypeId { get; set; }
 
     public decimal Amount { get; set; }
 
@@ -446,6 +453,12 @@ public class PayrollLine
 
     public decimal UnpaidLeaveDeduction { get; set; }
 
+    /// <summary>The recurring allowances of the month (H2 pay rules), frozen when paid; the lines are in <see cref="Details"/>.</summary>
+    public decimal RuleAllowances { get; set; }
+
+    /// <summary>The recurring deductions of the month (H2 pay rules), frozen when paid.</summary>
+    public decimal RuleDeductions { get; set; }
+
     public int TargetMinutes { get; set; }
 
     public int WorkedMinutes { get; set; }
@@ -506,6 +519,9 @@ public class Expense
     public Currency Currency { get; set; } = Currency.Usd;
 
     public string? Note { get; set; }
+
+    /// <summary>How it was paid (H2, <c>payment_methods</c>); null: cash.</summary>
+    public int? PaymentMethodId { get; set; }
 
     /// <summary>The paid payroll this Salaries expense comes from, or null.</summary>
     public int? PayrollRunId { get; set; }

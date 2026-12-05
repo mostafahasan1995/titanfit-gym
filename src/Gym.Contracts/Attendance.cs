@@ -75,7 +75,9 @@ public sealed record AttendanceDayDto(
     bool MissingOut,
     LeaveType? Leave,
     bool? AbsenceJustified,
-    IReadOnlyList<PunchDto> Punches);
+    IReadOnlyList<PunchDto> Punches,
+    int? LeaveTypeId = null,
+    bool? LeavePaid = null);
 
 /// <summary>
 /// A staff member's month. <see cref="TargetMinutes"/>: the position's monthly hours, prorated for the days employed,
@@ -177,7 +179,9 @@ public sealed record OvertimeDayDto(
 
 /// <summary>
 /// A leave. <see cref="Days"/>: the planned working days it covers (days off do not count). Annual leave over the balance
-/// is allowed (the balance goes below 0). A sick leave may carry a photo of the medical report.
+/// is allowed (the balance goes below 0). A sick leave may carry a photo of the medical report. H2: its leave type
+/// (<see cref="LeaveTypeId"/>, names, flags); <see cref="Type"/> is the built-in kind, or the nearest one for the manager's
+/// own types (unpaid, else annual, else sick).
 /// </summary>
 public sealed record LeaveDto(
     int Id,
@@ -190,10 +194,18 @@ public sealed record LeaveDto(
     string? Reason,
     bool HasAttachment,
     string CreatedBy,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    int? LeaveTypeId = null,
+    string? LeaveTypeNameEn = null,
+    string? LeaveTypeNameAr = null,
+    bool Paid = true,
+    bool FromAnnualBalance = false);
 
-/// <summary>A leave from <see cref="From"/> to <see cref="To"/> (both included); the reason is optional.</summary>
-public sealed record SaveLeaveRequest(int StaffId, LeaveType Type, DateOnly From, DateOnly To, string? Reason = null);
+/// <summary>
+/// A leave from <see cref="From"/> to <see cref="To"/> (both included); the reason is optional. <see cref="LeaveTypeId"/>
+/// (H2) chooses a leave type of the list (it wins over <see cref="Type"/>); without it, the built-in type of <see cref="Type"/>.
+/// </summary>
+public sealed record SaveLeaveRequest(int StaffId, LeaveType Type, DateOnly From, DateOnly To, string? Reason = null, int? LeaveTypeId = null);
 
 /// <summary>A staff member's annual leave in a year: the position's days + his extra days, used, left; sick and unpaid days taken.</summary>
 public sealed record LeaveBalanceDto(
@@ -204,7 +216,8 @@ public sealed record LeaveBalanceDto(
     int ExtraDays,
     int AnnualUsed,
     int SickDays,
-    int UnpaidDays)
+    int UnpaidDays,
+    IReadOnlyList<LeaveTypeDaysDto>? ByType = null)
 {
     public int Entitled => PositionDays + ExtraDays;
 

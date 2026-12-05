@@ -17,6 +17,7 @@ internal sealed class HrCalendar
     private readonly Dictionary<(int StaffId, DateOnly Date), List<OvertimeRequest>> requests;
     private readonly Dictionary<(int StaffId, DateOnly Date), OvertimeApproval> approvals;
     private readonly List<PositionTerms> terms;
+    private readonly Dictionary<int, LeaveTypeEntry> leaveTypes;
 
     private HrCalendar(
         GymClock clock,
@@ -28,7 +29,8 @@ internal sealed class HrCalendar
         Dictionary<(int, DateOnly), AbsenceReview> reviews,
         Dictionary<(int, DateOnly), List<OvertimeRequest>> requests,
         Dictionary<(int, DateOnly), OvertimeApproval> approvals,
-        List<PositionTerms> terms)
+        List<PositionTerms> terms,
+        Dictionary<int, LeaveTypeEntry> leaveTypes)
     {
         this.clock = clock;
         this.staff = staff;
@@ -40,6 +42,7 @@ internal sealed class HrCalendar
         this.requests = requests;
         this.approvals = approvals;
         this.terms = terms;
+        this.leaveTypes = leaveTypes;
     }
 
     public DateOnly Today => clock.Today;
@@ -67,6 +70,7 @@ internal sealed class HrCalendar
         var requests = new Dictionary<(int, DateOnly), List<OvertimeRequest>>();
         var approvals = new Dictionary<(int, DateOnly), OvertimeApproval>();
         var terms = new List<PositionTerms>();
+        var leaveTypes = new Dictionary<int, LeaveTypeEntry>();
         if (!db.IsSqlite)
         {
             // The server's own tables (HR decisions and pay): never on a station.
@@ -79,9 +83,10 @@ internal sealed class HrCalendar
             approvals = (await db.OvertimeApprovals.AsNoTracking().Where(a => a.Date >= from && a.Date <= to).ToListAsync(ct))
                 .ToDictionary(a => (a.StaffId, a.Date));
             terms = await db.PositionTerms.AsNoTracking().ToListAsync(ct);
+            leaveTypes = await db.LeaveTypes.AsNoTracking().ToDictionaryAsync(t => t.Id, ct);
         }
 
-        return new HrCalendar(clock, people, shifts, changes, punches, leaves, reviews, requests, approvals, terms);
+        return new HrCalendar(clock, people, shifts, changes, punches, leaves, reviews, requests, approvals, terms, leaveTypes);
     }
 
     public StaffMember Staff(int id) =>
@@ -127,6 +132,14 @@ internal sealed class HrCalendar
 
     public Leave? LeaveOn(int staffId, DateOnly day) => leaves.FirstOrDefault(l => l.StaffId == staffId && l.From <= day && day <= l.To);
 
+    /// <summary>A leave's type (H2), or null for a row of a built-in kind without one.</summary>
+    public LeaveTypeEntry? TypeOf(Leave leave) =>
+        leave.LeaveTypeId is { } id ? leaveTypes.GetValueOrDefault(id) : leaveTypes.Values.FirstOrDefault(t => t.BuiltIn == leave.Type);
+
+    /// <summary>Whether a leave is paid and counts against the annual balance: its type's flags (the built-in kind's without one).</summary>
+    public (bool Paid, bool FromAnnualBalance) FlagsOf(Leave leave) =>
+        TypeOf(leave) is { } type ? (type.Paid, type.FromAnnualBalance) : LeaveTypeCodes.FlagsOf(leave.Type);
+
     /// <summary>The planned working days from <paramref name="from"/> to <paramref name="to"/> (employed, a shift, not a day off).</summary>
     public int WorkingDays(StaffMember person, DateOnly from, DateOnly to)
     {
@@ -166,7 +179,9 @@ internal sealed class HrCalendar
         return new AttendanceDayDto(
             staffId, person.FullName, day, status, shift?.Id, shift?.Start, shift?.End, shift?.Minutes ?? 0, figures.FirstIn, figures.LastOut,
             figures.WorkedMinutes, figures.LateMinutes, figures.EarlyLeaveMinutes, figures.OvertimeMinutes, figures.MissingOut, leave?.Type, justified,
-            rows.Select((p, i) => PunchToDto(p, i)).ToList());
+            rows.Select((p, i) => PunchToDto(p, i)).ToList(),
+            leave is null ? null : TypeOf(leave)?.Id,
+            leave is null ? null : FlagsOf(leave).Paid);
     }
 
     /// <summary>The day's overtime (null without recorded minutes, a request or an approval).</summary>

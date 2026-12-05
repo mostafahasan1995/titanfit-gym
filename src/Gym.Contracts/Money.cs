@@ -3,9 +3,10 @@ namespace Gym.Contracts;
 /// <summary>
 /// How the customer pays. <see cref="ExchangeRateId"/> is the rate the station showed (so the amount in pounds is the
 /// one the customer saw); without it the server uses the newest rate. Paying in pounds needs a rate
-/// (<c>no_exchange_rate</c>).
+/// (<c>no_exchange_rate</c>). <see cref="PaymentMethodId"/> (H2): how the customer paid (null: cash;
+/// <c>payment_method_not_found</c> for an unknown one).
 /// </summary>
-public sealed record PaymentRequest(Currency Currency = Currency.Usd, int? ExchangeRateId = null);
+public sealed record PaymentRequest(Currency Currency = Currency.Usd, int? ExchangeRateId = null, int? PaymentMethodId = null);
 
 /// <summary>
 /// One exchange rate the manager entered: Syrian pounds for 1 US dollar. <see cref="Kept"/>: the manager kept the

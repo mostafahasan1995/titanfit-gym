@@ -64,6 +64,8 @@ internal static class GymEntityTypes
         typeof(AbsenceReview), typeof(Penalty), typeof(PayAdjustment), typeof(PayrollRun), typeof(PayrollLine),
         typeof(ExpenseCategory), typeof(Expense), typeof(RolePermission), typeof(Fingerprint),
         typeof(SyncOperationRecord), typeof(SyncAlert), typeof(MemberChange), typeof(SyncTombstone), typeof(SyncMeta),
+        typeof(PayItemType), typeof(PayRule), typeof(LeaveTypeEntry), typeof(PaymentMethod), typeof(CustomFieldDefinition),
+        typeof(MemberFieldValue), typeof(StaffFieldValue),
     ];
 }
 

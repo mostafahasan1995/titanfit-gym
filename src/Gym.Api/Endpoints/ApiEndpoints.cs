@@ -17,5 +17,6 @@ internal static class ApiEndpoints
         api.MapBackupEndpoints();
         api.MapSyncEndpoints();
         api.MapHrEndpoints();
+        api.MapListEndpoints();
     }
 }

@@ -50,7 +50,7 @@ public sealed record PenaltyStatusDto(
     PenaltyStep? SuggestedStep,
     IReadOnlyList<PenaltyNoticeDto> Notices);
 
-/// <summary>A one-off bonus or deduction in a month's payroll.</summary>
+/// <summary>A one-off bonus or deduction in a month's payroll (H2: of a pay item type, or none).</summary>
 public sealed record PayAdjustmentDto(
     int Id,
     int StaffId,
@@ -62,10 +62,16 @@ public sealed record PayAdjustmentDto(
     Currency Currency,
     string Reason,
     string CreatedBy,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    int? TypeId = null,
+    string? TypeNameEn = null,
+    string? TypeNameAr = null);
 
-/// <summary>A one-off bonus or deduction (in the input currency, more than 0) for a month that is not paid yet.</summary>
-public sealed record SavePayAdjustmentRequest(int StaffId, int Year, int Month, PayAdjustmentKind Kind, decimal Amount, string Reason);
+/// <summary>
+/// A one-off bonus or deduction (in the input currency, more than 0) for a month that is not paid yet. With a
+/// <see cref="TypeId"/> (H2) the kind is the type's (an allowance type is a bonus).
+/// </summary>
+public sealed record SavePayAdjustmentRequest(int StaffId, int Year, int Month, PayAdjustmentKind Kind, decimal Amount, string Reason, int? TypeId = null);
 
 /// <summary>
 /// One employee's line of a month's payroll, in the payroll's currency. Base salary = the position's monthly salary for
@@ -97,13 +103,18 @@ public sealed record PayrollLineDto(
     decimal UnpaidLeaveDeduction,
     int TargetMinutes,
     int WorkedMinutes,
-    IReadOnlyList<PayrollNotice> Notices)
+    IReadOnlyList<PayrollNotice> Notices,
+    IReadOnlyList<PayrollItemDto>? Items = null,
+    decimal RuleAllowances = 0,
+    decimal RuleDeductions = 0)
 {
     public decimal HourlyRate => MonthlyHours > 0 ? MonthlySalary / MonthlyHours : 0m;
 
-    public decimal Gross => BaseSalary + Allowance + OvertimePay + Bonuses;
+    /// <summary>Base + allowance + overtime + bonuses + the recurring allowances (H2 pay rules, <see cref="Items"/>).</summary>
+    public decimal Gross => BaseSalary + Allowance + OvertimePay + Bonuses + RuleAllowances;
 
-    public decimal TotalDeductions => Deductions + PenaltyDeductions + AbsenceDeduction + UnpaidLeaveDeduction;
+    /// <summary>Deductions + penalties + absences + unpaid leave + the recurring deductions (H2 pay rules).</summary>
+    public decimal TotalDeductions => Deductions + PenaltyDeductions + AbsenceDeduction + UnpaidLeaveDeduction + RuleDeductions;
 
     public decimal Net => Gross - TotalDeductions;
 }

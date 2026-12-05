@@ -135,6 +135,7 @@ public sealed class FinanceService(GymDbContext db, GymClock clock, SettingsServ
         expense.Amount = CurrencyRules.Round(request.Amount, currency);
         expense.Currency = currency;
         expense.Note = Guard.Optional(request.Note, "Note", Expense.NoteMaxLength);
+        expense.PaymentMethodId = await ListService.PaymentMethodOfAsync(db, new PaymentRequest(PaymentMethodId: request.PaymentMethodId), ct);
     }
 
     private async Task<Expense> ManualAsync(long id, CancellationToken ct)
@@ -150,7 +151,7 @@ public sealed class FinanceService(GymDbContext db, GymClock clock, SettingsServ
 
     private static IQueryable<ExpenseRow> Project(IQueryable<Expense> query) =>
         query.Select(x => new ExpenseRow(
-            x.Id, x.CategoryId, x.Category!.NameEn, x.Category!.NameAr, x.Date, x.Amount, x.Currency, x.Note, x.CreatedById, x.CreatedAt, x.PayrollRunId));
+            x.Id, x.CategoryId, x.Category!.NameEn, x.Category!.NameAr, x.Date, x.Amount, x.Currency, x.Note, x.CreatedById, x.CreatedAt, x.PayrollRunId, x.PaymentMethodId));
 
     private async Task<List<ExpenseDto>> WithPayrollMonthsAsync(List<ExpenseRow> rows, CancellationToken ct)
     {
@@ -164,7 +165,7 @@ public sealed class FinanceService(GymDbContext db, GymClock clock, SettingsServ
             (int Year, int Month)? run = r.PayrollRunId is { } id && runs.TryGetValue(id, out var m) ? m : null;
             return new ExpenseDto(
                 r.Id, r.CategoryId, r.NameEn, r.NameAr, r.Date, r.Amount, r.Currency, r.Note, names.GetValueOrDefault(r.CreatedById, ""), r.CreatedAt,
-                run?.Year, run?.Month);
+                run?.Year, run?.Month, r.PaymentMethodId);
         }).ToList();
     }
 
@@ -182,5 +183,5 @@ public sealed class FinanceService(GymDbContext db, GymClock clock, SettingsServ
 
     private sealed record ExpenseRow(
         long Id, int CategoryId, string NameEn, string NameAr, DateOnly Date, decimal Amount, Currency Currency, string? Note, int CreatedById,
-        DateTime CreatedAt, int? PayrollRunId);
+        DateTime CreatedAt, int? PayrollRunId, int? PaymentMethodId);
 }

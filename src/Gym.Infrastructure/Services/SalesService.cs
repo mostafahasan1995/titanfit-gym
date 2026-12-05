@@ -96,6 +96,7 @@ public sealed class SalesService(GymDbContext db, GymClock clock, StockService s
         sale.Shift = shift;
         var payment = await rates.GetDueAsync(sale.Total, sale.PriceCurrency, request.Payment, ct);
         sale.SetPayment(payment, request.CashReceived);
+        sale.PaymentMethodId = await ListService.PaymentMethodOfAsync(db, request.Payment, ct);
         db.Sales.Add(sale);
         await db.SaveChangesOrConflictAsync(ct);
         await transaction.CommitAsync(ct);
@@ -122,6 +123,7 @@ public sealed class SalesService(GymDbContext db, GymClock clock, StockService s
                 s.ExchangeRate,
                 s.PriceCurrency,
                 s.LocalNumber,
+                s.PaymentMethodId,
             })
             .SingleOrDefaultAsync(ct) ?? throw new NotFoundException("sale_not_found", $"Sale {id} does not exist.");
 
@@ -134,7 +136,7 @@ public sealed class SalesService(GymDbContext db, GymClock clock, StockService s
         return new ReceiptDto(
             sale.Id, sale.Number, sale.At, sale.Station, sale.CashierId, sale.CashierName, sale.ShiftId,
             lines, sale.Total, sale.CashReceived, sale.CashReceived - sale.PaidAmount, sale.Currency, sale.PaidAmount, sale.ExchangeRate, sale.PriceCurrency,
-            sale.LocalNumber);
+            sale.LocalNumber, sale.PaymentMethodId);
     }
 
     public async Task<IReadOnlyList<SaleSummaryDto>> ListAsync(DateOnly from, DateOnly to, int? cashierId, CancellationToken ct = default)
@@ -150,7 +152,7 @@ public sealed class SalesService(GymDbContext db, GymClock clock, StockService s
             .OrderByDescending(s => s.At).ThenByDescending(s => s.Id)
             .Take(MaxListSize)
             .Select(s => new SaleSummaryDto(
-                s.Id, s.Number, s.At, s.Station, s.CashierId, s.Cashier!.FullName, s.Total, s.Lines.Sum(l => l.Quantity), s.Currency, s.PaidAmount, s.PriceCurrency, s.LocalNumber))
+                s.Id, s.Number, s.At, s.Station, s.CashierId, s.Cashier!.FullName, s.Total, s.Lines.Sum(l => l.Quantity), s.Currency, s.PaidAmount, s.PriceCurrency, s.LocalNumber, s.PaymentMethodId))
             .ToListAsync(ct);
     }
 }

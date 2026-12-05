@@ -36,6 +36,9 @@ public static class SyncTables
         new SyncTable<AttendancePunch>("attendance_punches", ModelScope.Reception),
         new SyncTable<RolePermission>("role_permissions", ModelScope.Reception),
         new SyncTable<Fingerprint>("fingerprints", ModelScope.Reception),
+        new SyncTable<PaymentMethod>("payment_methods", ModelScope.Reception, ModelScope.Cafeteria),
+        new SyncTable<CustomFieldDefinition>("custom_field_definitions", ModelScope.Reception, ModelScope.Cafeteria),
+        new SyncTable<MemberFieldValue>("member_field_values", ModelScope.Reception),
     ];
 
     /// <summary>Columns never sent to a station: they stay empty there (a station never holds password hashes).</summary>

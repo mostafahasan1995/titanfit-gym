@@ -40,13 +40,14 @@ public sealed record ExpenseDto(
     string CreatedBy,
     DateTime CreatedAt,
     int? PayrollYear = null,
-    int? PayrollMonth = null)
+    int? PayrollMonth = null,
+    int? PaymentMethodId = null)
 {
     public bool IsFromPayroll => PayrollYear is not null;
 }
 
-/// <summary>An expense in the input currency (more than 0).</summary>
-public sealed record SaveExpenseRequest(int CategoryId, DateOnly Date, decimal Amount, string? Note = null);
+/// <summary>An expense in the input currency (more than 0); <see cref="PaymentMethodId"/> (H2): how it was paid (null: cash).</summary>
+public sealed record SaveExpenseRequest(int CategoryId, DateOnly Date, decimal Amount, string? Note = null, int? PaymentMethodId = null);
 
 public sealed record ExpenseCategoryTotalDto(int CategoryId, string NameEn, string NameAr, int Count, decimal Total);
 

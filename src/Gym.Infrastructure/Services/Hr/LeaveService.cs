@@ -93,13 +93,24 @@ public sealed class LeaveService(GymDbContext db, GymClock clock, PhotoStore pho
         var pay = await db.StaffPay.AsNoTracking().ToDictionaryAsync(p => p.Id, ct);
         var termsMonth = PayrollRules.MonthOf(clock.Today) < PayrollRules.MonthOf(to) ? clock.Today : to;
         var people = staffId is { } id ? new List<StaffMember> { calendar.Staff(id) } : calendar.AllStaff.Where(s => s.IsActive).ToList();
-        int Taken(StaffMember person, LeaveType type) => leaves
-            .Where(l => l.StaffId == person.Id && l.Type == type)
+        var types = await db.LeaveTypes.AsNoTracking().OrderBy(t => t.SortOrder).ThenBy(t => t.Id).ToListAsync(ct);
+
+        // H2: the annual balance counts every type "from the annual balance", the unpaid days every unpaid type, the sick
+        // days the built-in sick leave; ByType has the days of each type taken.
+        int Taken(StaffMember person, Func<Leave, bool> which) => leaves
+            .Where(l => l.StaffId == person.Id && which(l))
             .Sum(l => calendar.WorkingDays(person, l.From < from ? from : l.From, l.To > to ? to : l.To));
+        IReadOnlyList<LeaveTypeDaysDto> ByType(StaffMember person) => types
+            .Select(t => new LeaveTypeDaysDto(t.Id, t.NameEn, t.NameAr, t.Paid, t.FromAnnualBalance, Taken(person, l => calendar.TypeOf(l)?.Id == t.Id)))
+            .Where(d => d.Days > 0)
+            .ToList();
         return people
             .Select(p => new LeaveBalanceDto(
                 p.Id, p.FullName, year, calendar.TermsOn(p, termsMonth)?.AnnualLeaveDays ?? HrDefaults.AnnualLeaveDays, pay.GetValueOrDefault(p.Id)?.ExtraLeaveDays ?? 0,
-                Taken(p, LeaveType.Annual), Taken(p, LeaveType.Sick), Taken(p, LeaveType.Unpaid)))
+                Taken(p, l => calendar.FlagsOf(l).FromAnnualBalance),
+                Taken(p, l => calendar.TypeOf(l) is { } t ? t.Code == LeaveTypeCodes.Sick : l.Type == LeaveType.Sick),
+                Taken(p, l => !calendar.FlagsOf(l).Paid),
+                ByType(p)))
             .OrderBy(b => b.StaffName, StringComparer.Ordinal)
             .ToList();
     }
@@ -128,8 +139,22 @@ public sealed class LeaveService(GymDbContext db, GymClock clock, PhotoStore pho
             throw new ConflictException("overlapping_leave", "These days overlap another leave of this staff member.");
         }
 
+        // H2: a leave type of the list (it wins), else the built-in type of the kind.
+        LeaveTypeEntry? type;
+        if (request.LeaveTypeId is { } typeId)
+        {
+            type = await db.LeaveTypes.AsNoTracking().FirstOrDefaultAsync(t => t.Id == typeId, ct)
+                ?? throw new NotFoundException("leave_type_not_found", $"Leave type {typeId} does not exist.");
+        }
+        else
+        {
+            var code = LeaveTypeCodes.CodeOf(Guard.Defined(request.Type, "Leave type"));
+            type = await db.LeaveTypes.AsNoTracking().FirstOrDefaultAsync(t => t.Code == code, ct);
+        }
+
         leave.StaffId = request.StaffId;
-        leave.Type = Guard.Defined(request.Type, "Leave type");
+        leave.Type = type?.BuiltIn ?? type?.Kind ?? Guard.Defined(request.Type, "Leave type");
+        leave.LeaveTypeId = type?.Id;
         leave.From = request.From;
         leave.To = request.To;
         leave.Reason = Guard.Optional(request.Reason, "Reason", Leave.ReasonMaxLength);
@@ -144,9 +169,14 @@ public sealed class LeaveService(GymDbContext db, GymClock clock, PhotoStore pho
         }
 
         var calendar = await HrCalendar.LoadAsync(db, clock, leaves.Min(l => l.From), leaves.Max(l => l.To), ct, withPunches: false);
-        return leaves.Select(l => new LeaveDto(
-            l.Id, l.StaffId, calendar.NameOf(l.StaffId), l.Type, l.From, l.To, calendar.WorkingDays(calendar.Staff(l.StaffId), l.From, l.To), l.Reason,
-            l.AttachmentFile is not null, calendar.NameOf(l.CreatedById), l.CreatedAt)).ToList();
+        return leaves.Select(l =>
+        {
+            var type = calendar.TypeOf(l);
+            var (paid, fromBalance) = calendar.FlagsOf(l);
+            return new LeaveDto(
+                l.Id, l.StaffId, calendar.NameOf(l.StaffId), l.Type, l.From, l.To, calendar.WorkingDays(calendar.Staff(l.StaffId), l.From, l.To), l.Reason,
+                l.AttachmentFile is not null, calendar.NameOf(l.CreatedById), l.CreatedAt, type?.Id, type?.NameEn, type?.NameAr, paid, fromBalance);
+        }).ToList();
     }
 
     private async Task<Leave> FindAsync(int id, CancellationToken ct) =>

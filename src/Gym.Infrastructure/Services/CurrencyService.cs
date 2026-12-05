@@ -99,6 +99,14 @@ public sealed class CurrencyService(GymDbContext db, GymClock clock)
             pay.Currency = to;
         }
 
+        // H2: the recurring pay rules with an amount that still apply (this month or later), like the allowances.
+        foreach (var rule in await db.PayRules.Where(r => r.Amount != null && r.Currency != to && (r.ToMonth == null || r.ToMonth >= month)).ToListAsync(ct))
+        {
+            var converted = CurrencyRules.ConvertPrice(rule.Amount!.Value, rule.Currency, to, rate, step);
+            rule.Amount = converted > 0 ? converted : to == Currency.Usd ? 0.01m : 1m; // a rule amount stays above 0
+            rule.Currency = to;
+        }
+
         var change = new CurrencyChange
         {
             FromCurrency = from,
