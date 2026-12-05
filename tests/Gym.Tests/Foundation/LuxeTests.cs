@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Gym.Tests.Cafeteria;
 using Gym.UI;
@@ -203,7 +204,8 @@ public sealed class LuxeTests
         }
     }
 
-    private static Point Offset(UIElement element) => (Point)((Vector)VisualTreeHelper.GetOffset(element));
+    /// <summary>Where the panel put the item (its cell), not where the item drew itself in it.</summary>
+    private static Point Offset(UIElement element) => LayoutInformation.GetLayoutSlot((FrameworkElement)element).TopLeft;
 
     private static string RepoFile(params string[] parts)
     {
