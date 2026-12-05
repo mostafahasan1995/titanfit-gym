@@ -546,7 +546,7 @@ public partial class DashboardPage : PageView
         MonthTotal.Currency = currency;
         MonthTotal.Amount = total;
         MonthSyp.Amount = total;
-        var parts = new (Gym.UI.Controls.MoneyText Amount, decimal Value, System.Windows.Controls.ColumnDefinition Share, System.Windows.Controls.ColumnDefinition Rest, UIElement Bar)[]
+        var parts = new (Gym.UI.Controls.MoneyText Amount, decimal Value, System.Windows.Controls.ColumnDefinition Share, System.Windows.Controls.ColumnDefinition Remainder, UIElement Bar)[]
         {
             (MonthMemberships, m.Memberships, MembershipsShare, MembershipsRest, MembershipsBar),
             (MonthPrivate, m.Private, PrivateShare, PrivateRest, PrivateBar),
