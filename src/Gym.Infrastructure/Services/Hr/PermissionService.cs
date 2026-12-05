@@ -66,6 +66,32 @@ public sealed class PermissionService(GymDbContext db, GymClock clock)
         }
     }
 
+    /// <summary>
+    /// 403 <c>not_allowed</c> unless the staff member has any of <paramref name="names"/>. (Temporary H1 semantics until the
+    /// H2 permission tables land: admin everything, reception the H1 names, cashier the cafeteria defaults.)
+    /// </summary>
+    public async Task EnsureAnyAsync(int staffId, IReadOnlyList<string> names, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(names);
+        var role = await db.Staff.AsNoTracking().Where(s => s.Id == staffId).Select(s => s.Role).FirstOrDefaultAsync(ct);
+        foreach (var name in names)
+        {
+            var allowed = role switch
+            {
+                StaffRole.Admin => true,
+                StaffRole.Reception => name == PermissionNames.AppReception || await AllowsAsync(StaffRole.Reception, name, ct),
+                StaffRole.Cashier => PermissionNames.CashierDefaults.Contains(name),
+                _ => false,
+            };
+            if (allowed)
+            {
+                return;
+            }
+        }
+
+        throw new ForbiddenException("not_allowed", "The manager has not allowed this for this login.");
+    }
+
     /// <summary>The permission a station operation needs (null: none).</summary>
     public static string? ForOperation(string? kind) => kind switch
     {

@@ -12,7 +12,7 @@ namespace Gym.Client;
 /// Set <see cref="HttpClient.BaseAddress"/> to the server, e.g. <c>http://admin-pc:5080/</c>. After
 /// <see cref="LoginAsync"/> the token is sent with every request. Errors throw <see cref="GymApiException"/>.
 /// </summary>
-public sealed class GymApiClient(HttpClient http) : IGymApi, ISyncTransport
+public sealed partial class GymApiClient(HttpClient http) : IGymApi, ISyncTransport
 {
     /// <summary>The bearer token of the logged-in staff member, or null.</summary>
     public string? AccessToken { get; set; }

@@ -10,7 +10,7 @@ namespace Gym.Infrastructure.Persistence;
 /// <see cref="ModelScope.Cafeteria"/>): the same tables and columns, built from the same configurations (docs/PLAN.md,
 /// "Local-first storage and sync"). Table and column names are snake_case.
 /// </summary>
-public sealed class GymDbContext : DbContext
+public sealed partial class GymDbContext : DbContext
 {
     /// <summary>Gives <see cref="Member.MemberNo"/>; safe when 2 reception PCs register at the same time.</summary>
     public const string MemberNumberSequence = "member_numbers";

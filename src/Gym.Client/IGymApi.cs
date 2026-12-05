@@ -8,7 +8,7 @@ namespace Gym.Client;
 /// <see cref="GymApiClient"/> talks to the real server; <see cref="Sample.SampleGymApi"/> answers from memory
 /// (smoke screenshots in CI, no server needed). Errors throw <see cref="GymApiException"/>.
 /// </summary>
-public interface IGymApi
+public partial interface IGymApi
 {
     /// <summary>The bearer token of the logged-in staff member, or null.</summary>
     string? AccessToken { get; set; }
