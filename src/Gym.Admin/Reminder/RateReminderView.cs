@@ -417,7 +417,8 @@ internal sealed class RateReminderView : UserControl
             return false;
         }
 
-        if (login.Staff.Role != StaffRole.Admin)
+        // H2: whoever may enter the rate (permission exchange-rate; a full administrator has it).
+        if (!(login.Access ?? (login.Staff.Role == StaffRole.Admin ? AccessDto.Administrator : AccessDto.None)).Allows(PermissionNames.ExchangeRate))
         {
             api.Logout();
             ShowError(RateReminderText.NotAdmin.For(language));
