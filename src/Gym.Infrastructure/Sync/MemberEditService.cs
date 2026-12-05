@@ -59,7 +59,14 @@ public sealed class MemberEditService(GymDbContext db, GymClock clock)
             return new Result(await members.GetAsync(id, ct), Applied: false, Conflict: true);
         }
 
-        var previous = JsonSerializer.Serialize(ToRequest(member), GymJson.Options);
+        // The custom fields before (H2) are kept only for an edit that sets fields.
+        var before = ToRequest(member);
+        if (request.Fields is not null)
+        {
+            before = before with { Fields = await CustomFieldValues.OfMemberAsync(db, id, ct) };
+        }
+
+        var previous = JsonSerializer.Serialize(before, GymJson.Options);
         // The edits applied after the version this edit was made on, from another PC (by its database id, not its name:
         // two PCs may both be called "Reception 1"). An edit of the same PC built on its own earlier edit is no conflict.
         var stationId = source.StationId;

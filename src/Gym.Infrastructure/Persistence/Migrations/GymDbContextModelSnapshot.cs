@@ -352,6 +352,70 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Gym.Domain.CustomFieldDefinition", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Entity")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("entity");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("LabelAr")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("label_ar");
+
+                    b.Property<string>("LabelEn")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("label_en");
+
+                    b.Property<string>("Options")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("options");
+
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Id")
+                        .HasName("pk_custom_field_definitions");
+
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_custom_field_definitions_row_version");
+
+                    b.HasIndex("Entity", "SortOrder")
+                        .HasDatabaseName("ix_custom_field_definitions_entity_sort_order");
+
+                    b.ToTable("custom_field_definitions", (string)null);
+                });
+
             modelBuilder.Entity("Gym.Domain.ExchangeRate", b =>
                 {
                     b.Property<int>("Id")
@@ -450,6 +514,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(300)")
                         .HasColumnName("note");
 
+                    b.Property<int?>("PaymentMethodId")
+                        .HasColumnType("integer")
+                        .HasColumnName("payment_method_id");
+
                     b.Property<int?>("PayrollRunId")
                         .HasColumnType("integer")
                         .HasColumnName("payroll_run_id");
@@ -465,6 +533,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Date")
                         .HasDatabaseName("ix_expenses_date");
+
+                    b.HasIndex("PaymentMethodId")
+                        .HasDatabaseName("ix_expenses_payment_method_id");
 
                     b.HasIndex("PayrollRunId")
                         .HasDatabaseName("ix_expenses_payroll_run_id");
@@ -723,6 +794,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("date")
                         .HasColumnName("from_date");
 
+                    b.Property<int?>("LeaveTypeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("leave_type_id");
+
                     b.Property<string>("Reason")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)")
@@ -748,6 +823,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.HasIndex("CreatedById")
                         .HasDatabaseName("ix_leaves_created_by_id");
 
+                    b.HasIndex("LeaveTypeId")
+                        .HasDatabaseName("ix_leaves_leave_type_id");
+
                     b.HasIndex("StaffId", "From")
                         .HasDatabaseName("ix_leaves_staff_id_from_date");
 
@@ -755,6 +833,58 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_leaves_dates", "to_date >= from_date");
                         });
+                });
+
+            modelBuilder.Entity("Gym.Domain.LeaveTypeEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("code");
+
+                    b.Property<bool>("FromAnnualBalance")
+                        .HasColumnType("boolean")
+                        .HasColumnName("from_annual_balance");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name_en");
+
+                    b.Property<bool>("Paid")
+                        .HasColumnType("boolean")
+                        .HasColumnName("paid");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Id")
+                        .HasName("pk_leave_types");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_leave_types_code");
+
+                    b.ToTable("leave_types", (string)null);
                 });
 
             modelBuilder.Entity("Gym.Domain.Member", b =>
@@ -900,6 +1030,51 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_members_type");
 
                     b.ToTable("members", (string)null);
+                });
+
+            modelBuilder.Entity("Gym.Domain.MemberFieldValue", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("DefinitionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("definition_id");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_member_field_values");
+
+                    b.HasIndex("DefinitionId")
+                        .HasDatabaseName("ix_member_field_values_definition_id");
+
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_member_field_values_row_version");
+
+                    b.HasIndex("MemberId", "DefinitionId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_member_field_values_field");
+
+                    b.ToTable("member_field_values", (string)null);
                 });
 
             modelBuilder.Entity("Gym.Domain.OvertimeApproval", b =>
@@ -1060,6 +1235,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("staff_id");
 
+                    b.Property<int?>("TypeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("type_id");
+
                     b.Property<int>("Year")
                         .HasColumnType("integer")
                         .HasColumnName("year");
@@ -1073,6 +1252,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.HasIndex("StaffId")
                         .HasDatabaseName("ix_pay_adjustments_staff_id");
 
+                    b.HasIndex("TypeId")
+                        .HasDatabaseName("ix_pay_adjustments_type_id");
+
                     b.HasIndex("Year", "Month")
                         .HasDatabaseName("ix_pay_adjustments_year_month");
 
@@ -1082,6 +1264,218 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_pay_adjustments_month", "month BETWEEN 1 AND 12");
                         });
+                });
+
+            modelBuilder.Entity("Gym.Domain.PayItemType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("code");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name_en");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pay_item_types");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_pay_item_types_code");
+
+                    b.ToTable("pay_item_types", (string)null);
+                });
+
+            modelBuilder.Entity("Gym.Domain.PayRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("CreatedById")
+                        .HasColumnType("integer")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("currency");
+
+                    b.Property<DateOnly>("FromMonth")
+                        .HasColumnType("date")
+                        .HasColumnName("from_month");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note");
+
+                    b.Property<decimal?>("Percent")
+                        .HasPrecision(7, 3)
+                        .HasColumnType("numeric(7,3)")
+                        .HasColumnName("percent");
+
+                    b.Property<int?>("PositionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("position_id");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("scope");
+
+                    b.Property<int?>("StaffId")
+                        .HasColumnType("integer")
+                        .HasColumnName("staff_id");
+
+                    b.Property<DateOnly?>("ToMonth")
+                        .HasColumnType("date")
+                        .HasColumnName("to_month");
+
+                    b.Property<int>("TypeId")
+                        .HasColumnType("integer")
+                        .HasColumnName("type_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int?>("UpdatedById")
+                        .HasColumnType("integer")
+                        .HasColumnName("updated_by_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pay_rules");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_pay_rules_created_by_id");
+
+                    b.HasIndex("FromMonth")
+                        .HasDatabaseName("ix_pay_rules_from_month");
+
+                    b.HasIndex("PositionId")
+                        .HasDatabaseName("ix_pay_rules_position_id");
+
+                    b.HasIndex("StaffId")
+                        .HasDatabaseName("ix_pay_rules_staff_id");
+
+                    b.HasIndex("TypeId")
+                        .HasDatabaseName("ix_pay_rules_type_id");
+
+                    b.HasIndex("UpdatedById")
+                        .HasDatabaseName("ix_pay_rules_updated_by_id");
+
+                    b.ToTable("pay_rules", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_pay_rules_amount", "amount IS NULL OR amount > 0");
+
+                            t.HasCheckConstraint("ck_pay_rules_months", "to_month IS NULL OR to_month >= from_month");
+
+                            t.HasCheckConstraint("ck_pay_rules_percent", "percent IS NULL OR (percent > 0 AND percent <= 100)");
+
+                            t.HasCheckConstraint("ck_pay_rules_value", "(amount IS NULL) <> (percent IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Gym.Domain.PaymentMethod", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("code");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name_en");
+
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Id")
+                        .HasName("pk_payment_methods");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_payment_methods_code");
+
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_payment_methods_row_version");
+
+                    b.ToTable("payment_methods", (string)null);
                 });
 
             modelBuilder.Entity("Gym.Domain.PayrollLine", b =>
@@ -1181,6 +1575,16 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("position_name_en");
+
+                    b.Property<decimal>("RuleAllowances")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("rule_allowances");
+
+                    b.Property<decimal>("RuleDeductions")
+                        .HasPrecision(14, 2)
+                        .HasColumnType("numeric(14,2)")
+                        .HasColumnName("rule_deductions");
 
                     b.Property<int>("RunId")
                         .HasColumnType("integer")
@@ -1838,6 +2242,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(14,2)")
                         .HasColumnName("paid_amount");
 
+                    b.Property<int?>("PaymentMethodId")
+                        .HasColumnType("integer")
+                        .HasColumnName("payment_method_id");
+
                     b.Property<string>("PriceCurrency")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1882,6 +2290,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.HasIndex("Number")
                         .IsUnique()
                         .HasDatabaseName("ux_sales_number");
+
+                    b.HasIndex("PaymentMethodId")
+                        .HasDatabaseName("ix_sales_payment_method_id");
 
                     b.HasIndex("RowVersion")
                         .HasDatabaseName("ix_sales_row_version");
@@ -2131,6 +2542,42 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_staff_cards_row_version");
 
                     b.ToTable("staff_cards", (string)null);
+                });
+
+            modelBuilder.Entity("Gym.Domain.StaffFieldValue", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DefinitionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("definition_id");
+
+                    b.Property<int>("StaffId")
+                        .HasColumnType("integer")
+                        .HasColumnName("staff_id");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_staff_field_values");
+
+                    b.HasIndex("DefinitionId")
+                        .HasDatabaseName("ix_staff_field_values_definition_id");
+
+                    b.HasIndex("StaffId", "DefinitionId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_staff_field_values_field");
+
+                    b.ToTable("staff_field_values", (string)null);
                 });
 
             modelBuilder.Entity("Gym.Domain.StaffMember", b =>
@@ -2668,6 +3115,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(14,2)")
                         .HasColumnName("paid_amount");
 
+                    b.Property<int?>("PaymentMethodId")
+                        .HasColumnType("integer")
+                        .HasColumnName("payment_method_id");
+
                     b.Property<int?>("PlanId")
                         .HasColumnType("integer")
                         .HasColumnName("plan_id");
@@ -2703,6 +3154,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CreatedById")
                         .HasDatabaseName("ix_subscriptions_created_by_id");
+
+                    b.HasIndex("PaymentMethodId")
+                        .HasDatabaseName("ix_subscriptions_payment_method_id");
 
                     b.HasIndex("PlanId")
                         .HasDatabaseName("ix_subscriptions_plan_id");
@@ -3164,6 +3618,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_expenses_staff_created_by_id");
 
+                    b.HasOne("Gym.Domain.PaymentMethod", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentMethodId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_expenses_payment_methods_payment_method_id");
+
                     b.HasOne("Gym.Domain.PayrollRun", null)
                         .WithMany()
                         .HasForeignKey("PayrollRunId")
@@ -3204,6 +3664,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_leaves_staff_created_by_id");
 
+                    b.HasOne("Gym.Domain.LeaveTypeEntry", null)
+                        .WithMany()
+                        .HasForeignKey("LeaveTypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_leaves_leave_types_leave_type_id");
+
                     b.HasOne("Gym.Domain.StaffMember", null)
                         .WithMany()
                         .HasForeignKey("StaffId")
@@ -3227,6 +3693,23 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_members_members_private_trainer_id");
 
                     b.Navigation("PrivateTrainer");
+                });
+
+            modelBuilder.Entity("Gym.Domain.MemberFieldValue", b =>
+                {
+                    b.HasOne("Gym.Domain.CustomFieldDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("DefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_member_field_values_custom_field_definitions_definition_id");
+
+                    b.HasOne("Gym.Domain.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_member_field_values_members_member_id");
                 });
 
             modelBuilder.Entity("Gym.Domain.OvertimeApproval", b =>
@@ -3278,6 +3761,49 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_pay_adjustments_staff_staff_id");
+
+                    b.HasOne("Gym.Domain.PayItemType", null)
+                        .WithMany()
+                        .HasForeignKey("TypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_pay_adjustments_pay_item_types_type_id");
+                });
+
+            modelBuilder.Entity("Gym.Domain.PayRule", b =>
+                {
+                    b.HasOne("Gym.Domain.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_pay_rules_staff_created_by_id");
+
+                    b.HasOne("Gym.Domain.Position", null)
+                        .WithMany()
+                        .HasForeignKey("PositionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_pay_rules_positions_position_id");
+
+                    b.HasOne("Gym.Domain.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("StaffId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_pay_rules_staff_staff_id");
+
+                    b.HasOne("Gym.Domain.PayItemType", "Type")
+                        .WithMany()
+                        .HasForeignKey("TypeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_pay_rules_pay_item_types_type_id");
+
+                    b.HasOne("Gym.Domain.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_pay_rules_staff_updated_by_id");
+
+                    b.Navigation("Type");
                 });
 
             modelBuilder.Entity("Gym.Domain.PayrollLine", b =>
@@ -3405,6 +3931,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_sales_staff_cashier_id");
 
+                    b.HasOne("Gym.Domain.PaymentMethod", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentMethodId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_sales_payment_methods_payment_method_id");
+
                     b.HasOne("Gym.Domain.Shift", "Shift")
                         .WithMany()
                         .HasForeignKey("ShiftId")
@@ -3479,6 +4011,23 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_staff_cards_staff_id");
+                });
+
+            modelBuilder.Entity("Gym.Domain.StaffFieldValue", b =>
+                {
+                    b.HasOne("Gym.Domain.CustomFieldDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("DefinitionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_staff_field_values_custom_field_definitions_definition_id");
+
+                    b.HasOne("Gym.Domain.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("StaffId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_staff_field_values_staff_staff_id");
                 });
 
             modelBuilder.Entity("Gym.Domain.StaffMember", b =>
@@ -3646,6 +4195,12 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_subscriptions_members_member_id");
+
+                    b.HasOne("Gym.Domain.PaymentMethod", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentMethodId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_subscriptions_payment_methods_payment_method_id");
 
                     b.HasOne("Gym.Domain.Plan", "Plan")
                         .WithMany()

@@ -51,6 +51,9 @@ public class Sale
     /// <summary>Cash handed over by the customer in <see cref="Currency"/>, if the cashier typed it.</summary>
     public decimal? CashReceived { get; set; }
 
+    /// <summary>How the customer paid (H2, <c>payment_methods</c>); null: cash.</summary>
+    public int? PaymentMethodId { get; set; }
+
     public List<SaleLine> Lines { get; set; } = [];
 
     /// <summary>The change in <see cref="Currency"/>.</summary>

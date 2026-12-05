@@ -76,7 +76,8 @@ public sealed record ReceiptDto(
     decimal PaidAmount = 0,
     decimal? ExchangeRate = null,
     Currency PriceCurrency = Currency.Usd,
-    string? LocalNumber = null)
+    string? LocalNumber = null,
+    int? PaymentMethodId = null)
 {
     /// <summary>True while the official receipt number is not known yet (a sale made offline on this station).</summary>
     public bool IsProvisional => Number <= 0;
@@ -94,7 +95,8 @@ public sealed record SaleSummaryDto(
     Currency Currency = Currency.Usd,
     decimal PaidAmount = 0,
     Currency PriceCurrency = Currency.Usd,
-    string? LocalNumber = null)
+    string? LocalNumber = null,
+    int? PaymentMethodId = null)
 {
     /// <summary>True while the official receipt number is not known yet (a sale made offline on this station).</summary>
     public bool IsProvisional => Number <= 0;

@@ -24,7 +24,8 @@ public sealed record MemberDto(
     DateTime CreatedAt,
     long Version = 0,
     int FingerprintCount = 0,
-    DeletedInfoDto? Deleted = null)
+    DeletedInfoDto? Deleted = null,
+    IReadOnlyList<CustomFieldValueDto>? Fields = null)
 {
     /// <summary>Deleted (soft, H2): hidden from searches, refused at check-in, Restore brings him back.</summary>
     public bool IsDeleted => Deleted is not null;
@@ -63,7 +64,8 @@ public sealed record CreateMemberRequest(
     MemberType Type = MemberType.Regular,
     int? PlanId = null,
     Guid? PrivateTrainerId = null,
-    PaymentRequest? Payment = null);
+    PaymentRequest? Payment = null,
+    IReadOnlyList<CustomFieldValueDto>? Fields = null);
 
 public sealed record UpdateMemberRequest(
     string FirstName,
@@ -76,7 +78,8 @@ public sealed record UpdateMemberRequest(
     string? Phone = null,
     string? Notes = null,
     MemberType Type = MemberType.Regular,
-    long? BaseVersion = null);
+    long? BaseVersion = null,
+    IReadOnlyList<CustomFieldValueDto>? Fields = null);
 
 public sealed record RenewRequest(int PlanId, PaymentRequest? Payment = null);
 
@@ -97,7 +100,8 @@ public sealed record SubscriptionDto(
     Currency Currency = Currency.Usd,
     decimal PaidAmount = 0,
     decimal? ExchangeRate = null,
-    Currency PriceCurrency = Currency.Usd);
+    Currency PriceCurrency = Currency.Usd,
+    int? PaymentMethodId = null);
 
 public sealed record PrivateTrainerDto(
     Guid Id,

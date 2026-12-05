@@ -162,9 +162,11 @@ public sealed partial class SampleGymApi
         checkIns.Sort((a, b) => a.At.CompareTo(b.At));
 
         SeedCafeteria(random);
+        SeedListTypes();
         SeedHr();
         SeedAccess();
         SeedCafeNet();
+        SeedListData();
     }
 
     private void SeedCafeteria(Random random)

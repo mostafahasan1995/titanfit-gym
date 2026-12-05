@@ -36,13 +36,15 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
         }
 
         db.Members.Add(member);
+        await CustomFieldValues.ApplyToMemberAsync(db, member.Id, request.Fields, ct);
         if (request.PlanId is { } planId)
         {
             var plan = await FindActivePlanAsync(planId, ct);
             var (amount, currency) = Price(price, plan.Price, plan.PriceCurrency);
             var payment = await rates.GetDueAsync(amount, currency, request.Payment, ct);
-            db.Subscriptions.Add(Subscription.Start(
-                member.Id, SubscriptionKind.Membership, plan.Months, amount, null, clock.Today, staffId, now, plan.Id, payment));
+            var first = Subscription.Start(member.Id, SubscriptionKind.Membership, plan.Months, amount, null, clock.Today, staffId, now, plan.Id, payment);
+            first.PaymentMethodId = await ListService.PaymentMethodOfAsync(db, request.Payment, ct);
+            db.Subscriptions.Add(first);
         }
 
         await db.SaveChangesOrConflictAsync(ct);
@@ -62,6 +64,7 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
         }
 
         await EnsureNationalNoFreeAsync(member.NationalNo, id, ct);
+        await CustomFieldValues.ApplyToMemberAsync(db, id, request.Fields, ct);
         member.UpdatedAt = clock.UtcNow;
         await db.SaveChangesOrConflictAsync(ct);
         return await GetAsync(id, ct);
@@ -97,7 +100,8 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
             await db.Fingerprints.AsNoTracking().CountAsync(f => f.MemberId == id, ct),
             m.DeletedAt is { } deletedAt
                 ? new DeletedInfoDto(deletedAt, m.DeletedById, m.DeletedById is { } by ? await db.Staff.AsNoTracking().Where(s => s.Id == by).Select(s => s.FullName).FirstOrDefaultAsync(ct) : null, m.DeleteNote)
-                : null);
+                : null,
+            await CustomFieldValues.OfMemberAsync(db, id, ct));
     }
 
     /// <summary>
@@ -182,7 +186,8 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
         var plan = await FindActivePlanAsync(planId, ct);
         var (amount, currency) = Price(price, plan.Price, plan.PriceCurrency);
         var due = await rates.GetDueAsync(amount, currency, payment, ct);
-        return await AddSubscriptionAsync(memberId, SubscriptionKind.Membership, plan.Months, amount, plan.Id, staffId, check: null, due, ct);
+        var method = await ListService.PaymentMethodOfAsync(db, payment, ct);
+        return await AddSubscriptionAsync(memberId, SubscriptionKind.Membership, plan.Months, amount, plan.Id, staffId, check: null, due, ct, method);
     }
 
     /// <summary>Buys or renews a private trainer's private training service (months × the fixed monthly fee).</summary>
@@ -201,8 +206,9 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
         var current = await settings.GetAsync(ct);
         var (price, currency) = Price(pinned, PrivateTrainingRules.CalculatePrice(months, current.PrivateTrainingMonthlyFee), current.InputCurrency);
         var due = await rates.GetDueAsync(price, currency, payment, ct);
+        var method = await ListService.PaymentMethodOfAsync(db, payment, ct);
         return await AddSubscriptionAsync(
-            trainerId, SubscriptionKind.PrivateTraining, months, price, null, staffId, PrivateTrainingRules.EnsureCanHaveService, due, ct);
+            trainerId, SubscriptionKind.PrivateTraining, months, price, null, staffId, PrivateTrainingRules.EnsureCanHaveService, due, ct, method);
     }
 
     /// <summary>The price a station charged offline (checked), or the current one.</summary>
@@ -330,7 +336,8 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
     }
 
     private async Task<SubscriptionDto> AddSubscriptionAsync(
-        Guid memberId, SubscriptionKind kind, int months, decimal price, int? planId, int staffId, Action<Member>? check, PaymentAmount payment, CancellationToken ct)
+        Guid memberId, SubscriptionKind kind, int months, decimal price, int? planId, int staffId, Action<Member>? check, PaymentAmount payment, CancellationToken ct,
+        int? paymentMethodId = null)
     {
         await using var transaction = await Transactions.BeginAsync(db, ct);
 
@@ -346,6 +353,7 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
             .MaxAsync(s => (DateOnly?)s.EndDate, ct);
         var now = clock.UtcNow;
         var subscription = Subscription.Start(memberId, kind, months, price, currentEnd, clock.Today, staffId, now, planId, payment);
+        subscription.PaymentMethodId = paymentMethodId;
         db.Subscriptions.Add(subscription);
         member.UpdatedAt = now;
         await db.SaveChangesOrConflictAsync(ct);
@@ -357,7 +365,7 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
     private static IQueryable<SubscriptionDto> ProjectSubscriptions(IQueryable<Subscription> query) =>
         query.Select(s => new SubscriptionDto(
             s.Id, s.MemberId, s.Kind, s.PlanId, s.Months, s.StartDate, s.EndDate, s.PricePaid, s.CreatedById, s.CreatedBy!.FullName, s.CreatedAt,
-            s.Currency, s.PaidAmount, s.ExchangeRate, s.PriceCurrency));
+            s.Currency, s.PaidAmount, s.ExchangeRate, s.PriceCurrency, s.PaymentMethodId));
 
     private static void ApplyDetails(
         Member member, string? firstName, string? lastName, string? fatherName, string? motherName,

@@ -162,7 +162,8 @@ public sealed class PayrollService(GymDbContext db, GymClock clock, SettingsServ
             .Where(a => a.Year == year && a.Month == month && (staffId == null || a.StaffId == staffId))
             .ToListAsync(ct);
         var names = await NamesAsync(ct);
-        return rows.Select(a => ToDto(a, names)).OrderBy(a => a.StaffName, StringComparer.Ordinal).ThenBy(a => a.Id).ToList();
+        var types = await TypesAsync(ct);
+        return rows.Select(a => ToDto(a, names, types)).OrderBy(a => a.StaffName, StringComparer.Ordinal).ThenBy(a => a.Id).ToList();
     }
 
     public async Task<PayAdjustmentDto> CreateAdjustmentAsync(SavePayAdjustmentRequest request, int byId, CancellationToken ct = default)
@@ -181,12 +182,21 @@ public sealed class PayrollService(GymDbContext db, GymClock clock, SettingsServ
             throw new DomainException("invalid_amount", "The amount must be above 0.");
         }
 
+        // H2: a typed bonus or deduction takes its kind from the type (an allowance type is a bonus).
+        PayItemType? type = null;
+        if (request.TypeId is { } typeId)
+        {
+            type = await db.PayItemTypes.AsNoTracking().FirstOrDefaultAsync(t => t.Id == typeId, ct)
+                ?? throw new NotFoundException("pay_item_type_not_found", $"Pay item type {typeId} does not exist.");
+        }
+
         var adjustment = new PayAdjustment
         {
             StaffId = request.StaffId,
             Year = request.Year,
             Month = request.Month,
-            Kind = Guard.Defined(request.Kind, "Kind"),
+            TypeId = type?.Id,
+            Kind = type is null ? Guard.Defined(request.Kind, "Kind") : type.Kind == PayItemKind.Allowance ? PayAdjustmentKind.Bonus : PayAdjustmentKind.Deduction,
             Amount = CurrencyRules.Round(request.Amount, currency),
             Currency = currency,
             Reason = Guard.Required(request.Reason, "Reason", PayAdjustment.ReasonMaxLength),
@@ -195,7 +205,7 @@ public sealed class PayrollService(GymDbContext db, GymClock clock, SettingsServ
         };
         db.PayAdjustments.Add(adjustment);
         await db.SaveChangesAsync(ct);
-        return ToDto(adjustment, await NamesAsync(ct));
+        return ToDto(adjustment, await NamesAsync(ct), await TypesAsync(ct));
     }
 
     public async Task DeleteAdjustmentAsync(int id, CancellationToken ct = default)
@@ -252,7 +262,7 @@ public sealed class PayrollService(GymDbContext db, GymClock clock, SettingsServ
             PaidAt = clock.UtcNow,
             PaidById = byId,
             Note = Guard.Optional(request.Note, "Note", PayrollRun.NoteMaxLength),
-            Lines = draft.Lines.Select(l => ToEntity(l, JsonSerializer.Serialize(details[l.StaffId], GymJson.Options))).ToList(),
+            Lines = draft.Lines.Select(l => ToEntity(l, JsonSerializer.Serialize(details[l.StaffId] with { Items = l.Items }, GymJson.Options))).ToList(),
         };
         db.PayrollRuns.Add(run);
 
@@ -328,6 +338,7 @@ public sealed class PayrollService(GymDbContext db, GymClock clock, SettingsServ
         var money = await currencies.ConverterAsync(currency, ct);
         var names = await NamesAsync(ct);
         var adjustments = await db.PayAdjustments.AsNoTracking().Where(a => a.Year == year && a.Month == month).ToListAsync(ct);
+        var types = await TypesAsync(ct);
         var penalties = await db.Penalties.AsNoTracking().Where(p => p.Date >= from && p.Date <= to).OrderBy(p => p.Date).ThenBy(p => p.Id).ToListAsync(ct);
         var leaves = await LeaveService.ToDtosAsync(
             db, clock, await db.Leaves.AsNoTracking().Where(l => l.To >= from && l.From <= to).OrderBy(l => l.From).ToListAsync(ct), ct);
@@ -338,7 +349,7 @@ public sealed class PayrollService(GymDbContext db, GymClock clock, SettingsServ
             var facts = calendar.MonthOf(person, from, to);
             result[id] = new PayslipDetails(
                 facts.Overtime,
-                adjustments.Where(a => a.StaffId == id).Select(a => ToDto(a, names)).ToList(),
+                adjustments.Where(a => a.StaffId == id).Select(a => ToDto(a, names, types)).ToList(),
                 penalties.Where(p => p.StaffId == id).Select(p => p.Step == PenaltyStep.Deduction ? Valued(p, names, calendar, money) : ToDto(p, names)).ToList(),
                 facts.Days.Where(d => d.Status == AttendanceDayStatus.Absent).Select(d => calendar.Absence(d, money)).ToList(),
                 leaves.Where(l => l.StaffId == id).ToList());
@@ -360,15 +371,16 @@ public sealed class PayrollService(GymDbContext db, GymClock clock, SettingsServ
         var penalties = await db.Penalties.AsNoTracking()
             .Where(p => p.Step == PenaltyStep.Deduction && p.Date >= from && p.Date <= to)
             .ToListAsync(ct);
+        var rules = await db.PayRules.AsNoTracking().Include(r => r.Type).Where(r => r.IsActive).OrderBy(r => r.Id).ToListAsync(ct);
         var lines = calendar.PeopleOf(from, to)
-            .Select(person => Line(calendar, person, from, to, currency, money, positions, pay.GetValueOrDefault(person.Id), adjustments, penalties))
+            .Select(person => Line(calendar, person, from, to, currency, money, positions, pay.GetValueOrDefault(person.Id), adjustments, penalties, rules))
             .ToList();
         return new PayrollDto(year, month, from, to, PayrollStatus.Draft, currency, lines);
     }
 
     private PayrollLineDto Line(
         HrCalendar calendar, StaffMember person, DateOnly from, DateOnly to, Currency currency, MoneyConverter money,
-        Dictionary<int, Position> positions, StaffPay? pay, List<PayAdjustment> adjustments, List<Penalty> penalties)
+        Dictionary<int, Position> positions, StaffPay? pay, List<PayAdjustment> adjustments, List<Penalty> penalties, List<PayRule> rules)
     {
         var facts = calendar.MonthOf(person, from, to);
         var position = person.PositionId is { } id ? positions.GetValueOrDefault(id) : null;
@@ -378,7 +390,7 @@ public sealed class PayrollService(GymDbContext db, GymClock clock, SettingsServ
         var multiplier = pay?.OvertimeMultiplier ?? terms?.OvertimeMultiplier ?? HrDefaults.OvertimeMultiplier;
         var own = adjustments.Where(a => a.StaffId == person.Id).ToList();
         var absences = facts.Days.Where(d => d.Status == AttendanceDayStatus.Absent && d.AbsenceJustified != true).ToList();
-        var unpaid = facts.Days.Where(d => d.Status == AttendanceDayStatus.Leave && d.Leave == LeaveType.Unpaid && d.ScheduledMinutes > 0).ToList();
+        var unpaid = facts.Days.Where(d => d.Status == AttendanceDayStatus.Leave && d.LeavePaid == false && d.ScheduledMinutes > 0).ToList();
         var figures = PayrollRules.Compute(new PayrollInput(
             salary,
             hours,
@@ -394,6 +406,16 @@ public sealed class PayrollService(GymDbContext db, GymClock clock, SettingsServ
             unpaid.Select(d => d.ScheduledMinutes).ToList(),
             currency));
         var worked = facts.Days.Sum(d => d.WorkedMinutes);
+
+        // H2: the recurring pay rules of the month, each its own line (a percent of the prorated base salary, or the amount).
+        var items = rules
+            .Where(r => r.Type is not null && ListRules.Applies(r, from, person.Id, person.PositionId))
+            .OrderBy(r => r.Type!.Kind).ThenBy(r => r.Type!.SortOrder).ThenBy(r => r.Id)
+            .Select(r => new PayrollItemDto(
+                r.Id, r.TypeId, r.Type!.NameEn, r.Type.NameAr, r.Type.Kind,
+                ListRules.Value(r, figures.BaseSalary, r.Amount is { } amount ? money.Amount(r.Currency, amount, null, r.UpdatedAt ?? r.CreatedAt) : 0m, currency),
+                r.Percent))
+            .ToList();
 
         var notices = new List<PayrollNotice>();
         if (position is null)
@@ -438,7 +460,8 @@ public sealed class PayrollService(GymDbContext db, GymClock clock, SettingsServ
         return new PayrollLineDto(
             person.Id, person.FullName, position?.Id, position?.NameEn, position?.NameAr, salary, hours, multiplier, facts.EmployedDays, facts.DaysInMonth,
             figures.BaseSalary, figures.Allowance, facts.Overtime.Sum(o => o.PaidMinutes), figures.OvertimePay, figures.Bonuses, figures.Deductions,
-            figures.PenaltyDeductions, absences.Count, figures.AbsenceDeduction, unpaid.Count, figures.UnpaidLeaveDeduction, facts.TargetMinutes, worked, notices);
+            figures.PenaltyDeductions, absences.Count, figures.AbsenceDeduction, unpaid.Count, figures.UnpaidLeaveDeduction, facts.TargetMinutes, worked, notices,
+            items, items.Where(i => i.Kind == PayItemKind.Allowance).Sum(i => i.Amount), items.Where(i => i.Kind == PayItemKind.Deduction).Sum(i => i.Amount));
     }
 
     private async Task EnsureNotPaidAsync(int year, int month, CancellationToken ct)
@@ -450,6 +473,8 @@ public sealed class PayrollService(GymDbContext db, GymClock clock, SettingsServ
     }
 
     private Task<Dictionary<int, string>> NamesAsync(CancellationToken ct) => db.Staff.AsNoTracking().ToDictionaryAsync(s => s.Id, s => s.FullName, ct);
+
+    private Task<Dictionary<int, PayItemType>> TypesAsync(CancellationToken ct) => db.PayItemTypes.AsNoTracking().ToDictionaryAsync(t => t.Id, ct);
 
     private static PayrollSummaryDto Summary(PayrollDto p) =>
         new(p.Year, p.Month, p.Status, p.Currency, p.Lines.Count, p.TotalNet, p.PaidAt, p.PaidBy);
@@ -470,7 +495,28 @@ public sealed class PayrollService(GymDbContext db, GymClock clock, SettingsServ
         l.Notices.Split(',', StringSplitOptions.RemoveEmptyEntries)
             .Select(n => Enum.TryParse<PayrollNotice>(n, out var notice) ? (PayrollNotice?)notice : null)
             .OfType<PayrollNotice>()
-            .ToList());
+            .ToList(),
+        FrozenItems(l.Details),
+        l.RuleAllowances,
+        l.RuleDeductions);
+
+    /// <summary>The pay rule lines a paid line was paid with (in its frozen details).</summary>
+    private static IReadOnlyList<PayrollItemDto>? FrozenItems(string? details)
+    {
+        if (string.IsNullOrEmpty(details))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<PayslipDetails>(details, GymJson.Options)?.Items;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>
     /// A deduction's value in the payroll's currency: the amount, or (by days) the days × that day's pay with the month's
@@ -522,6 +568,8 @@ public sealed class PayrollService(GymDbContext db, GymClock clock, SettingsServ
         AbsenceDeduction = l.AbsenceDeduction,
         UnpaidLeaveDays = l.UnpaidLeaveDays,
         UnpaidLeaveDeduction = l.UnpaidLeaveDeduction,
+        RuleAllowances = l.RuleAllowances,
+        RuleDeductions = l.RuleDeductions,
         TargetMinutes = l.TargetMinutes,
         WorkedMinutes = l.WorkedMinutes,
         Notices = string.Join(',', l.Notices),
@@ -531,8 +579,13 @@ public sealed class PayrollService(GymDbContext db, GymClock clock, SettingsServ
         p.Id, p.StaffId, names.GetValueOrDefault(p.StaffId, ""), p.Step, p.Date, p.Reason, p.DeductionAmount, p.DeductionDays, p.DeductionValue, p.Currency,
         names.GetValueOrDefault(p.CreatedById, ""), p.CreatedAt);
 
-    private static PayAdjustmentDto ToDto(PayAdjustment a, Dictionary<int, string> names) => new(
-        a.Id, a.StaffId, names.GetValueOrDefault(a.StaffId, ""), a.Year, a.Month, a.Kind, a.Amount, a.Currency, a.Reason, names.GetValueOrDefault(a.CreatedById, ""), a.CreatedAt);
+    private static PayAdjustmentDto ToDto(PayAdjustment a, Dictionary<int, string> names, Dictionary<int, PayItemType> types)
+    {
+        var type = a.TypeId is { } id ? types.GetValueOrDefault(id) : null;
+        return new(
+            a.Id, a.StaffId, names.GetValueOrDefault(a.StaffId, ""), a.Year, a.Month, a.Kind, a.Amount, a.Currency, a.Reason,
+            names.GetValueOrDefault(a.CreatedById, ""), a.CreatedAt, type?.Id, type?.NameEn, type?.NameAr);
+    }
 }
 
 /// <summary>What a payslip lists besides its line; frozen as JSON with the line when the month is paid.</summary>
@@ -541,4 +594,5 @@ internal sealed record PayslipDetails(
     IReadOnlyList<PayAdjustmentDto> Adjustments,
     IReadOnlyList<PenaltyDto> Penalties,
     IReadOnlyList<AbsenceDto> Absences,
-    IReadOnlyList<LeaveDto> Leaves);
+    IReadOnlyList<LeaveDto> Leaves,
+    IReadOnlyList<PayrollItemDto>? Items = null);

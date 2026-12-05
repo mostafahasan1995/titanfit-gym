@@ -41,6 +41,9 @@ public class Subscription
     /// <summary>The rate used (pounds for 1 dollar); null when no rate existed yet, or for a price in pounds.</summary>
     public decimal? ExchangeRate { get; set; }
 
+    /// <summary>How the customer paid (H2, <c>payment_methods</c>); null: cash.</summary>
+    public int? PaymentMethodId { get; set; }
+
     public int CreatedById { get; set; }
 
     public StaffMember? CreatedBy { get; set; }
