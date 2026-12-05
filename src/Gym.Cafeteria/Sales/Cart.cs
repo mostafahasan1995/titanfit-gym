@@ -358,4 +358,7 @@ public static class CashMath
 public sealed record QuickCash(decimal Amount, Currency Currency)
 {
     public string Text => Money.FormatAmount(Currency, Amount);
+
+    /// <summary>The cash typed in is this amount (the button shows aqua-tinted).</summary>
+    public bool IsSelected { get; init; }
 }
