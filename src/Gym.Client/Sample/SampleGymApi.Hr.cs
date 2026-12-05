@@ -479,14 +479,21 @@ public sealed partial class SampleGymApi
         var yearFrom = new DateOnly(year, 1, 1);
         var yearTo = new DateOnly(year, 12, 31);
         var termsMonth = FirstOfMonth(Today) < FirstOfMonth(yearTo) ? FirstOfMonth(Today) : FirstOfMonth(yearTo);
-        int Taken(EmployeeRow e, LeaveType type) => leaves
-            .Where(l => l.StaffId == e.StaffId && l.Type == type && l.To >= yearFrom && l.From <= yearTo)
+        // H2: the balance counts every type "from the annual balance", the unpaid days every unpaid type (like the server).
+        int Taken(EmployeeRow e, Func<LeaveDto, bool> which) => leaves
+            .Where(l => l.StaffId == e.StaffId && which(l) && l.To >= yearFrom && l.From <= yearTo)
             .Sum(l => WorkingDays(e, l.From < yearFrom ? yearFrom : l.From, l.To > yearTo ? yearTo : l.To));
+        IReadOnlyList<LeaveTypeDaysDto> ByType(EmployeeRow e) => leaveTypes
+            .OrderBy(t => t.SortOrder)
+            .Select(t => new LeaveTypeDaysDto(t.Id, t.NameEn, t.NameAr, t.Paid, t.FromAnnualBalance, Taken(e, l => l.LeaveTypeId == t.Id)))
+            .Where(d => d.Days > 0)
+            .ToList();
         return ListOf(people
             .Select(e => new LeaveBalanceDto(
                 e.StaffId, StaffName(e.StaffId), year,
                 e.PositionId is { } p ? TermsFor(p, termsMonth)?.AnnualLeaveDays ?? HrDefaults.AnnualLeaveDays : HrDefaults.AnnualLeaveDays,
-                e.ExtraLeaveDays, Taken(e, LeaveType.Annual), Taken(e, LeaveType.Sick), Taken(e, LeaveType.Unpaid)))
+                e.ExtraLeaveDays, Taken(e, l => l.FromAnnualBalance), Taken(e, l => l.LeaveTypeId is { } t ? leaveTypes.FirstOrDefault(x => x.Id == t)?.Code == LeaveTypeCodes.Sick : l.Type == LeaveType.Sick),
+                Taken(e, l => !l.Paid), ByType(e)))
             .OrderBy(b => b.StaffName, StringComparer.Ordinal));
     }
 
@@ -694,7 +701,9 @@ public sealed partial class SampleGymApi
             rows.Count > 0 ? (DateTime?)rows[0].At : null,
             rows.Count >= 2 ? (DateTime?)rows[(rows.Count / 2 * 2) - 1].At : null,
             worked, late, early, overtime, missingOut, leave?.Type, justified,
-            rows.Select(ToPunchAt).ToList());
+            rows.Select(ToPunchAt).ToList(),
+            leave?.LeaveTypeId,
+            leave?.Paid);
     }
 
     /// <summary>The day's overtime: recorded minutes, the part inside the requests made beforehand, the approval afterwards.</summary>
@@ -771,9 +780,11 @@ public sealed partial class SampleGymApi
             throw Bad("invalid_dates", "The leave must end on or after its first day.");
         }
 
+        var type = LeaveTypeFor(request);
         return new LeaveDto(
-            id, request.StaffId, StaffName(request.StaffId), request.Type, request.From, request.To, WorkingDays(e, request.From, request.To),
-            string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim(), leaveAttachments.ContainsKey(id), createdBy, createdAt);
+            id, request.StaffId, StaffName(request.StaffId), type?.BuiltIn ?? type?.Kind ?? request.Type, request.From, request.To, WorkingDays(e, request.From, request.To),
+            string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim(), leaveAttachments.ContainsKey(id), createdBy, createdAt,
+            type?.Id, type?.NameEn, type?.NameAr, type?.Paid ?? request.Type != LeaveType.Unpaid, type?.FromAnnualBalance ?? request.Type == LeaveType.Annual);
     }
 
     private List<PunchRow> PunchRowsOn(int staffId, DateOnly day)

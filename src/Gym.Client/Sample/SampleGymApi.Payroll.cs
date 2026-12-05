@@ -115,9 +115,12 @@ public sealed partial class SampleGymApi
             throw Bad("invalid_amount", "Give an amount above 0 and the reason.");
         }
 
+        var type = request.TypeId is { } typeId ? PayItemType(typeId) : null;
+        var kind = type is null ? request.Kind : type.Kind == PayItemKind.Allowance ? PayAdjustmentKind.Bonus : PayAdjustmentKind.Deduction;
         var adjustment = new PayAdjustmentDto(
-            NextId(), request.StaffId, StaffName(request.StaffId), request.Year, request.Month, request.Kind,
-            CurrencyRules.Round(request.Amount, settings.InputCurrency), settings.InputCurrency, request.Reason.Trim(), Me.FullName, DateTime.UtcNow);
+            NextId(), request.StaffId, StaffName(request.StaffId), request.Year, request.Month, kind,
+            CurrencyRules.Round(request.Amount, settings.InputCurrency), settings.InputCurrency, request.Reason.Trim(), Me.FullName, DateTime.UtcNow,
+            type?.Id, type?.NameEn, type?.NameAr);
         payAdjustments.Add(adjustment);
         return Task.FromResult(adjustment);
     }
@@ -329,7 +332,7 @@ public sealed partial class SampleGymApi
         var overtimeMinutes = facts.Overtime.Sum(o => o.PaidMinutes);
         var adjustments = payAdjustments.Where(a => a.StaffId == e.StaffId && a.Year == from.Year && a.Month == from.Month).ToList();
         var absences = facts.Days.Where(d => d.Status == AttendanceDayStatus.Absent && d.AbsenceJustified != true).ToList();
-        var unpaid = facts.Days.Where(d => d.Status == AttendanceDayStatus.Leave && d.Leave == LeaveType.Unpaid && d.ScheduledMinutes > 0).ToList();
+        var unpaid = facts.Days.Where(d => d.Status == AttendanceDayStatus.Leave && d.LeavePaid == false && d.ScheduledMinutes > 0).ToList();
         var worked = facts.Days.Sum(d => d.WorkedMinutes);
 
         var notices = new List<PayrollNotice>();
@@ -372,9 +375,11 @@ public sealed partial class SampleGymApi
             notices.Add(PayrollNotice.EndedMidMonth);
         }
 
+        var baseSalary = Round(salary * facts.EmployedDays / facts.DaysInMonth);
+        var items = RuleItems(e.StaffId, e.PositionId, from, baseSalary, currency);
         return new PayrollLineDto(
             e.StaffId, StaffName(e.StaffId), position?.Id, position?.NameEn, position?.NameAr, salary, hours, multiplier,
-            facts.EmployedDays, facts.DaysInMonth, Round(salary * facts.EmployedDays / facts.DaysInMonth),
+            facts.EmployedDays, facts.DaysInMonth, baseSalary,
             Round(In(currency, e.Allowance, e.AllowanceCurrency, DateTime.UtcNow)),
             overtimeMinutes, Round(hourly * multiplier * overtimeMinutes / 60m),
             adjustments.Where(a => a.Kind == PayAdjustmentKind.Bonus).Sum(a => In(currency, a.Amount, a.Currency, a.CreatedAt)),
@@ -383,7 +388,8 @@ public sealed partial class SampleGymApi
                 .Sum(p => In(currency, p.DeductionValue, p.Currency, p.CreatedAt)),
             absences.Count, absences.Sum(DayPay),
             unpaid.Count, unpaid.Sum(DayPay),
-            facts.TargetMinutes, worked, notices);
+            facts.TargetMinutes, worked, notices,
+            items, items.Where(i => i.Kind == PayItemKind.Allowance).Sum(i => i.Amount), items.Where(i => i.Kind == PayItemKind.Deduction).Sum(i => i.Amount));
     }
 
     private PenaltyDto NewPenalty(EmployeeRow e, CreatePenaltyRequest request, string by, DateTime at)
@@ -420,7 +426,8 @@ public sealed partial class SampleGymApi
 
         return new ExpenseDto(
             id, category.Id, category.NameEn, category.NameAr, request.Date, CurrencyRules.Round(request.Amount, settings.InputCurrency), settings.InputCurrency,
-            string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(), createdBy, createdAt);
+            string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim(), createdBy, createdAt,
+            PaymentMethodId: MethodOf(new PaymentRequest(PaymentMethodId: request.PaymentMethodId)));
     }
 
     private ExpenseDto ManualExpense(long id)

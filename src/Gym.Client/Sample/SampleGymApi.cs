@@ -186,11 +186,13 @@ public sealed partial class SampleGymApi : IGymApi
             PrivateTrainerId = request.PrivateTrainerId,
             CreatedAt = DateTime.UtcNow,
         };
+        var method = MethodOf(request.Payment);
         members.Add(row);
+        SetMemberFields(row.Id, request.Fields);
         if (request.PlanId is { } planId)
         {
             var plan = Plan(planId);
-            AddMembership(row.Id, plan, DateTime.UtcNow, Due(plan.Price, plan.PriceCurrency, request.Payment));
+            AddMembership(row.Id, plan, DateTime.UtcNow, Due(plan.Price, plan.PriceCurrency, request.Payment), method);
         }
 
         Live.PublishMemberChanged(new MemberChangedEvent(row.Id, MemberChangeKind.Created));
@@ -217,6 +219,7 @@ public sealed partial class SampleGymApi : IGymApi
         row.Phone = request.Phone?.Replace(" ", "", StringComparison.Ordinal);
         row.Notes = request.Notes;
         row.Type = request.Type;
+        SetMemberFields(id, request.Fields);
         Live.PublishMemberChanged(new MemberChangedEvent(id, MemberChangeKind.Updated));
         return Task.FromResult(ToDto(row));
     }
@@ -225,7 +228,7 @@ public sealed partial class SampleGymApi : IGymApi
     {
         var row = Member(id);
         var plan = Plan(planId);
-        var subscription = AddMembership(row.Id, plan, DateTime.UtcNow, Due(plan.Price, plan.PriceCurrency, payment));
+        var subscription = AddMembership(row.Id, plan, DateTime.UtcNow, Due(plan.Price, plan.PriceCurrency, payment), MethodOf(payment));
         Live.PublishMemberChanged(new MemberChangedEvent(id, MemberChangeKind.Renewed));
         return Task.FromResult(subscription);
     }
@@ -398,7 +401,7 @@ public sealed partial class SampleGymApi : IGymApi
         var start = SubscriptionRules.GetRenewalStartDate(latest, Today);
         var price = months * settings.PrivateTrainingMonthlyFee;
         var subscription = AddSubscription(
-            trainerId, SubscriptionKind.PrivateTraining, null, months, start, price, DateTime.UtcNow, Due(price, settings.InputCurrency, payment));
+            trainerId, SubscriptionKind.PrivateTraining, null, months, start, price, DateTime.UtcNow, Due(price, settings.InputCurrency, payment), MethodOf(payment));
         Live.PublishMemberChanged(new MemberChangedEvent(trainerId, MemberChangeKind.PrivateServiceChanged));
         return Task.FromResult(subscription);
     }
@@ -653,7 +656,8 @@ public sealed partial class SampleGymApi : IGymApi
 
         var shift = shifts.FirstOrDefault(s => s.CashierId == cashier.Id && s.ClosedAt is null)
                     ?? OpenShift(cashier, request.Station, 0, DateTime.UtcNow);
-        var receipt = AddSale(cashier, shift, request.Station, DateTime.UtcNow, lines.Select(l => (l.Product, l.Quantity)).ToList(), request.CashReceived, due);
+        var method = MethodOf(request.Payment);
+        var receipt = AddSale(cashier, shift, request.Station, DateTime.UtcNow, lines.Select(l => (l.Product, l.Quantity)).ToList(), request.CashReceived, due, method);
         Live.PublishStockChanged(new StockChangedEvent(lines.Select(l => ToLevel(l.Product)).ToList()));
         Live.PublishSaleCompleted(new SaleCompletedEvent(receipt.Id, receipt.Number, receipt.Station, receipt.Total, receipt.At));
         return Task.FromResult(receipt);
@@ -667,7 +671,8 @@ public sealed partial class SampleGymApi : IGymApi
             .Where(s => InRange(s.At, from, to) && (cashierId is null || s.CashierId == cashierId))
             .OrderByDescending(s => s.At)
             .Select(s => new SaleSummaryDto(
-                s.Id, s.Number, s.At, s.Station, s.CashierId, s.CashierName, s.Total, s.Lines.Sum(l => l.Quantity), s.Currency, s.PaidAmount, s.PriceCurrency)));
+                s.Id, s.Number, s.At, s.Station, s.CashierId, s.CashierName, s.Total, s.Lines.Sum(l => l.Quantity), s.Currency, s.PaidAmount, s.PriceCurrency,
+                s.LocalNumber, s.PaymentMethodId)));
 
     public Task<ShiftDto> OpenShiftAsync(OpenShiftRequest request, CancellationToken ct = default)
     {
@@ -991,7 +996,8 @@ public sealed partial class SampleGymApi : IGymApi
         StatusOf(m.Id, SubscriptionKind.Membership),
         StatusOf(m.Id, SubscriptionKind.PrivateTraining),
         m.CreatedAt,
-        FingerprintCount: fingerprints.Count(f => f.MemberId == m.Id));
+        FingerprintCount: fingerprints.Count(f => f.MemberId == m.Id),
+        Fields: MemberFields(m.Id));
 
     private int StockOf(int productId) => movements.Where(m => m.ProductId == productId).Sum(m => m.Quantity);
 
@@ -1046,20 +1052,20 @@ public sealed partial class SampleGymApi : IGymApi
             row.Type == MemberType.PrivateTrainer ? StatusOf(row.Id, SubscriptionKind.PrivateTraining) : null);
     }
 
-    private SubscriptionDto AddMembership(Guid memberId, PlanDto plan, DateTime createdAt, PaymentAmount payment)
+    private SubscriptionDto AddMembership(Guid memberId, PlanDto plan, DateTime createdAt, PaymentAmount payment, int? methodId = null)
     {
         var latest = subscriptions.Where(s => s.MemberId == memberId && s.Kind == SubscriptionKind.Membership).Select(s => (DateOnly?)s.EndDate).Max();
         var start = SubscriptionRules.GetRenewalStartDate(latest, Today);
-        return AddSubscription(memberId, SubscriptionKind.Membership, plan.Id, plan.Months, start, plan.Price, createdAt, payment);
+        return AddSubscription(memberId, SubscriptionKind.Membership, plan.Id, plan.Months, start, plan.Price, createdAt, payment, methodId);
     }
 
     private SubscriptionDto AddSubscription(
-        Guid memberId, SubscriptionKind kind, int? planId, int months, DateOnly start, decimal price, DateTime createdAt, PaymentAmount payment)
+        Guid memberId, SubscriptionKind kind, int? planId, int months, DateOnly start, decimal price, DateTime createdAt, PaymentAmount payment, int? methodId = null)
     {
         var by = current ?? staff.First(s => s.Role == StaffRole.Reception);
         var subscription = new SubscriptionDto(
             NextId(), memberId, kind, planId, months, start, SubscriptionRules.CalculateEndDate(start, months), price, by.Id, by.FullName, createdAt,
-            payment.Currency, payment.Amount, payment.SypPerUsd, payment.PriceCurrency);
+            payment.Currency, payment.Amount, payment.SypPerUsd, payment.PriceCurrency, methodId);
         subscriptions.Add(subscription);
         return subscription;
     }
@@ -1080,7 +1086,8 @@ public sealed partial class SampleGymApi : IGymApi
     }
 
     private ReceiptDto AddSale(
-        StaffDto cashier, ShiftDto shift, string station, DateTime at, List<(ProductRow Product, int Quantity)> lines, decimal? cashReceived, PaymentAmount? payment = null)
+        StaffDto cashier, ShiftDto shift, string station, DateTime at, List<(ProductRow Product, int Quantity)> lines, decimal? cashReceived, PaymentAmount? payment = null,
+        int? methodId = null)
     {
         var id = sales.Count == 0 ? 1 : sales.Max(s => s.Id) + 1;
         var number = sales.Count == 0 ? 1001 : sales.Max(s => s.Number) + 1;
@@ -1090,7 +1097,7 @@ public sealed partial class SampleGymApi : IGymApi
         var due = payment ?? new PaymentAmount(priceCurrency, total, null, priceCurrency);
         var receipt = new ReceiptDto(
             id, number, at, station, cashier.Id, cashier.FullName, shift.Id, receiptLines, total, cashReceived, cashReceived - due.Amount,
-            due.Currency, due.Amount, due.SypPerUsd, priceCurrency);
+            due.Currency, due.Amount, due.SypPerUsd, priceCurrency, PaymentMethodId: methodId);
         sales.Add(receipt);
         foreach (var (product, quantity) in lines)
         {
