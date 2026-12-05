@@ -49,7 +49,7 @@ public sealed class Backdrop : Grid
 
     private static readonly Dictionary<Color, ImageBrush> Grains = [];
 
-    /// <summary>A 128 px tile of random specks: each pixel 0 to 2 × the colour's alpha (deterministic).</summary>
+    /// <summary>A 128 px tile of random specks: each pixel 0 to the colour's alpha (deterministic).</summary>
     internal static ImageBrush Grain(Color color)
     {
         if (Grains.TryGetValue(color, out var cached))
@@ -61,7 +61,8 @@ public sealed class Backdrop : Grid
         var random = new Random(1995);
         for (var i = 0; i < GrainSize * GrainSize; i++)
         {
-            var alpha = Math.Min(255, (int)Math.Round(random.NextDouble() * random.NextDouble() * 4 * color.A));
+            // A fine, faint grain: 0 to the colour's alpha, mostly around half of it (like the design's fractal noise).
+            var alpha = (int)Math.Round((random.NextDouble() + random.NextDouble()) / 2 * color.A);
             // Premultiplied BGRA.
             pixels[(i * 4) + 0] = (byte)(color.B * alpha / 255);
             pixels[(i * 4) + 1] = (byte)(color.G * alpha / 255);
