@@ -5,7 +5,8 @@ namespace Gym.Client.Sample;
 
 /// <summary>
 /// Sample backups: 14 daily backups at 02:00 on the external drive E:, the last one this morning (or last night before 02:00). "Back up now" adds
-/// one, and the "keep" setting drops the oldest, like the server. Nothing is written to disk.
+/// one, and the "keep" setting drops the oldest, like the server. Nothing is written to disk. H2: each backup has its
+/// fingerprint key copy; the sample key (fixed bytes) is exported and a valid key file imported (it becomes the key).
 /// </summary>
 public sealed partial class SampleGymApi
 {
@@ -18,6 +19,8 @@ public sealed partial class SampleGymApi
     private BackupRunDto? lastBackupRun;
     private BackupRunDto? lastGoodBackup;
     private bool backupsSeeded;
+    private byte[] fingerprintKey = Enumerable.Range(1, FingerprintKeyFile.KeyBytes).Select(i => (byte)(i * 7)).ToArray();
+    private int olderFingerprintKeys;
 
     /// <summary>Makes the next <see cref="RunBackupAsync"/> fail like an unplugged backup drive.</summary>
     public bool FailNextBackup { get; set; }
@@ -68,7 +71,7 @@ public sealed partial class SampleGymApi
             }
 
             var size = (backups.Count == 0 ? 3_200_000 : backups.Max(b => b.SizeBytes)) + 4_096;
-            backups.Add(new BackupFileDto(name, size, started.AddSeconds(6)));
+            backups.Add(new BackupFileDto(name, size, started.AddSeconds(6), HasFingerprintKey: true));
             run = new BackupRunDto(started, started.AddSeconds(6), true, BackupTrigger.Manual, name, size, null, null);
             lastGoodBackup = run;
             ApplyBackupRetention();
@@ -102,6 +105,30 @@ public sealed partial class SampleGymApi
         };
         ApplyBackupRetention();
         return Task.FromResult(BackupSettings());
+    }
+
+    public Task<FingerprintKeyDto> GetFingerprintKeyAsync(CancellationToken ct = default) =>
+        Task.FromResult(new FingerprintKeyDto(FingerprintKeyFile.KeyIdOf(fingerprintKey), olderFingerprintKeys));
+
+    public Task<byte[]> ExportFingerprintKeyAsync(CancellationToken ct = default) =>
+        Task.FromResult(FingerprintKeyFile.Write(fingerprintKey, DateTime.UtcNow));
+
+    public Task<FingerprintKeyImportDto> ImportFingerprintKeyAsync(ImportFingerprintKeyRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (!FingerprintKeyFile.TryRead(request.File, out var key))
+        {
+            throw Bad("fingerprint_key_invalid", "This is not a TitanFit fingerprint key file.");
+        }
+
+        var changed = !key.SequenceEqual(fingerprintKey);
+        if (changed)
+        {
+            fingerprintKey = key;
+            olderFingerprintKeys++;
+        }
+
+        return Task.FromResult(new FingerprintKeyImportDto(FingerprintKeyFile.KeyIdOf(fingerprintKey), changed, 0, 0));
     }
 
     private string BackupFolder => backupSettings.Folder ?? SampleDefaultBackupFolder;
@@ -140,7 +167,7 @@ public sealed partial class SampleGymApi
             var started = At(day, 2, 0);
             size += 5_000 + ((daysAgo * 7_919) % 9_000);
             var name = $"titanfit-{day.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}-0200.dump";
-            backups.Add(new BackupFileDto(name, size, started.AddSeconds(7)));
+            backups.Add(new BackupFileDto(name, size, started.AddSeconds(7), HasFingerprintKey: true));
             lastGoodBackup = new BackupRunDto(started, started.AddSeconds(7), true, BackupTrigger.Scheduled, name, size, null, null);
         }
 

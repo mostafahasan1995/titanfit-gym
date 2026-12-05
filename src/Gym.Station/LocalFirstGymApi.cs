@@ -634,6 +634,13 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
     public Task<BackupSettingsDto> UpdateBackupSettingsAsync(SaveBackupSettingsRequest request, CancellationToken ct = default) =>
         engine.OnlineAsync(c => remote.UpdateBackupSettingsAsync(request, c), ct);
 
+    public Task<FingerprintKeyDto> GetFingerprintKeyAsync(CancellationToken ct = default) => engine.OnlineAsync(remote.GetFingerprintKeyAsync, ct);
+
+    public Task<byte[]> ExportFingerprintKeyAsync(CancellationToken ct = default) => engine.OnlineAsync(remote.ExportFingerprintKeyAsync, ct);
+
+    public Task<FingerprintKeyImportDto> ImportFingerprintKeyAsync(ImportFingerprintKeyRequest request, CancellationToken ct = default) =>
+        engine.OnlineAsync(c => remote.ImportFingerprintKeyAsync(request, c), ct);
+
     public Task<IReadOnlyList<AlertDto>> GetAlertsAsync(bool includeResolved = false, CancellationToken ct = default) =>
         engine.OnlineAsync(c => remote.GetAlertsAsync(includeResolved, c), ct);
 

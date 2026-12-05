@@ -75,32 +75,66 @@ public sealed class FingerprintService(GymDbContext db, GymClock clock, Fingerpr
     }
 
     /// <summary>
-    /// Encrypts the templates still stored plain (enrolled before H2), once at the server's start. Returns how many.
-    /// Nothing without a cipher (a station).
+    /// Encrypts with the current key the templates still stored plain (enrolled before H2) and those of an older key (after
+    /// a key import or a restore), once at the server's start. Returns how many. Nothing without a cipher (a station).
     /// </summary>
-    public async Task<int> EncryptStoredAsync(CancellationToken ct = default)
+    public async Task<int> EncryptStoredAsync(CancellationToken ct = default) => (await EncryptWithCurrentKeyAsync(ct)).Rewritten;
+
+    /// <summary>
+    /// H2 (owner, 2026-12-05): imports a key file (as exported, or the copy next to a backup; 400 <c>fingerprint_key_invalid</c>
+    /// otherwise). It becomes the current key, the previous one stays readable as an older key, and every stored template
+    /// is encrypted with the current key, so the next backup's key copy reads them all.
+    /// </summary>
+    public async Task<FingerprintKeyImportDto> ImportKeyAsync(ImportFingerprintKeyRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (cipher is null)
+        {
+            throw new DomainException("fingerprint_key_invalid", "This PC keeps no fingerprint key.");
+        }
+
+        if (!FingerprintKeyFile.TryRead(request.File, out var key))
+        {
+            throw new DomainException("fingerprint_key_invalid", "This is not a TitanFit fingerprint key file.");
+        }
+
+        var changed = cipher.Import(key);
+        var (rewritten, unreadable) = await EncryptWithCurrentKeyAsync(ct);
+        return new FingerprintKeyImportDto(cipher.KeyId, changed, rewritten, unreadable);
+    }
+
+    private async Task<(int Rewritten, int Unreadable)> EncryptWithCurrentKeyAsync(CancellationToken ct)
     {
         if (cipher is null)
         {
-            return 0;
+            return (0, 0);
         }
 
-        var count = 0;
+        var (rewritten, unreadable) = (0, 0);
         foreach (var row in await db.Fingerprints.ToListAsync(ct))
         {
             if (!FingerprintCipher.IsEncrypted(row.Template))
             {
                 row.Template = cipher.Encrypt(row.Template);
-                count++;
+                rewritten++;
+            }
+            else if (cipher.TryDecrypt(row.Template, out var withCurrentKey) is not { } plain)
+            {
+                unreadable++;
+            }
+            else if (!withCurrentKey)
+            {
+                row.Template = cipher.Encrypt(plain);
+                rewritten++;
             }
         }
 
-        if (count > 0)
+        if (rewritten > 0)
         {
             await db.SaveChangesAsync(ct);
         }
 
-        return count;
+        return (rewritten, unreadable);
     }
 
     /// <summary>True for bytes that start like an image file (PNG, JPEG, BMP, GIF, TIFF): a finger image is never stored.</summary>

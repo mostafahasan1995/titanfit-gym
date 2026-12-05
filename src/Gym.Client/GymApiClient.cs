@@ -307,6 +307,13 @@ public sealed partial class GymApiClient(HttpClient http) : IGymApi, ISyncTransp
     public Task<BackupSettingsDto> UpdateBackupSettingsAsync(SaveBackupSettingsRequest request, CancellationToken ct = default) =>
         SendAsync<BackupSettingsDto>(HttpMethod.Put, "api/backups/settings", request, ct);
 
+    public Task<FingerprintKeyDto> GetFingerprintKeyAsync(CancellationToken ct = default) => GetAsync<FingerprintKeyDto>("api/backups/fingerprint-key", ct);
+
+    public Task<byte[]> ExportFingerprintKeyAsync(CancellationToken ct = default) => GetBytesAsync("api/backups/fingerprint-key/file", ct);
+
+    public Task<FingerprintKeyImportDto> ImportFingerprintKeyAsync(ImportFingerprintKeyRequest request, CancellationToken ct = default) =>
+        SendAsync<FingerprintKeyImportDto>(HttpMethod.Put, "api/backups/fingerprint-key", request, ct);
+
     // Alerts and the member change log
 
     public Task<IReadOnlyList<AlertDto>> GetAlertsAsync(bool includeResolved = false, CancellationToken ct = default) =>
