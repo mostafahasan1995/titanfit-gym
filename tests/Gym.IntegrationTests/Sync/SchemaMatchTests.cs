@@ -44,6 +44,30 @@ public sealed class SchemaMatchTests(ApiFactory fx, ITestOutputHelper output) : 
         }
     }
 
+    /// <summary>
+    /// Every synced table, the ones each migration added included, takes a change version on insert and update and leaves
+    /// a tombstone on delete (the triggers of LocalFirstSync, HrAttendanceFinance and DynamicStaffListsNetwork); the
+    /// dropped H1 table <c>role_permissions</c> is gone.
+    /// </summary>
+    [Fact]
+    public async Task Every_synced_table_has_the_sync_triggers_on_the_server()
+    {
+        await using var db = fx.CreateDbContext();
+        var connection = db.Database.GetDbConnection();
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT event_object_table, trigger_name FROM information_schema.triggers WHERE trigger_schema = 'public'";
+        var triggers = await ReadAsync(command);
+        var missing = SyncTables.All
+            .SelectMany(t => new[] { "sync_stamp", "sync_tombstone" }
+                .Where(trigger => !(triggers.GetValueOrDefault(t.Name) ?? []).Contains(trigger))
+                .Select(trigger => $"{t.Name}.{trigger}"))
+            .ToList();
+        Assert.Empty(missing);
+        Assert.False(triggers.ContainsKey("role_permissions"), "role_permissions still has triggers");
+        output.WriteLine($"{SyncTables.All.Count} synced tables, each with sync_stamp and sync_tombstone.");
+    }
+
     [Fact]
     public async Task A_cafeteria_station_has_no_member_data_and_the_file_is_encrypted()
     {
