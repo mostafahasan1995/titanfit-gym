@@ -86,6 +86,22 @@ public partial class CameraView : UserControl
         ApplyLanguage();
     }
 
+    /// <summary>
+    /// Luxe motion: a code was read (camera, scanner or typed number). The scan frame flashes, its corners light up and
+    /// it gives a little (90 ms up, 380 ms back; nothing with reduced motion).
+    /// </summary>
+    public void FlashRead()
+    {
+        if (mode != CameraMode.Scan)
+        {
+            return;
+        }
+
+        Motion.Flash(ReadFlash, 1, 90, 380);
+        Motion.Flash(FlashCorners, 1, 90, 380);
+        Motion.Bump(ScanFrame, 0.95, 90, 380);
+    }
+
     /// <summary>Updates the texts after the language switch.</summary>
     public void ApplyLanguage()
     {
@@ -128,7 +144,7 @@ public partial class CameraView : UserControl
         HintPanel.Margin = scan ? new Thickness(24, 0, 24, 26) : new Thickness(10, 0, 10, 10);
         StatusChip.Margin = scan ? new Thickness(16) : new Thickness(10);
         StatusText.MaxWidth = scan ? 360 : 150;
-        Frame.CornerRadius = new CornerRadius(scan ? 20 : 16);
+        Frame.CornerRadius = new CornerRadius(scan ? 22 : 16);
     }
 
     private void OnPreviewChanged()
@@ -160,10 +176,10 @@ public partial class CameraView : UserControl
         ApplyLanguage();
     }
 
-    // The line moves up and down the frame while scanning (not with reduced motion).
+    // The line moves up and down the frame while the camera runs (not with reduced motion; never while the camera is off).
     private void StartScanLine()
     {
-        if (!SystemParameters.ClientAreaAnimation)
+        if (!SystemParameters.ClientAreaAnimation || Motion.IsReduced)
         {
             return;
         }

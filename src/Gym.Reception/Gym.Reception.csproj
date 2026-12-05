@@ -22,11 +22,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Check-in sounds (OK, expires soon, denied), generated tones. -->
-    <EmbeddedResource Include="Sounds\*.wav" LogicalName="Gym.Reception.Sounds.%(Filename)%(Extension)" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\Gym.UI\Gym.UI.csproj" />
     <ProjectReference Include="..\Gym.Client\Gym.Client.csproj" />
     <!-- Local-first: the encrypted station database, the outbox and the sync (docs/PLAN.md, "Local-first storage and sync"). -->

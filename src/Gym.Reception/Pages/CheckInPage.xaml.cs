@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Gym.Client;
 using Gym.Client.Sample;
@@ -38,6 +39,9 @@ public partial class CheckInPage : PageView
     private MemberDto? shownMember;
     private SubscriptionDto? shownSubscription;
     private int shownVersion;
+
+    // Luxe motion: the entrance runs once per result (not on a language switch or when the details arrive).
+    private int enteredVersion;
 
     // Today's check-ins count people: the different members let in today (owner, 2026-12-02), not entries.
     private readonly HashSet<Guid> membersToday = [];
@@ -103,6 +107,9 @@ public partial class CheckInPage : PageView
         StartCamera();
         ManualBox.Focus();
     }
+
+    /// <summary>The ring's gradient is made from the theme colours: draw the card again.</summary>
+    public override void OnThemeChanged() => RenderCard();
 
     public override void OnLanguageChanged()
     {
@@ -377,6 +384,8 @@ public partial class CheckInPage : PageView
             return;
         }
 
+        // Luxe: the camera corners flash on every read (camera, scanner or typed number).
+        Camera.FlashRead();
         await checkInGate.WaitAsync().ConfigureAwait(true);
         try
         {
@@ -384,13 +393,19 @@ public partial class CheckInPage : PageView
             AddRecent(result);
             if (!Context.IsSample)
             {
-                Sounds.Play(CheckInCard.ToneOf(result));
+                // Granted (also a repeat entry or "renew soon"): two rising tones; refused or ended: two soft falling ones.
+                SoundService.Play(CheckInCard.ToneOf(result) == CardTone.Bad ? UiSound.Denied : UiSound.Granted);
             }
 
             await ShowResultAsync(result).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is GymApiException or System.Net.Http.HttpRequestException or TaskCanceledException)
         {
+            if (!Context.IsSample)
+            {
+                SoundService.Play(UiSound.Error);
+            }
+
             ReceptionErrors.Show(Context, ex);
         }
         finally
@@ -407,6 +422,7 @@ public partial class CheckInPage : PageView
         shownSubscription = null;
         ResultPhoto.Source = null;
         RenderCard();
+        AnimateEntrance(version);
         if (result.MemberId is not { } memberId)
         {
             return;
@@ -439,13 +455,29 @@ public partial class CheckInPage : PageView
         }
     }
 
+    /// <summary>
+    /// The colours and icons of the card for one tone. Every colour of the card comes from this one switch (with
+    /// <see cref="CheckInCard"/> deciding the tone), so a new state (H2 will add a red "Deleted" member) is one more case
+    /// here and there.
+    /// </summary>
+    private readonly record struct CardLook(string Color, string Soft, string Line, string Glow, string Tint, Geometry Icon, Geometry NoteIcon);
+
+    private static CardLook LookOf(CardTone tone) => tone switch
+    {
+        CardTone.Good => new("Brush.Good", "Brush.GoodSoft", "Brush.GoodLine", "Brush.GoodGlow", "Brush.GoodTint", UiIcons.Check, UiIcons.Check),
+        CardTone.Warning => new("Brush.Warning", "Brush.WarningSoft", "Brush.WarningLine", "Brush.WarningGlow", "Brush.WarningTint", UiIcons.Clock, UiIcons.Clock),
+        _ => new("Brush.Bad", "Brush.BadSoft", "Brush.BadLine", "Brush.BadGlow", "Brush.BadTint", UiIcons.Close, UiIcons.Alert),
+    };
+
     private void RenderCard()
     {
         if (shown is not { } result)
         {
             ResultPanel.Visibility = Visibility.Collapsed;
             WaitingState.Visibility = Visibility.Visible;
-            ResultCard.SetResourceReference(Border.BorderBrushProperty, "Brush.Line");
+            Tint.Visibility = Visibility.Collapsed;
+            EdgeGlow.Opacity = 0;
+            ResultCard.SetResourceReference(Border.BorderBrushProperty, "Brush.GlassEdge");
             return;
         }
 
@@ -453,28 +485,27 @@ public partial class CheckInPage : PageView
         var card = CheckInCard.For(result, DateText.Time(result.At), language);
         ResultPanel.Visibility = Visibility.Visible;
         WaitingState.Visibility = Visibility.Collapsed;
+        Tint.Visibility = Visibility.Visible;
+        EdgeGlow.Opacity = 0.45;
 
-        // Text in the card's colour (orange for a repeat entry); the round badge is the bright fill under the dark icon
-        // (the same in both themes). The status pill and the days keep the status colour.
-        var (color, fill, soft, line, icon) = card.Tone switch
+        // The card's light, edge, badge, headline and note in the card's colour (orange for a repeat entry); the status
+        // pill, the days and the ring keep the status colour.
+        var look = LookOf(card.Tone);
+        ResultCard.SetResourceReference(Border.BorderBrushProperty, look.Line);
+        foreach (var ring in new[] { EdgeGlow1, EdgeGlow2, EdgeGlow3 })
         {
-            CardTone.Good => ("Brush.Good", "Brush.GoodFill", "Brush.GoodSoft", "Brush.GoodLine", UiIcons.Check),
-            CardTone.Warning => ("Brush.Warning", "Brush.WarningFill", "Brush.WarningSoft", "Brush.WarningLine", UiIcons.Clock),
-            _ => ("Brush.Bad", "Brush.BadFill", "Brush.BadSoft", "Brush.BadLine", UiIcons.Close),
-        };
-        var statusColor = card.StatusTone switch
-        {
-            CardTone.Good => "Brush.Good",
-            CardTone.Warning => "Brush.Warning",
-            _ => "Brush.Bad",
-        };
-        ResultCard.SetResourceReference(Border.BorderBrushProperty, line);
-        ResultStrip.SetResourceReference(Border.BackgroundProperty, soft);
-        ResultBadge.SetResourceReference(Border.BackgroundProperty, fill);
-        ResultHeadline.SetResourceReference(TextBlock.ForegroundProperty, color);
-        DaysNumber.SetResourceReference(TextBlock.ForegroundProperty, statusColor);
-        UsedBar.SetResourceReference(Border.BackgroundProperty, statusColor);
-        ResultIcon.Data = icon;
+            ring.SetResourceReference(Border.BorderBrushProperty, look.Line);
+        }
+
+        Tint.SetResourceReference(Border.BackgroundProperty, look.Tint);
+        BadgeGlow.SetResourceReference(Shape.FillProperty, look.Glow);
+        BadgeFill.SetResourceReference(Shape.FillProperty, look.Soft);
+        BadgeFill.SetResourceReference(Shape.StrokeProperty, look.Line);
+        ResultIcon.SetResourceReference(Icon.ForegroundProperty, look.Color);
+        ResultIcon.Data = look.Icon;
+        ResultHeadline.SetResourceReference(TextBlock.ForegroundProperty, look.Color);
+        NoteIcon.SetResourceReference(Icon.ForegroundProperty, look.Color);
+        NoteIcon.Data = look.NoteIcon;
 
         ResultHeadline.Text = card.Headline;
         RepeatText.Text = card.RepeatText;
@@ -498,20 +529,79 @@ public partial class CheckInPage : PageView
         EndCaption.Text = (result.Result == CheckInResult.Expired ? ReceptionText.ExpiredOnCaption : ReceptionText.ValidUntilCaption).For(language);
         EndText.Text = result.EndDate is { } end ? DateText.ShortDate(end, language) : "—";
 
-        DaysNumber.Text = card.DaysNumber;
+        // The days: a number that counts up (red when the subscription has ended) inside the ring of the period left.
+        var isNumber = int.TryParse(card.DaysNumber, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var days);
+        var dash = card.DaysNumber;
+        DaysCount.Format = isNumber ? null : new Func<double, string>(_ => dash);
+        DaysCount.Value = isNumber ? days : 0;
+        DaysCount.SetResourceReference(TextBlock.ForegroundProperty, card.StatusTone == CardTone.Bad ? "Brush.Bad" : "Brush.Text");
         DaysCaption.Text = card.DaysCaption;
-        var hasPeriod = shownSubscription is not null && result.EndDate is not null;
-        UsedPanel.Visibility = hasPeriod ? Visibility.Visible : Visibility.Hidden;
-        if (shownSubscription is { } period)
-        {
-            var used = RenewPreview.UsedFraction(period.StartDate, period.EndDate, DateOnly.FromDateTime(DateTime.Today));
-            UsedColumn.Width = new GridLength(used, GridUnitType.Star);
-            LeftColumn.Width = new GridLength(1 - used, GridUnitType.Star);
-            UsedText.Text = ReceptionText.UsedPercent.Format(language, BidiText.Ltr(((int)Math.Round(used * 100)).ToString(System.Globalization.CultureInfo.InvariantCulture) + "%"));
-        }
+        RenderRing(result, card);
 
         ResultNote.Text = BidiText.FixNumbers(card.Note, language);
         RenewButton.Visibility = card.ShowRenew && gate.Access.Allows(PermissionNames.MembersRenew) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// The ring: the part of the period still left (a fresh plan is a full ring, an ended one an empty red track). Aqua to
+    /// green for an active member, aqua to turquoise for a repeat entry, amber when it expires soon, red when it ended.
+    /// The gradient is made from the theme's colours (drawn again after a theme switch).
+    /// </summary>
+    private void RenderRing(CheckInResultDto result, CheckInCardModel card)
+    {
+        double left = 0;
+        if (result.Result is CheckInResult.Active or CheckInResult.ExpiringSoon)
+        {
+            left = shownSubscription is { } period
+                ? 1 - RenewPreview.UsedFraction(period.StartDate, period.EndDate, DateOnly.FromDateTime(DateTime.Today))
+                : Math.Clamp(result.DaysLeft / 30.0, 0, 1);
+        }
+
+        var (from, to, track) = card.StatusTone switch
+        {
+            CardTone.Good when card.IsRepeat => ("Color.AccentInk", "Color.Turquoise", "Brush.Hover"),
+            CardTone.Good => ("Color.AccentInk", "Color.Good", "Brush.Hover"),
+            CardTone.Warning => ("Color.Warning", "Color.WarningFill", "Brush.Hover"),
+            _ => ("Color.Bad", "Color.Bad", "Brush.BadSoft"),
+        };
+        var start = TryFindResource(from) is Color a ? a : Colors.Transparent;
+        var stop = TryFindResource(to) is Color b ? b : start;
+        var brush = new LinearGradientBrush(start, stop, new Point(0, 0), new Point(1, 1));
+        brush.Freeze();
+        DaysRing.Brush = brush;
+        DaysRing.SetResourceReference(ProgressRing.TrackBrushProperty, track);
+        DaysRing.Value = Math.Clamp(left, 0, 1);
+    }
+
+    /// <summary>
+    /// Luxe motion for a new result (once per result; nothing with reduced motion): the card pops in (380 ms) with its
+    /// light blooming, the badge pops, photo, name and ring rise one after the other, then the facts and the footer; the
+    /// ring fills and the days count up; a refused member's card shakes.
+    /// </summary>
+    private void AnimateEntrance(int version)
+    {
+        if (shown is not { } result || enteredVersion == version)
+        {
+            return;
+        }
+
+        enteredVersion = version;
+        Motion.Pop(CardHost);
+        Motion.Flash(Tint, 1, 150, 1500);
+        Motion.Flash(EdgeGlow, 1, 150, 1500);
+        Motion.Enter(ResultBadge, 90, 0.6, 420);
+        Motion.Flash(BadgeGlow, 1, 200, 1200, 90);
+        Motion.Rise(ResultPhoto, 60, 12, 340);
+        Motion.Rise(ResultInfo, 110, 12, 340);
+        Motion.Rise(RingBox, 160, 12, 340);
+        Motion.Rise(FactsTable, 200, 10, 340);
+        Motion.Rise(ResultFooter, 260, 10, 340);
+        DaysRing.Animate(140, 900);
+        DaysCount.Replay();
+        if (CheckInCard.ToneOf(result) == CardTone.Bad)
+        {
+            Motion.Shake(CardHost, 180, 9, 440);
+        }
     }
 
     private async void OnRenewClick(object sender, RoutedEventArgs e)
@@ -563,7 +653,12 @@ public partial class CheckInPage : PageView
             membersToday.Add(memberId);
         }
 
-        TodayCountText.Text = BidiText.FixNumbers(ReceptionText.TodayCount.Format(Context.Language, membersToday.Count), Context.Language);
+        var countText = BidiText.FixNumbers(ReceptionText.TodayCount.Format(Context.Language, membersToday.Count), Context.Language);
+        if (countText != TodayCountText.Text)
+        {
+            TodayCountText.Text = countText;
+            Motion.Bump(TodayChip, 1.06, 120, 500);
+        }
 
         // A second scan within 2 minutes is the same entry (already listed); the list stays newest first.
         if (recent.Any(r => r.CheckIn.Id == checkIn.Id))
@@ -582,7 +677,7 @@ public partial class CheckInPage : PageView
             return;
         }
 
-        var item = new RecentCheckIn(checkIn);
+        var item = new RecentCheckIn(checkIn) { IsNew = true };
         recent.Insert(index, item);
         while (recent.Count > RecentCount)
         {
@@ -598,6 +693,25 @@ public partial class CheckInPage : PageView
         if (shown is { MemberId: { } id } current && id == change.MemberId && IsVisible)
         {
             _ = ShowResultAsync(current);
+        }
+    }
+
+    /// <summary>A tile's ring in its status colour; a new entry's ring lights up and fades over 2 s.</summary>
+    private void OnRecentGlowLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is Border { DataContext: RecentCheckIn item } glow)
+        {
+            glow.SetResourceReference(Border.BorderBrushProperty, item.Tone switch
+            {
+                PillTone.Good => "Brush.GoodLine",
+                PillTone.Warning => "Brush.WarningLine",
+                _ => "Brush.BadLine",
+            });
+            if (item.IsNew)
+            {
+                item.IsNew = false;
+                Motion.Flash(glow, 1, 150, 2200, 300);
+            }
         }
     }
 
@@ -617,6 +731,9 @@ public partial class CheckInPage : PageView
         private string time = DateText.Time(checkIn.At);
 
         public CheckInResultDto CheckIn { get; } = checkIn;
+
+        /// <summary>Added while the page is open (not loaded with the list): its tile lights up once.</summary>
+        public bool IsNew { get; set; }
 
         public string Name { get; } = checkIn.FullName ?? ReceptionText.UnknownMemberName.Current;
 
