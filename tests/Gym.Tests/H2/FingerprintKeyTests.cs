@@ -30,7 +30,12 @@ public sealed class FingerprintKeyTests
 
         // A changed key no longer matches its id; other files are not key files.
         var other = Convert.ToBase64String(RandomNumberGenerator.GetBytes(FingerprintKeyFile.KeyBytes));
-        var changed = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(file).Replace(Convert.ToBase64String(key), other, StringComparison.Ordinal));
+        // The JSON writer escapes '+' in the base64 as \u002B: replace the key in the form the file has (else the test
+        // fails for about half of the random keys).
+        var keyText = Convert.ToBase64String(key);
+        var changed = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(file)
+            .Replace(keyText, other, StringComparison.Ordinal)
+            .Replace(keyText.Replace("+", "\\u002B", StringComparison.Ordinal), other.Replace("+", "\\u002B", StringComparison.Ordinal), StringComparison.Ordinal));
         Assert.False(FingerprintKeyFile.TryRead(changed, out _));
         Assert.False(FingerprintKeyFile.TryRead(Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(file).Replace("titanfit-fingerprint-key", "other", StringComparison.Ordinal)), out _));
         Assert.False(FingerprintKeyFile.TryRead(Encoding.UTF8.GetBytes("not a key"), out _));
