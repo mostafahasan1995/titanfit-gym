@@ -37,7 +37,7 @@
                             <DataTemplate DataType="{x:Type pages:SaleListItem}">
                                 <DockPanel>
                                     <controls:MoneyText DockPanel.Dock="Right" Amount="{Binding Total}" Currency="{Binding Currency}" FontSize="14" FontWeight="Bold" VerticalAlignment="Center"
-                                                        Foreground="{DynamicResource Brush.Gold}" Margin="10,0,0,0" />
+                                                        Foreground="{DynamicResource Brush.GoldText}" Margin="10,0,0,0" />
                                     <Border DockPanel.Dock="Left" Width="40" Height="40" CornerRadius="10" Margin="0,0,12,0" Background="{DynamicResource Brush.AccentSoft}">
                                         <controls:Icon Data="{x:Static ui:UiIcons.Receipt}" Size="20" Foreground="{DynamicResource Brush.Accent}"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
