@@ -36,6 +36,43 @@ public class GymSettings
     /// <summary>The gym closes (H1). Default 23:00.</summary>
     public TimeOnly GymClosesAt { get; set; } = HrDefaults.GymClosesAt;
 
+    /// <summary>The gym's name (H2): the LAN discovery answer and, later, receipts. Default "TitanFit".</summary>
+    public string GymName { get; set; } = DefaultGymName;
+
+    /// <summary>The first day of the weekly report's week (H2). Default Saturday (Saturday to Friday).</summary>
+    public DayOfWeek WeekStartsOn { get; set; } = DefaultWeekStartsOn;
+
+    public const string DefaultGymName = "TitanFit";
+    public const int GymNameMaxLength = 64;
+    public const DayOfWeek DefaultWeekStartsOn = DayOfWeek.Saturday;
+
+    /// <summary>Changes the gym name and the week's first day (H2); null keeps a value.</summary>
+    public void SetGymNameAndWeek(string? gymName, DayOfWeek? weekStartsOn, DateTime nowUtc)
+    {
+        if (gymName is not null)
+        {
+            var name = gymName.Trim();
+            if (name.Length is 0 or > GymNameMaxLength)
+            {
+                throw new DomainException("invalid_setting", $"The gym name must be 1 to {GymNameMaxLength} characters.");
+            }
+
+            GymName = name;
+        }
+
+        if (weekStartsOn is { } day)
+        {
+            if (!Enum.IsDefined(day))
+            {
+                throw new DomainException("invalid_setting", "The week's first day is not valid.");
+            }
+
+            WeekStartsOn = day;
+        }
+
+        UpdatedAt = nowUtc;
+    }
+
     /// <summary>Changes the gym hours (it must open before it closes).</summary>
     public void SetGymHours(TimeOnly opensAt, TimeOnly closesAt, DateTime nowUtc)
     {

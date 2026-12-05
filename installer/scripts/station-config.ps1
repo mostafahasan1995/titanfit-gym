@@ -70,8 +70,12 @@ $settings = [ordered]@{ serverUrl = $url }
 if (Test-Path -LiteralPath $Path) {
     try {
         $existing = [System.IO.File]::ReadAllText($Path) | ConvertFrom-Json
+        # H2: the server's id belongs to the old address; another address is another server (the app learns its id again).
+        $sameServer = [string]$existing.serverUrl -eq $url
         foreach ($property in $existing.PSObject.Properties) {
-            if ($property.Name -ne 'serverUrl') { $settings[$property.Name] = $property.Value }
+            if ($property.Name -eq 'serverUrl') { continue }
+            if ($property.Name -eq 'serverId' -and -not $sameServer) { continue }
+            $settings[$property.Name] = $property.Value
         }
     } catch {
         Write-Host "The existing $Path is not valid JSON; it is replaced."

@@ -43,6 +43,12 @@ public sealed record StationSettings
     /// <summary>The last username that logged in here (filled in on the login screen; never for the Admin app).</summary>
     public string? LastUsername { get; init; }
 
+    /// <summary>
+    /// H2: the server's stable id (from its <c>/health</c>, learned at the first sync). A Reception or Cafeteria PC finds
+    /// its server again on the LAN by it when the address stops answering, and writes the new <see cref="ServerUrl"/>.
+    /// </summary>
+    public Guid? ServerId { get; init; }
+
     /// <summary>The server as a URI with a trailing slash, for <see cref="System.Net.Http.HttpClient.BaseAddress"/>.</summary>
     [JsonIgnore]
     public Uri ServerUri => TryNormalizeServerUrl(ServerUrl, out var url) ? new Uri(url + "/") : new Uri(DefaultServerUrl + "/");

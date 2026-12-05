@@ -10,16 +10,62 @@ namespace Gym.Station;
 /// </summary>
 internal sealed class StationLive : ILiveConnection
 {
-    private readonly ILiveConnection server;
     private readonly SyncEngine engine;
     private readonly ConcurrentQueue<Action> held = new();
+    private ILiveConnection server;
+    private bool connecting;
 
     public StationLive(ILiveConnection server, SyncEngine engine)
     {
         this.server = server;
         this.engine = engine;
-        server.CheckInRecorded += e =>
+        engine.Applied += (_, _) => Release();
+        Attach(server);
+    }
+
+    /// <summary>
+    /// H2: the server was found at another address: the pages keep this object (and their subscriptions); the connection
+    /// to the old address is closed and one to the new address takes its place (connected at once if it was).
+    /// </summary>
+    public void ChangeServer(ILiveConnection next)
+    {
+        ArgumentNullException.ThrowIfNull(next);
+        var old = server;
+        server = next;
+        Attach(next);
+        if (connecting)
         {
+            next.Connect();
+        }
+
+        _ = CloseQuietlyAsync(old);
+    }
+
+    private static async Task CloseQuietlyAsync(ILiveConnection old)
+    {
+        try
+        {
+            await old.StopAsync();
+            await old.DisposeAsync();
+        }
+#pragma warning disable CA1031 // The old connection is gone anyway.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+        }
+    }
+
+    private void Attach(ILiveConnection source)
+    {
+        // Events of a connection that was replaced are dropped.
+        bool Current() => ReferenceEquals(source, server);
+        source.CheckInRecorded += e =>
+        {
+            if (!Current())
+            {
+                return;
+            }
+
             // This PC's own check-in (by its database id: two PCs may have the same name) is already on its screen.
             if (!string.IsNullOrEmpty(e.StationId) && string.Equals(e.StationId, engine.Store.StationId, StringComparison.Ordinal))
             {
@@ -30,14 +76,19 @@ internal sealed class StationLive : ILiveConnection
                 Hold(() => CheckInRecorded?.Invoke(e));
             }
         };
-        server.MemberChanged += e => Hold(() => MemberChanged?.Invoke(e));
-        server.StockChanged += e => Hold(() => StockChanged?.Invoke(e));
-        server.ProductChanged += e => Hold(() => ProductChanged?.Invoke(e));
-        server.SaleCompleted += e => Hold(() => SaleCompleted?.Invoke(e));
-        server.SettingsChanged += e => Hold(() => SettingsChanged?.Invoke(e));
-        server.ExchangeRateChanged += e => Hold(() => ExchangeRateChanged?.Invoke(e));
-        server.StaffPunched += e =>
+        source.MemberChanged += e => HoldIf(Current(), () => MemberChanged?.Invoke(e));
+        source.StockChanged += e => HoldIf(Current(), () => StockChanged?.Invoke(e));
+        source.ProductChanged += e => HoldIf(Current(), () => ProductChanged?.Invoke(e));
+        source.SaleCompleted += e => HoldIf(Current(), () => SaleCompleted?.Invoke(e));
+        source.SettingsChanged += e => HoldIf(Current(), () => SettingsChanged?.Invoke(e));
+        source.ExchangeRateChanged += e => HoldIf(Current(), () => ExchangeRateChanged?.Invoke(e));
+        source.StaffPunched += e =>
         {
+            if (!Current())
+            {
+                return;
+            }
+
             // Like a check-in: this PC's own punch is already on its screen.
             if (!string.IsNullOrEmpty(e.StationId) && string.Equals(e.StationId, engine.Store.StationId, StringComparison.Ordinal))
             {
@@ -48,14 +99,24 @@ internal sealed class StationLive : ILiveConnection
                 Hold(() => StaffPunched?.Invoke(e));
             }
         };
-        server.PermissionsChanged += e => Hold(() => PermissionsChanged?.Invoke(e));
-        server.SyncChanged += e =>
+        source.PermissionsChanged += e => HoldIf(Current(), () => PermissionsChanged?.Invoke(e));
+        source.SyncChanged += e =>
         {
+            if (!Current())
+            {
+                return;
+            }
+
             engine.RequestSync();
             SyncChanged?.Invoke(e);
         };
-        server.StatusChanged += status =>
+        source.StatusChanged += status =>
         {
+            if (!Current())
+            {
+                return;
+            }
+
             if (status == LiveStatus.Connected)
             {
                 engine.RequestSync();
@@ -68,7 +129,6 @@ internal sealed class StationLive : ILiveConnection
 
             StatusChanged?.Invoke(status);
         };
-        engine.Applied += (_, _) => Release();
     }
 
     public event Action<CheckInResultDto>? CheckInRecorded;
@@ -95,9 +155,17 @@ internal sealed class StationLive : ILiveConnection
 
     public LiveStatus Status => server.Status;
 
-    public void Connect() => server.Connect();
+    public void Connect()
+    {
+        connecting = true;
+        server.Connect();
+    }
 
-    public Task StopAsync(CancellationToken cancellationToken = default) => server.StopAsync(cancellationToken);
+    public Task StopAsync(CancellationToken cancellationToken = default)
+    {
+        connecting = false;
+        return server.StopAsync(cancellationToken);
+    }
 
     public ValueTask DisposeAsync() => server.DisposeAsync();
 
@@ -117,6 +185,14 @@ internal sealed class StationLive : ILiveConnection
         if (levels.Count > 0)
         {
             StockChanged?.Invoke(new StockChangedEvent(levels));
+        }
+    }
+
+    private void HoldIf(bool current, Action raise)
+    {
+        if (current)
+        {
+            Hold(raise);
         }
     }
 

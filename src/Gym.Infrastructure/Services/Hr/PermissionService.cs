@@ -243,6 +243,7 @@ public sealed class PermissionService(GymDbContext db, GymClock clock)
         SyncOpKinds.AttendancePunch => PermissionNames.StaffAttendance,
         SyncOpKinds.SaleCreate or SyncOpKinds.ShiftOpen => PermissionNames.CafeteriaSell,
         SyncOpKinds.StockIn or SyncOpKinds.StockAdjust => PermissionNames.CafeteriaStock,
+        SyncOpKinds.ShiftClose => PermissionNames.CafeteriaShiftClose,
         _ => null,
     };
 

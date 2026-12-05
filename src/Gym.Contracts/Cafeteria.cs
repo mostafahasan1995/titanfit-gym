@@ -114,7 +114,9 @@ public sealed record ShiftDto(
     decimal OpeningCash,
     decimal? ClosingCash,
     string? Note,
-    Currency CashCurrency = Currency.Usd);
+    Currency CashCurrency = Currency.Usd,
+    bool ClosedOffline = false,
+    DateTime? CloseSyncedAt = null);
 
 public sealed record ProductSalesDto(int ProductId, string NameEn, string NameAr, int Quantity, decimal Total);
 

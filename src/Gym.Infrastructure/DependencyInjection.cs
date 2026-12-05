@@ -51,6 +51,8 @@ public static class DependencyInjection
         services.AddScoped<PermissionService>();
         services.AddScoped<FingerprintService>();
         services.AddScoped<AuditService>();
+        services.AddScoped<StockCountService>();
+        services.AddScoped<WeeklyReportService>();
         return services;
     }
 

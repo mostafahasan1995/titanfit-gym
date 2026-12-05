@@ -5,6 +5,9 @@ public enum StockMovementType
     StockIn = 0,
     Sale = 1,
     Adjustment = 2,
+
+    /// <summary>A stock count was applied (H2): counted − the quantity at the count's start, with the count's note.</summary>
+    CountAdjustment = 3,
 }
 
 /// <summary>Every stock change is one row. Current stock = sum of <see cref="Quantity"/>.</summary>

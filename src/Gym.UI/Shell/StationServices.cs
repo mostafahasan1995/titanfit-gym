@@ -31,17 +31,27 @@ public sealed class StationServices
     public static StationServices ForServer(string? settingsPath = null, AppDefinition? app = null) => new()
     {
         Store = new StationSettingsStore(settingsPath ?? StationSettingsStore.DefaultPath),
-        CreateApi = settings => app?.OpenLocalFirst is { } open
-            ? open(settings)
-            : new GymApiClient(new HttpClient { BaseAddress = settings.ServerUri, Timeout = TimeSpan.FromSeconds(20) }),
+        CreateApi = settings =>
+        {
+            if (app?.OpenLocalFirst is not { } open)
+            {
+                return new GymApiClient(new HttpClient { BaseAddress = settings.ServerUri, Timeout = TimeSpan.FromSeconds(20) });
+            }
+
+            // H2: the station finds its server again on the LAN by this id when the address stops answering.
+            var local = open(settings);
+            local.ServerId = settings.ServerId;
+            return local;
+        },
         CreateLive = api =>
         {
             var address = api.BaseAddress ?? new Uri(StationSettings.DefaultServerUrl + "/");
             Func<Task<string?>> token = () => Task.FromResult(api.AccessToken);
 
-            // Reception / Cafeteria: the live connection's connect step also gives up after 3 s (StationHttp).
+            // Reception / Cafeteria: the live connection's connect step also gives up after 3 s (StationHttp); when the
+            // server is found at another address the live connection moves there.
             return api is ILocalFirstApi local
-                ? local.WrapLive(new GymLiveConnection(address, token, StationHttp.ConfigureLive))
+                ? local.WrapLive(new GymLiveConnection(address, token, StationHttp.ConfigureLive), moved => new GymLiveConnection(moved, token, StationHttp.ConfigureLive))
                 : new GymLiveConnection(address, token);
         },
         TestServerAsync = async (server, ct) =>

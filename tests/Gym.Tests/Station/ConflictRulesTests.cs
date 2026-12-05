@@ -28,7 +28,8 @@ public sealed class ConflictRulesTests
     [InlineData(SyncOpKinds.TrainerService, SyncScopeNames.Reception)]
     [InlineData(SyncOpKinds.SaleCreate, SyncScopeNames.Cafeteria)]
     [InlineData(SyncOpKinds.ShiftOpen, SyncScopeNames.Cafeteria)]
-    [InlineData("shift.close", null)]
+    [InlineData(SyncOpKinds.ShiftClose, SyncScopeNames.Cafeteria)]
+    [InlineData("shift.reopen", null)]
     public void Every_operation_belongs_to_one_station_app(string kind, string? scope) => Assert.Equal(scope, SyncOpKinds.ScopeOf(kind));
 
     [Fact]
@@ -43,14 +44,18 @@ public sealed class ConflictRulesTests
     }
 
     [Fact]
-    public void A_shift_closes_only_online_with_nothing_waiting()
+    public void A_shift_closes_also_offline_and_the_indicator_shows_since_when_changes_wait()
     {
+        // H2 (owner, 2026-12-05): the close goes through the outbox like a sale; the L1 block is gone.
         var sync = new Gym.Client.Sample.SampleSyncStatus();
         Assert.True(((ISyncStatus)sync).CanCloseShift);
+        Assert.Null(sync.OldestPendingAt);
         sync.SimulateOffline(2);
-        Assert.False(((ISyncStatus)sync).CanCloseShift);
-        sync.SimulateOnline();
         Assert.True(((ISyncStatus)sync).CanCloseShift);
+        Assert.NotNull(sync.OldestPendingAt);
+        Assert.True(sync.OldestPendingAt > sync.LastSyncAt, "the oldest waiting change was made after the last sync");
+        sync.SimulateOnline();
+        Assert.Null(sync.OldestPendingAt);
     }
 
     [Fact]

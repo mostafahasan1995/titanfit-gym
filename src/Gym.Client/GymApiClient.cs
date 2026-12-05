@@ -14,10 +14,22 @@ namespace Gym.Client;
 /// </summary>
 public sealed partial class GymApiClient(HttpClient http) : IGymApi, ISyncTransport
 {
+    private Uri? server;
+
     /// <summary>The bearer token of the logged-in staff member, or null.</summary>
     public string? AccessToken { get; set; }
 
-    public Uri? BaseAddress => http.BaseAddress;
+    public Uri? BaseAddress => server ?? http.BaseAddress;
+
+    /// <summary>
+    /// Talks to the server at another address from now on (H2: a station found its server again by LAN discovery after
+    /// the address changed). The login token stays.
+    /// </summary>
+    public void ChangeServer(Uri address)
+    {
+        ArgumentNullException.ThrowIfNull(address);
+        server = address.AbsoluteUri.EndsWith('/') ? address : new Uri(address.AbsoluteUri + "/");
+    }
 
     /// <inheritdoc />
     public event EventHandler? SessionExpired;
@@ -27,7 +39,7 @@ public sealed partial class GymApiClient(HttpClient http) : IGymApi, ISyncTransp
     /// <summary>Calls <c>GET /health</c>.</summary>
     public async Task<HealthResponse> GetHealthAsync(CancellationToken cancellationToken = default)
     {
-        var health = await http.GetFromJsonAsync<HealthResponse>("health", GymJson.Options, cancellationToken).ConfigureAwait(false);
+        var health = await http.GetFromJsonAsync<HealthResponse>(Resolve("health"), GymJson.Options, cancellationToken).ConfigureAwait(false);
         return health ?? throw new InvalidOperationException("The server returned an empty health response.");
     }
 
@@ -574,7 +586,7 @@ public sealed partial class GymApiClient(HttpClient http) : IGymApi, ISyncTransp
 
     private async Task<HttpResponseMessage> SendCoreAsync(HttpMethod method, string url, HttpContent? content, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(method, url) { Content = content };
+        using var request = new HttpRequestMessage(method, Resolve(url)) { Content = content };
         if (!string.IsNullOrEmpty(AccessToken))
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", AccessToken);
@@ -602,6 +614,9 @@ public sealed partial class GymApiClient(HttpClient http) : IGymApi, ISyncTransp
         throw error;
     }
 
+    /// <summary>A relative URL against the changed server (<see cref="ChangeServer"/>), else for the HttpClient's base address.</summary>
+    private Uri Resolve(string url) => server is null ? new Uri(url, UriKind.RelativeOrAbsolute) : new Uri(server, url);
+
     /// <summary><c>{prefix}/{staffId}/{yyyy-MM-dd}</c>.</summary>
     private static string StaffDay(string prefix, int staffId, DateOnly date) =>
         string.Create(CultureInfo.InvariantCulture, $"{prefix}/{staffId}/{date:yyyy-MM-dd}");
@@ -628,5 +643,5 @@ public sealed partial class GymApiClient(HttpClient http) : IGymApi, ISyncTransp
     };
 }
 
-/// <summary>Body of <c>GET /health</c>.</summary>
-public sealed record HealthResponse(string Status, string Version);
+/// <summary>Body of <c>GET /health</c>. <see cref="ServerId"/> (H2): the server's stable id (null from an older server).</summary>
+public sealed record HealthResponse(string Status, string Version, Guid? ServerId = null);

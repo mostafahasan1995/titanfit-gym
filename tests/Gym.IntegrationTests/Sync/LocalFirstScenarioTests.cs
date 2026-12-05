@@ -337,8 +337,9 @@ public sealed class LocalFirstScenarioTests(ApiFactory fx, ITestOutputHelper out
     }
 
     [Fact]
-    public async Task A_shift_is_closed_only_online_with_nothing_waiting()
+    public async Task A_shift_is_closed_also_offline_and_the_server_gets_the_close_after_the_sales()
     {
+        // H2 (owner, 2026-12-05): no more shift_close_offline / shift_close_pending; the close waits in the outbox.
         fx.Time.Set(TestTimeProvider.DefaultStart.AddDays(5));
         var admin = await fx.AdminAsync();
         var (_, cashier) = await fx.StaffAsync(StaffRole.Cashier);
@@ -355,22 +356,36 @@ public sealed class LocalFirstScenarioTests(ApiFactory fx, ITestOutputHelper out
             Assert.True(receipt.IsProvisional, "an offline receipt has no official number yet");
             Assert.Matches("^[0-9A-Z]{4}-[0-9]{5}$", receipt.LocalNumber!);
             Assert.Equal(1, station.Api.Sync.PendingCount);
-            Assert.False(station.Api.Sync.CanCloseShift);
+            Assert.Equal(receipt.At, station.Api.Sync.OldestPendingAt);
+            Assert.True(station.Api.Sync.CanCloseShift);
 
-            var refused = await Assert.ThrowsAsync<GymApiException>(() => station.Api.CloseShiftAsync(shift.Id, new CloseShiftRequest(56m)));
-            Assert.Equal("shift_close_offline", refused.Code);
+            fx.Time.Advance(TimeSpan.FromMinutes(30));
+            var offline = await station.Api.CloseShiftAsync(shift.Id, new CloseShiftRequest(26m));
+            Assert.Equal((true, (DateTime?)null, 1, 0m), (offline.Shift.ClosedOffline, offline.Shift.CloseSyncedAt, offline.SaleCount, offline.CashDifference));
+            Assert.Equal(2, station.Api.Sync.PendingCount);
+            await using (var db = fx.CreateDbContext())
+            {
+                Assert.Null((await db.Shifts.AsNoTracking().SingleAsync(s => s.Id == shift.Id)).ClosedAt); // the server does not know yet
+            }
 
             station.Offline = false;
-            var summary = await station.Api.CloseShiftAsync(shift.Id, new CloseShiftRequest(26m));
-            Assert.NotNull(summary.Shift.ClosedAt);
-            Assert.Equal(1, summary.SaleCount);
-            Assert.Equal(0m, summary.CashDifference);
+            Assert.True(await station.Api.Sync.SyncNowAsync());
+            Assert.Equal(0, station.Api.Sync.PendingCount);
+            Assert.Null(station.Api.Sync.OldestPendingAt);
+            var summary = await admin.GetShiftSummaryAsync(shift.Id);
+            Assert.Equal((offline.Shift.ClosedAt, true, 1, 0m), (summary.Shift.ClosedAt, summary.Shift.ClosedOffline, summary.SaleCount, summary.CashDifference));
+            Assert.NotNull(summary.Shift.CloseSyncedAt);
 
             // The official number came on sync and stays linked to the printed one.
             var synced = (await station.Api.GetSalesAsync()).Single(s => s.LocalNumber == receipt.LocalNumber);
             Assert.True(synced.Number > 0);
             Assert.Equal(synced.Number, (await admin.GetSaleAsync(synced.Id)).Number);
             Assert.Equal(receipt.LocalNumber, (await admin.GetSaleAsync(synced.Id)).LocalNumber);
+
+            // Online the close is applied at once: the server's summary with "synced at" comes back.
+            var next = await station.Api.OpenShiftAsync(new OpenShiftRequest("Cafeteria S", 0m));
+            var online = await station.Api.CloseShiftAsync(next.Id, new CloseShiftRequest(0m));
+            Assert.Equal((false, online.Shift.ClosedAt), (online.Shift.ClosedOffline, online.Shift.CloseSyncedAt));
         }
         finally
         {

@@ -127,6 +127,17 @@ internal static class LocalOperations
             case SyncOpKinds.ShiftOpen:
                 return await new ShiftService(db, clock, settings, new CurrencyService(db, clock)).OpenAsync(Read<OpenShiftRequest>(payload), entry.StaffId, ct);
 
+            case SyncOpKinds.ShiftClose:
+            {
+                // H2: closed here at once (also offline); the server closes it again as of this time when it arrives.
+                var close = Read<ShiftCloseOp>(payload);
+                var shifts = new ShiftService(db, clock, settings, new CurrencyService(db, clock));
+                var id = close.ShiftId is { } given && await db.Shifts.AnyAsync(s => s.Id == given, ct)
+                    ? given
+                    : await shifts.ShiftToCloseAsync(null, entry.StaffId, ct);
+                return await shifts.CloseAsync(id, close.Close, entry.StaffId, isAdmin: true, new ShiftCloseOptions(entry.Offline, null), ct);
+            }
+
             default:
                 throw new DomainException("invalid_operation", $"Unknown operation '{entry.Kind}'.");
         }

@@ -34,9 +34,15 @@ public sealed class SettingsService(GymDbContext db, GymClock clock)
         }
 
         settings.Update(request.ExpiringSoonDays, request.PrivateTrainingMonthlyFee, clock.UtcNow, request.SypRoundingStep);
+        if (request.GymName is not null || request.WeekStartsOn is not null)
+        {
+            settings.SetGymNameAndWeek(request.GymName, request.WeekStartsOn, clock.UtcNow);
+        }
+
         await db.SaveChangesAsync(ct);
         return ToDto(settings);
     }
 
-    internal static SettingsDto ToDto(GymSettings s) => new(s.ExpiringSoonDays, s.PrivateTrainingMonthlyFee, s.SypRoundingStep, s.InputCurrency);
+    internal static SettingsDto ToDto(GymSettings s) =>
+        new(s.ExpiringSoonDays, s.PrivateTrainingMonthlyFee, s.SypRoundingStep, s.InputCurrency, s.WeekStartsOn, s.GymName);
 }

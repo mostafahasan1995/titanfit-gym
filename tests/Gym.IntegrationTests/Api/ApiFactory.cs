@@ -45,6 +45,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             ["Storage:DataPath"] = dataPath,
             ["Backup:ScheduleEnabled"] = "false",
             ["Backup:PgDumpPath"] = PgDump,
+            ["Discovery:Enabled"] = "false", // H2: no UDP listener per test database
         }));
         builder.ConfigureLogging(logging => logging.SetMinimumLevel(LogLevel.Warning));
         builder.ConfigureTestServices(services =>

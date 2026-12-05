@@ -33,7 +33,9 @@ public sealed partial class SampleGymApi : IGymApi
     private readonly List<StockMovementDto> movements = [];
     private readonly List<ReceiptDto> sales = [];
     private readonly List<ShiftDto> shifts = [];
-    private SettingsDto settings = new(SubscriptionRules.DefaultExpiringSoonDays, GymSettings.DefaultPrivateTrainingMonthlyFee, CurrencyRules.DefaultSypRoundingStep);
+    private SettingsDto settings = new(
+        SubscriptionRules.DefaultExpiringSoonDays, GymSettings.DefaultPrivateTrainingMonthlyFee, CurrencyRules.DefaultSypRoundingStep, Currency.Usd,
+        GymSettings.DefaultWeekStartsOn, GymSettings.DefaultGymName);
     private StaffDto? current;
     private int nextId = 10_000;
 
@@ -698,7 +700,8 @@ public sealed partial class SampleGymApi : IGymApi
             throw new GymApiException(HttpStatusCode.Conflict, "shift_closed", "The shift is already closed.");
         }
 
-        shifts[index] = shifts[index] with { ClosedAt = DateTime.UtcNow, ClosingCash = request.ClosingCash, Note = request.Note };
+        var now = DateTime.UtcNow;
+        shifts[index] = shifts[index] with { ClosedAt = now, ClosingCash = request.ClosingCash, Note = request.Note, CloseSyncedAt = now };
         return Task.FromResult(Summary(shifts[index]));
     }
 
@@ -828,7 +831,12 @@ public sealed partial class SampleGymApi : IGymApi
             throw Bad("invalid_setting", "The rounding step must be 1 or more.");
         }
 
-        this.settings = settings with { PrivateTrainingMonthlyFee = CurrencyRules.Round(settings.PrivateTrainingMonthlyFee, settings.InputCurrency) };
+        this.settings = settings with
+        {
+            PrivateTrainingMonthlyFee = CurrencyRules.Round(settings.PrivateTrainingMonthlyFee, settings.InputCurrency),
+            WeekStartsOn = settings.WeekStartsOn ?? this.settings.WeekStartsOn,
+            GymName = settings.GymName?.Trim() is { Length: > 0 } name ? name : this.settings.GymName,
+        };
         Live.PublishSettingsChanged(this.settings);
         Live.PublishExchangeRateChanged(RateStatus());
         return Task.FromResult(this.settings);

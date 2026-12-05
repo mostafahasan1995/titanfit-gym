@@ -30,6 +30,9 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
     public const int PhotosPerRound = 40;
     public static readonly TimeSpan Period = TimeSpan.FromMinutes(1);
 
+    /// <summary>H2: while the server cannot be reached and <see cref="QuickRetry"/> is on, a sync is tried this often.</summary>
+    public static readonly TimeSpan OfflineRetry = TimeSpan.FromSeconds(5);
+
     private readonly StationStore store;
     private readonly ISyncTransport transport;
     private readonly TimeProvider time;
@@ -44,6 +47,7 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
     private int pending;
     private IReadOnlyList<AttentionItem> attention = [];
     private DateTime? lastSyncAt;
+    private DateTime? oldestPendingAt;
 
     private SyncEngine(StationStore store, ISyncTransport transport, TimeProvider time)
     {
@@ -77,6 +81,20 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
     public IReadOnlyList<AttentionItem> Attention => attention;
 
     public DateTime? LastSyncAt => lastSyncAt;
+
+    public DateTime? OldestPendingAt => oldestPendingAt;
+
+    /// <summary>
+    /// H2: retry every <see cref="OfflineRetry"/> while offline (instead of once a minute). On when the server's id is known
+    /// (LAN discovery can find it again).
+    /// </summary>
+    public bool QuickRetry { get; set; }
+
+    /// <summary>
+    /// H2: called after a background round that could not reach the server (e.g. to find it again on the LAN); true when
+    /// the server's address changed: a new round starts at once.
+    /// </summary>
+    public Func<CancellationToken, Task<bool>>? ServerLost { get; set; }
 
     /// <summary>The station's time zone ("today" for the local rules).</summary>
     public TimeZoneInfo TimeZone => time.LocalTimeZone;
@@ -811,6 +829,10 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
             try
             {
                 await SyncNowAsync(ct);
+                if (!online && ServerLost is { } lost && await lost(ct))
+                {
+                    RequestSync();
+                }
             }
 #pragma warning disable CA1031 // A failed background round is tried again at the next request; the status shows it.
             catch (Exception e) when (e is not OperationCanceledException)
@@ -821,12 +843,19 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
         }
     }
 
+    /// <summary>A sync once a minute; with <see cref="QuickRetry"/> every few seconds while the server cannot be reached.</summary>
     private async Task TimerAsync(CancellationToken ct)
     {
-        using var timer = new PeriodicTimer(Period, time);
-        while (await timer.WaitForNextTickAsync(ct))
+        var waited = TimeSpan.Zero;
+        while (!ct.IsCancellationRequested)
         {
-            RequestSync();
+            await Task.Delay(OfflineRetry, time, ct);
+            waited += OfflineRetry;
+            if (waited >= Period || (QuickRetry && !online))
+            {
+                waited = TimeSpan.Zero;
+                RequestSync();
+            }
         }
     }
 
@@ -835,10 +864,17 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
         await using var connection = store.OpenConnection();
         var count = await Bookkeeping.CountAsync(connection, null, ct);
         var list = await Bookkeeping.AttentionAsync(connection, ct);
+        var oldest = await Bookkeeping.OldestPendingAtAsync(connection, null, ct);
         if (count != pending)
         {
             pending = count;
             OnPropertyChanged(nameof(PendingCount));
+        }
+
+        if (oldest != oldestPendingAt)
+        {
+            oldestPendingAt = oldest;
+            OnPropertyChanged(nameof(OldestPendingAt));
         }
 
         if (list.Count != attention.Count || !list.Select(a => a.OpId).SequenceEqual(attention.Select(a => a.OpId)))

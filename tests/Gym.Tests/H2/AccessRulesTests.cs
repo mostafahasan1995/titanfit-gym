@@ -56,7 +56,7 @@ public sealed class AccessRulesTests
             SyncOpKinds.MemberPhoto, SyncOpKinds.TrainerLink, SyncOpKinds.TrainerUnlink, SyncOpKinds.TrainerService,
             SyncOpKinds.AttendancePunch, SyncOpKinds.MemberDelete, SyncOpKinds.MemberRestore,
         ];
-        string[] cafeteria = [SyncOpKinds.SaleCreate, SyncOpKinds.StockIn, SyncOpKinds.StockAdjust, SyncOpKinds.ShiftOpen];
+        string[] cafeteria = [SyncOpKinds.SaleCreate, SyncOpKinds.StockIn, SyncOpKinds.StockAdjust, SyncOpKinds.ShiftOpen, SyncOpKinds.ShiftClose];
 
         Assert.All(reception, kind => Assert.Equal(PermissionApp.Reception, PermissionCatalog.ByName[PermissionService.ForOperation(kind)!].App));
         Assert.All(cafeteria, kind => Assert.Equal(PermissionApp.Cafeteria, PermissionCatalog.ByName[PermissionService.ForOperation(kind)!].App));
