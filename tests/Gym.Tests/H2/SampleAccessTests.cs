@@ -46,8 +46,8 @@ public sealed class SampleAccessTests
         Assert.Equal(new[] { PermissionNames.AppReception, PermissionNames.CheckIn, PermissionNames.FinancePayroll }, sara.Effective.Permissions);
         Assert.Equal(2, changes.Count);
         Assert.Equal(new[] { "permissions.staff", "permissions.position" }, (await api.GetAuditLogAsync()).Take(2).Select(a => a.Action));
-        var refused = await Assert.ThrowsAsync<GymApiException>(() =>
-            api.SetPositionPermissionsAsync((await api.GetPositionPermissionsAsync()).Single(p => p.IsAdministrator).PositionId, new SetPositionPermissionsRequest([])));
+        var administrator = (await api.GetPositionPermissionsAsync()).Single(p => p.IsAdministrator).PositionId;
+        var refused = await Assert.ThrowsAsync<GymApiException>(() => api.SetPositionPermissionsAsync(administrator, new SetPositionPermissionsRequest([])));
         Assert.Equal("administrator_has_all", refused.Code);
 
         // The H1 page still works: it changes the Receptionist position.
