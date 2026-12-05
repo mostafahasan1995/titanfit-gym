@@ -17,19 +17,24 @@
         </Grid.ColumnDefinitions>
 
         <!-- Sidebar: a floating dark glass panel in every theme (Deep Teal as a local resource), as in the design. -->
-        <Border x:Name="Sidebar" Grid.Column="0" Width="236" CornerRadius="22" BorderThickness="1"
+        <Border x:Name="Sidebar" Grid.Column="0" CornerRadius="22" BorderThickness="1"
                 Background="{DynamicResource Brush.SidebarGradient}" BorderBrush="{DynamicResource Brush.GlassEdge}">
             <Border.Resources>
                 <ResourceDictionary Source="/Gym.UI;component/Themes/DeepTeal.xaml" />
             </Border.Resources>
             <Border.Style>
                 <Style TargetType="Border">
+                    <Setter Property="Width" Value="236" />
                     <Setter Property="Margin" Value="14,14,0,14" />
                     <Setter Property="Padding" Value="14,20,14,14" />
                     <Style.Triggers>
                         <Trigger Property="ui:Responsive.IsShort" Value="True">
                             <Setter Property="Margin" Value="10,10,0,10" />
                             <Setter Property="Padding" Value="12,12,12,10" />
+                        </Trigger>
+                        <!-- 1366 x 768 at 125 %: a slimmer sidebar, so the pages keep the width they had before the floating panel. -->
+                        <Trigger Property="ui:Responsive.IsNarrow" Value="True">
+                            <Setter Property="Width" Value="214" />
                         </Trigger>
                     </Style.Triggers>
                 </Style>
