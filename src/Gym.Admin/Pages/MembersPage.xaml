@@ -97,11 +97,11 @@
                             <DataGridTemplateColumn x:Name="StatusColumn" Header="{ui:Loc {x:Static pages:MembersText.Status}}" Width="1.78*" MinWidth="104">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <controls:StatusPill Status="{Binding Status}" HorizontalAlignment="Left" />
+                                        <controls:StatusPill Status="{Binding Status}" HorizontalAlignment="Left" FontSize="12" Padding="9,2" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn x:Name="EndsColumn" Header="{ui:Loc {x:Static pages:MembersText.ValidUntil}}" Width="1.28*" MinWidth="84">
+                            <DataGridTemplateColumn x:Name="EndsColumn" Header="{ui:Loc {x:Static pages:MembersText.ValidUntil}}" Width="1.28*" MinWidth="80">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding Ends}" Style="{DynamicResource Text.Body}" FontSize="14" Foreground="{DynamicResource Brush.TextTertiary}" />

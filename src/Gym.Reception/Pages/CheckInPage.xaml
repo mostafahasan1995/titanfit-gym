@@ -16,12 +16,12 @@
     <shell:PageView.Resources>
         <!-- Big ring and photo sizes, smaller on short and narrow windows. -->
         <Style x:Key="Ring.Box" TargetType="Grid">
-            <Setter Property="Width" Value="156" />
-            <Setter Property="Height" Value="156" />
+            <Setter Property="Width" Value="142" />
+            <Setter Property="Height" Value="142" />
             <Style.Triggers>
                 <Trigger Property="ui:Responsive.IsShort" Value="True">
-                    <Setter Property="Width" Value="124" />
-                    <Setter Property="Height" Value="124" />
+                    <Setter Property="Width" Value="118" />
+                    <Setter Property="Height" Value="118" />
                 </Trigger>
                 <Trigger Property="ui:Responsive.IsNarrow" Value="True">
                     <Setter Property="Width" Value="104" />
@@ -32,15 +32,15 @@
         <Style x:Key="Days.Number" TargetType="controls:CountUpText">
             <Setter Property="FontFamily" Value="{DynamicResource Font.Heading}" />
             <Setter Property="FontWeight" Value="Light" />
-            <Setter Property="FontSize" Value="54" />
+            <Setter Property="FontSize" Value="50" />
             <Setter Property="TextTrimming" Value="None" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
-            <Setter Property="LineHeight" Value="60" />
+            <Setter Property="LineHeight" Value="56" />
             <Style.Triggers>
                 <Trigger Property="ui:Responsive.IsShort" Value="True">
-                    <Setter Property="FontSize" Value="42" />
-                    <Setter Property="LineHeight" Value="46" />
+                    <Setter Property="FontSize" Value="40" />
+                    <Setter Property="LineHeight" Value="44" />
                 </Trigger>
                 <Trigger Property="ui:Responsive.IsNarrow" Value="True">
                     <Setter Property="FontSize" Value="34" />
@@ -90,38 +90,42 @@
             </Grid.RowDefinitions>
             <views:CameraView x:Name="Camera" Grid.Row="0" />
 
+            <!-- Manual entry, compact so the camera keeps its height: the label (and the fingerprint state at the end), then the
+                 member number, Check in and the camera picker in one row (the picker goes below on a narrow card). -->
             <Border Grid.Row="2" Style="{DynamicResource Card.Soft}" Padding="18,12,18,14">
-                <DockPanel>
-                <!-- H1: the fingerprint, a way in that waits for the reader (small, under the other ways). -->
-                <StackPanel x:Name="FingerprintMethod" DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="2,10,0,0"
-                            ui:Responsive.CollapseWhenVeryShort="True">
-                    <controls:Icon x:Name="FingerprintMethodIcon" Data="{x:Static att:KioskIcons.Fingerprint}" Size="16" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource Brush.TextSecondary}" />
-                    <TextBlock x:Name="FingerprintMethodText" Margin="8,0,0,0" FontSize="13" VerticalAlignment="Center"
-                               Foreground="{DynamicResource Brush.TextSecondary}" />
-                </StackPanel>
-                <!-- The camera picker sits beside the member number, or below it on a narrow window. -->
-                <controls:ResponsiveColumns Columns="2" MinColumnWidth="160" Gap="12" RowGap="10">
-                    <Grid controls:ResponsiveColumns.Weight="2.2">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="10" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <controls:FormField x:Name="ManualField" Grid.Column="0" Label="{ui:Loc {x:Static local:ReceptionText.ManualLabel}}">
-                            <TextBox x:Name="ManualBox" FlowDirection="LeftToRight" KeyDown="OnManualKeyDown"
-                                     ui:ThemeAssist.Placeholder="{ui:Loc {x:Static local:ReceptionText.ManualPlaceholder}}" />
-                        </controls:FormField>
-                        <Button x:Name="ManualButton" Grid.Column="2" VerticalAlignment="Bottom" Style="{DynamicResource Button.Tinted}"
-                                ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Check}"
-                                Content="{ui:Loc {x:Static local:ReceptionText.CheckInButton}}" Click="OnManualClick" />
-                    </Grid>
-                    <controls:FormField Label="{ui:Loc {x:Static local:ReceptionText.CameraLabel}}">
-                        <ComboBox x:Name="CameraPicker" SelectionChanged="OnCameraPicked"
+                <StackPanel>
+                    <DockPanel Margin="2,0,2,6">
+                        <!-- H1: the fingerprint, a way in that waits for the reader. -->
+                        <StackPanel x:Name="FingerprintMethod" DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0"
+                                    ui:Responsive.CollapseWhenVeryShort="True" ui:Responsive.CollapseWhenNarrow="True">
+                            <controls:Icon x:Name="FingerprintMethodIcon" Data="{x:Static att:KioskIcons.Fingerprint}" Size="16" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource Brush.TextSecondary}" />
+                            <TextBlock x:Name="FingerprintMethodText" Margin="6,0,0,0" FontSize="13" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Brush.TextSecondary}" />
+                        </StackPanel>
+                        <TextBlock Style="{DynamicResource Text.Label}" VerticalAlignment="Center"
+                                   Text="{ui:Loc {x:Static local:ReceptionText.ManualLabel}}" />
+                    </DockPanel>
+                    <controls:ResponsiveColumns Columns="2" MinColumnWidth="120" Gap="10" RowGap="10">
+                        <Grid controls:ResponsiveColumns.Weight="2.2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="10" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <controls:FormField x:Name="ManualField" Grid.Column="0">
+                                <TextBox x:Name="ManualBox" FlowDirection="LeftToRight" KeyDown="OnManualKeyDown"
+                                         ui:ThemeAssist.Placeholder="{ui:Loc {x:Static local:ReceptionText.ManualPlaceholder}}" />
+                            </controls:FormField>
+                            <Button x:Name="ManualButton" Grid.Column="2" VerticalAlignment="Top" Style="{DynamicResource Button.Tinted}"
+                                    ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Check}"
+                                    Content="{ui:Loc {x:Static local:ReceptionText.CheckInButton}}" Click="OnManualClick" />
+                        </Grid>
+                        <ComboBox x:Name="CameraPicker" VerticalAlignment="Top" SelectionChanged="OnCameraPicked"
+                                  ToolTip="{ui:Loc {x:Static local:ReceptionText.CameraLabel}}"
                                   ui:ThemeAssist.Placeholder="{ui:Loc {x:Static local:ReceptionText.DefaultCamera}}" />
-                    </controls:FormField>
-                </controls:ResponsiveColumns>
-                </DockPanel>
+                    </controls:ResponsiveColumns>
+                </StackPanel>
             </Border>
         </Grid>
 
@@ -183,7 +187,7 @@
                         <DockPanel x:Name="ResultFooter" DockPanel.Dock="Bottom">
                             <DockPanel.Style>
                                 <Style TargetType="DockPanel">
-                                    <Setter Property="Margin" Value="26,4,26,18" />
+                                    <Setter Property="Margin" Value="26,2,26,16" />
                                     <Style.Triggers>
                                         <Trigger Property="ui:Responsive.IsShort" Value="True">
                                             <Setter Property="Margin" Value="20,2,20,12" />
@@ -192,7 +196,7 @@
                                 </Style>
                             </DockPanel.Style>
                             <Button x:Name="RenewButton" DockPanel.Dock="Right" Style="{DynamicResource Button.Gold}" Margin="12,0,0,0"
-                                    MinHeight="52" Padding="24,0" FontSize="16"
+                                    MinHeight="48" Padding="22,0" FontSize="16"
                                     ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Renew}" Click="OnRenewClick"
                                     Content="{ui:Loc {x:Static local:ReceptionText.RenewSubscription}}" />
                             <controls:Icon x:Name="NoteIcon" DockPanel.Dock="Left" Size="20" StrokeThickness="2.2" VerticalAlignment="Center"
@@ -206,10 +210,10 @@
                             <StackPanel x:Name="ResultBody">
                                 <StackPanel.Style>
                                     <Style TargetType="StackPanel">
-                                        <Setter Property="Margin" Value="26,18,26,12" />
+                                        <Setter Property="Margin" Value="26,14,26,8" />
                                         <Style.Triggers>
                                             <Trigger Property="ui:Responsive.IsShort" Value="True">
-                                                <Setter Property="Margin" Value="20,12,20,8" />
+                                                <Setter Property="Margin" Value="20,10,20,6" />
                                             </Trigger>
                                         </Style.Triggers>
                                     </Style>
@@ -223,12 +227,12 @@
                                     <controls:Avatar x:Name="ResultPhoto" ui:ThemeAssist.CornerRadius="18" VerticalAlignment="Center">
                                         <controls:Avatar.Style>
                                             <Style TargetType="controls:Avatar" BasedOn="{StaticResource {x:Type controls:Avatar}}">
-                                                <Setter Property="Width" Value="132" />
-                                                <Setter Property="Height" Value="160" />
+                                                <Setter Property="Width" Value="120" />
+                                                <Setter Property="Height" Value="146" />
                                                 <Style.Triggers>
                                                     <Trigger Property="ui:Responsive.IsShort" Value="True">
-                                                        <Setter Property="Width" Value="100" />
-                                                        <Setter Property="Height" Value="122" />
+                                                        <Setter Property="Width" Value="96" />
+                                                        <Setter Property="Height" Value="116" />
                                                     </Trigger>
                                                     <Trigger Property="ui:Responsive.IsNarrow" Value="True">
                                                         <Setter Property="Width" Value="84" />
@@ -255,7 +259,7 @@
                                 </Grid>
 
                                 <!-- Plan, start and end in a glass inset, three columns with hairlines between. -->
-                                <Border x:Name="FactsTable" Style="{DynamicResource Card.Inset}" Padding="0" Margin="0,18,0,0">
+                                <Border x:Name="FactsTable" Style="{DynamicResource Card.Inset}" Padding="0" Margin="0,12,0,0">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
@@ -304,7 +308,7 @@
 
         <!-- Recent check-ins -->
         <DockPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" ui:Responsive.CollapseWhenVeryShort="True">
-            <DockPanel DockPanel.Dock="Top" Margin="0,18,0,12">
+            <DockPanel DockPanel.Dock="Top" Margin="0,14,0,10">
                 <!-- "Members today: N" in a glass chip that nods when the count changes. -->
                 <Border x:Name="TodayChip" DockPanel.Dock="Right" Style="{DynamicResource Card.Soft}" Padding="14,6" CornerRadius="14"
                         VerticalAlignment="Center">
@@ -317,10 +321,10 @@
             <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <ScrollViewer.Style>
                     <Style TargetType="ScrollViewer">
-                        <Setter Property="Height" Value="180" />
+                        <Setter Property="Height" Value="164" />
                         <Style.Triggers>
                             <Trigger Property="ui:Responsive.IsShort" Value="True">
-                                <Setter Property="Height" Value="90" />
+                                <Setter Property="Height" Value="82" />
                             </Trigger>
                         </Style.Triggers>
                     </Style>
@@ -334,7 +338,7 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <Grid Margin="0,0,12,12">
-                                <Button Height="78" Padding="14,0" HorizontalContentAlignment="Stretch" ui:ThemeAssist.CornerRadius="18"
+                                <Button Height="70" Padding="14,0" HorizontalContentAlignment="Stretch" ui:ThemeAssist.CornerRadius="18"
                                         Background="{DynamicResource Brush.GlassSoft}" BorderBrush="{DynamicResource Brush.GlassEdge}"
                                         Click="OnRecentClick" Tag="{Binding}">
                                     <Grid>

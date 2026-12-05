@@ -25,7 +25,7 @@
 
             <!-- Check-in: the scan frame with its moving line. -->
             <!-- The frame shrinks on a small camera card (it stays above the hint). -->
-            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="16,16,16,84" IsHitTestVisible="False"
+            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="16,50,16,84" IsHitTestVisible="False"
                      Visibility="{Binding Visibility, ElementName=ScanFrame}">
                 <Grid x:Name="ScanFrame" Width="240" Height="240"
                       HorizontalAlignment="Center" VerticalAlignment="Center">
