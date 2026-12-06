@@ -169,6 +169,19 @@ public partial class CheckInPage : PageView
         await ShowResultAsync(result).ConfigureAwait(true);
     }
 
+    /// <summary>
+    /// Sample data (smoke screenshots, H2): the deleted member scans his old card. The red "Member deleted" card with the
+    /// deletion's day, who and the note, the denied sound (not in the smoke run) and Restore.
+    /// </summary>
+    internal async Task ShowDeletedSampleAsync()
+    {
+        var deleted = await Context.Api.SearchDeletedMembersAsync(pageSize: 5).ConfigureAwait(true);
+        if (deleted.Items.FirstOrDefault() is { } member)
+        {
+            await CheckInAsync(null, member.MemberNo, CheckInSource.Typed, debounce: false).ConfigureAwait(true);
+        }
+    }
+
     private async Task<HashSet<Guid>> MembersInTodayAsync()
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
@@ -491,6 +504,12 @@ public partial class CheckInPage : PageView
         // The card's light, edge, badge, headline and note in the card's colour (orange for a repeat entry); the status
         // pill, the days and the ring keep the status colour.
         var look = LookOf(card.Tone);
+        if (card.IsDeleted)
+        {
+            // H2: a deleted member: the red card with the bin.
+            look = look with { Icon = UiIcons.Trash, NoteIcon = UiIcons.Trash };
+        }
+
         ResultCard.SetResourceReference(Border.BorderBrushProperty, look.Line);
         foreach (var ring in new[] { EdgeGlow1, EdgeGlow2, EdgeGlow3 })
         {
@@ -508,8 +527,11 @@ public partial class CheckInPage : PageView
         NoteIcon.Data = look.NoteIcon;
 
         ResultHeadline.Text = card.Headline;
-        RepeatText.Text = card.RepeatText;
-        RepeatText.Visibility = card.IsRepeat ? Visibility.Visible : Visibility.Collapsed;
+
+        // Under the headline: today's earlier entries (orange), or when and by whom a deleted member was deleted.
+        RepeatText.Text = card.IsDeleted ? CheckInCard.DeletedText(shownMember?.Deleted, language) : card.RepeatText;
+        RepeatText.SetResourceReference(TextBlock.ForegroundProperty, card.IsDeleted ? "Brush.TextTertiary" : "Brush.Warning");
+        RepeatText.Visibility = RepeatText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         ResultTime.Text = DateText.Time(result.At);
         BidiText.SetText(ResultName, result.FullName ?? ReceptionText.UnknownMemberName.For(language));
         var phone = shownMember?.Phone;
@@ -538,8 +560,39 @@ public partial class CheckInPage : PageView
         DaysCaption.Text = card.DaysCaption;
         RenderRing(result, card);
 
-        ResultNote.Text = BidiText.FixNumbers(card.Note, language);
+        var canRestore = card.IsDeleted && gate.Access.Allows(PermissionNames.MembersDelete);
+        ResultNote.Text = BidiText.FixNumbers(
+            card.IsDeleted && !canRestore ? ReceptionStationText.NoteDeletedAskManager.For(language) : card.Note, language);
         RenewButton.Visibility = card.ShowRenew && gate.Access.Allows(PermissionNames.MembersRenew) ? Visibility.Visible : Visibility.Collapsed;
+        RestoreButton.Visibility = canRestore ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>H2: restores the deleted member (works offline too), then checks the scan again for his real status.</summary>
+    private async void OnRestoreClick(object sender, RoutedEventArgs e)
+    {
+        if (shown?.MemberId is not { } memberId)
+        {
+            return;
+        }
+
+        try
+        {
+            var member = await Context.Api.RestoreMemberAsync(memberId).ConfigureAwait(true);
+            Context.Ui.Toast(ReceptionStationText.Restored.Format(Context.Language, member.FullName));
+            if (member.MemberNo > 0)
+            {
+                await CheckInAsync(null, member.MemberNo, CheckInSource.Typed, debounce: false).ConfigureAwait(true);
+            }
+            else
+            {
+                shownMember = member;
+                RenderCard();
+            }
+        }
+        catch (Exception ex) when (ex is GymApiException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            ReceptionErrors.Show(Context, ex);
+        }
     }
 
     /// <summary>

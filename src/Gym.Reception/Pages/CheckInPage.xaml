@@ -220,6 +220,11 @@
                                     MinHeight="48" Padding="22,0" FontSize="16"
                                     ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Renew}" Click="OnRenewClick"
                                     Content="{ui:Loc {x:Static local:ReceptionText.RenewSubscription}}" />
+                            <!-- H2: a deleted member's card: Restore (members.delete), then the scan is checked again. -->
+                            <Button x:Name="RestoreButton" DockPanel.Dock="Right" Style="{DynamicResource Button.Primary}" Margin="12,0,0,0"
+                                    MinHeight="48" Padding="22,0" FontSize="16" Visibility="Collapsed"
+                                    ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Renew}" Click="OnRestoreClick"
+                                    Content="{ui:Loc {x:Static local:ReceptionStationText.Restore}}" />
                             <controls:Icon x:Name="NoteIcon" DockPanel.Dock="Left" Size="20" StrokeThickness="2.2" VerticalAlignment="Center"
                                            ui:Responsive.CollapseWhenVeryShort="True" />
                             <TextBlock x:Name="ResultNote" ui:Responsive.CollapseWhenVeryShort="True" Margin="10,0,0,0" VerticalAlignment="Center"

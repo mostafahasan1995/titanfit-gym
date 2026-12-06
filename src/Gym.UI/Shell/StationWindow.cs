@@ -1,10 +1,12 @@
 using System.Net;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Gym.Client;
+using Gym.Client.Discovery;
 using Gym.Contracts;
 using Gym.Domain;
 using Gym.UI.Station;
@@ -111,6 +113,14 @@ public sealed class StationWindow : Window
     /// <summary>The shell after login.</summary>
     public AppShell? Shell { get; private set; }
 
+    /// <summary>The server picker while it is open (the smoke screenshots fill it in).</summary>
+    public ServerPickerView? Picker { get; private set; }
+
+    /// <summary>A Reception or Cafeteria PC (local-first): it finds its server on the LAN (H2).</summary>
+    internal bool FindsServerOnLan => App.OpenLocalFirst is not null;
+
+    internal bool IsSample => services.IsSample;
+
     /// <summary>Logs in; null when it worked, otherwise the message for the login card (wrong login, wrong role).</summary>
     public async Task<LocalText?> LogInAsync(string username, string password)
     {
@@ -181,7 +191,7 @@ public sealed class StationWindow : Window
             return;
         }
 
-        var view = new ServerSettingsView(services, Settings, App.DefaultStationName);
+        var view = new ServerSettingsView(services, Settings, App.DefaultStationName, FindsServerOnLan ? new Func<Task>(FindInsteadAsync) : null);
         var saved = await Overlay.ShowDialogAsync(new DialogRequest
         {
             Title = CommonText.ServerSettings,
@@ -197,10 +207,136 @@ public sealed class StationWindow : Window
             return;
         }
 
-        var serverChanged = updated.ServerUri != Settings.ServerUri;
-
         // H2: another address is another server: its id is learned again (the LAN search must not go back to the old one).
-        Settings = serverChanged ? updated with { ServerId = null } : updated;
+        await ApplySettingsAsync(updated, keepServerId: false, null).ConfigureAwait(true);
+        Overlay.Toast(CommonText.SettingsSaved);
+    }
+
+    /// <summary>
+    /// The server picker (H2 stage 2, Reception and Cafeteria): the servers that answer on the LAN with their PC name,
+    /// address, gym and version, "Search again" and the address typed by hand. The choice (address and server id) is
+    /// saved in station.json; another server than before means signing in again.
+    /// </summary>
+    public async Task OpenServerPickerAsync(bool firstRun)
+    {
+        if (Overlay.HasDialog)
+        {
+            return;
+        }
+
+        var view = new ServerPickerView(services, Settings);
+        Picker = view;
+        _ = view.SearchAsync();
+        bool saved;
+        try
+        {
+            saved = await Overlay.ShowDialogAsync(new DialogRequest
+            {
+                Title = NetworkText.PickerTitle,
+                Message = firstRun ? NetworkText.PickerFirstRunText : NetworkText.PickerText,
+                Content = view,
+                PrimaryText = NetworkText.UseServer,
+                SecondaryText = CommonText.Cancel,
+                OnPrimary = view.TrySaveAsync,
+                Width = 640,
+            }).ConfigureAwait(true);
+        }
+        finally
+        {
+            if (ReferenceEquals(Picker, view))
+            {
+                Picker = null;
+            }
+        }
+
+        if (!saved || view.Result is not { } updated)
+        {
+            return;
+        }
+
+        await ApplySettingsAsync(updated, keepServerId: true, null).ConfigureAwait(true);
+        Overlay.Toast(NetworkText.ServerChosen.Format(UiLanguage.Current, BidiText.Ltr(Settings.ServerUri.Authority)));
+    }
+
+    /// <summary>
+    /// The login screen could not reach the server (Reception, Cafeteria): asks the LAN. When the server with this PC's id
+    /// answers at another address (a router or PC restart gave it a new one), this PC switches to it at once (station.json
+    /// too) and the login screen says so: <see cref="ServerSearch.Moved"/>. Otherwise how many servers answered.
+    /// </summary>
+    internal async Task<(ServerSearch Result, int Found)> SearchServerAsync()
+    {
+        if (!FindsServerOnLan || services.IsSample)
+        {
+            return (ServerSearch.NotSearched, 0);
+        }
+
+        IReadOnlyList<DiscoveredServer> found;
+        try
+        {
+            found = await services.DiscoverAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (Exception ex) when (ex is System.Net.Sockets.SocketException or InvalidOperationException or ObjectDisposedException)
+        {
+            return (ServerSearch.NotFound, 0);
+        }
+
+        if (Settings.ServerId is not { } id)
+        {
+            return (ServerSearch.NotFound, found.Select(s => s.ServerId).Distinct().Count());
+        }
+
+        foreach (var url in found.Where(s => s.ServerId == id).Select(s => s.Url).Distinct())
+        {
+            if (ServerLocator.SameServerAddress(url, Settings.ServerUri))
+            {
+                continue;
+            }
+
+            try
+            {
+                var health = await services.TestServerAsync(url, CancellationToken.None).ConfigureAwait(true);
+                if (health.ServerId is { } other && other != id)
+                {
+                    continue;
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or GymApiException or InvalidOperationException
+                                           or System.Text.Json.JsonException)
+            {
+                continue;
+            }
+
+            var moved = Settings with { ServerUrl = url.GetLeftPart(UriPartial.Authority) };
+            if (services.Store.Exists)
+            {
+                services.Store.TrySave(moved);
+            }
+
+            var address = BidiText.Ltr(url.Authority);
+            await ApplySettingsAsync(moved, keepServerId: true, new LocalText(
+                NetworkText.LoginMoved.Format(AppLanguage.English, address), NetworkText.LoginMoved.Format(AppLanguage.Arabic, address))).ConfigureAwait(true);
+            return (ServerSearch.Moved, 1);
+        }
+
+        return (ServerSearch.NotFound, found.Select(s => s.ServerId).Distinct().Count());
+    }
+
+    /// <summary>The Server settings dialog's "Find the server": the picker opens in its place.</summary>
+    private async Task FindInsteadAsync()
+    {
+        Overlay.CloseDialogs();
+        await OpenServerPickerAsync(firstRun: false).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// New settings from the Server settings dialog, the picker or the LAN search. Another server address: the station's
+    /// database is opened again for it and the login screen comes back (<paramref name="notice"/> on it when nobody was
+    /// signed in). <paramref name="keepServerId"/>: the settings carry the new server's id (picker, LAN search).
+    /// </summary>
+    private async Task ApplySettingsAsync(StationSettings updated, bool keepServerId, LocalText? notice)
+    {
+        var serverChanged = updated.ServerUri != Settings.ServerUri;
+        Settings = serverChanged && !keepServerId ? updated with { ServerId = null } : updated;
         Motion.Configure(Settings.ReducedMotion);
         if (serverChanged)
         {
@@ -219,10 +355,15 @@ public sealed class StationWindow : Window
             api = services.CreateApi(Settings);
             api.SessionExpired += OnSessionExpired;
             AttachServerLocated(api);
-            ShowLogin(context is null ? null : CommonText.SignInAgainNewServer);
+            ShowLogin(context is null ? notice : CommonText.SignInAgainNewServer);
         }
         else
         {
+            if (api is ILocalFirstApi same && Settings.ServerId is { } id && same.ServerId != id)
+            {
+                same.ServerId = id;
+            }
+
             if (context is not null)
             {
                 context.Station = Settings;
@@ -235,8 +376,6 @@ public sealed class StationWindow : Window
 
             Login?.ApplyLanguage();
         }
-
-        Overlay.Toast(CommonText.SettingsSaved);
     }
 
     /// <summary>The EN / عربي switch: flips the layout, updates every text and remembers the choice in station.json.</summary>
@@ -348,6 +487,7 @@ public sealed class StationWindow : Window
         var shell = new AppShell(App, context);
         shell.LogoutRequested += (_, _) => ShowLogin(null);
         shell.ServerSettingsRequested += async (_, _) => await OpenServerSettingsAsync(firstRun: false).ConfigureAwait(true);
+        shell.ServerPickerRequested += async (_, _) => await OpenServerPickerAsync(firstRun: false).ConfigureAwait(true);
         shell.LanguageRequested += (_, language) => SetLanguage(language);
         shell.ThemeRequested += (_, theme) => SetTheme(theme);
         shell.MuteRequested += (_, muted) => SetMuted(muted);
@@ -499,7 +639,15 @@ public sealed class StationWindow : Window
         ContentRendered -= OnFirstRendered;
         if (!services.IsSample && !services.Store.Exists)
         {
-            await OpenServerSettingsAsync(firstRun: true).ConfigureAwait(true);
+            // H2: a Reception or Cafeteria PC searches the LAN for the gym's server; the Admin app runs on the server PC.
+            if (FindsServerOnLan)
+            {
+                await OpenServerPickerAsync(firstRun: true).ConfigureAwait(true);
+            }
+            else
+            {
+                await OpenServerSettingsAsync(firstRun: true).ConfigureAwait(true);
+            }
         }
     }
 
@@ -511,4 +659,17 @@ public sealed class StationWindow : Window
     }
 
     private void UpdateTitle() => Title = $"TITANFIT · {App.AppName.For(UiLanguage.Current)}";
+}
+
+/// <summary>What the login screen's search for the server found (H2 stage 2).</summary>
+internal enum ServerSearch
+{
+    /// <summary>The Admin app, or the smoke screenshots: no LAN search.</summary>
+    NotSearched,
+
+    /// <summary>This PC's server answered at a new address; the PC uses it now.</summary>
+    Moved,
+
+    /// <summary>This PC's server did not answer on the LAN (or its id is not known yet).</summary>
+    NotFound,
 }

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -9,10 +10,12 @@ using System.Windows.Threading;
 using Gym.Cafeteria.Hardware;
 using Gym.Cafeteria.Receipts;
 using Gym.Cafeteria.Sales;
+using Gym.Client;
 using Gym.Contracts;
 using Gym.Domain;
 using Gym.UI;
 using Gym.UI.Shell;
+using Gym.UI.Station;
 
 namespace Gym.Cafeteria.Pages;
 
@@ -113,6 +116,17 @@ public partial class CashierPage : PageView
     {
         var first = !loaded;
         await model.LoadAsync(cancellationToken).ConfigureAwait(true);
+        try
+        {
+            // H2: the payment methods (this PC's copy, also offline).
+            await MethodPicker.LoadAsync(Context.Api, cancellationToken).ConfigureAwait(true);
+            UpdateMethod();
+        }
+        catch (Exception ex) when (ex is GymApiException or HttpRequestException)
+        {
+            // Cash only until the next visit.
+        }
+
         loaded = true;
         NoTiles.Visibility = model.Tiles.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (first && Context.IsSample)
@@ -130,8 +144,55 @@ public partial class CashierPage : PageView
     public override void OnLanguageChanged()
     {
         model.Language = Context.Language;
+        MethodPicker.ApplyLanguage();
+        UpdateMethod();
         UpdateAll();
     }
+
+    /// <summary>Smoke screenshots (H2): the sample cart paid by card (no cash to count).</summary>
+    internal Task PayByCardForScreenshotAsync()
+    {
+        StartNewOrder();
+        if (model.Cart.IsEmpty)
+        {
+            FillSampleCart();
+        }
+
+        MethodPicker.Choose(1);
+        UpdateOrder();
+        return Task.CompletedTask;
+    }
+
+    private void OnMethodChanged(object? sender, EventArgs e) => UpdateMethod();
+
+    /// <summary>Cash: the cash received and the change; another method: no cash (the line says how it is paid).</summary>
+    private void UpdateMethod()
+    {
+        model.PaymentMethodId = MethodPicker.MethodId;
+        var cash = MethodPicker.IsCash;
+        CashPanel.Visibility = cash ? Visibility.Visible : Visibility.Collapsed;
+        PaidByText.Visibility = cash ? Visibility.Collapsed : Visibility.Visible;
+
+        // With methods to choose, the method row carries the "Cash received" label (the old label row is not needed).
+        var methods = MethodPicker.Visibility == Visibility.Visible;
+        MethodCashLabel.Visibility = cash ? Visibility.Visible : Visibility.Hidden;
+        CashLabelRow.Visibility = methods || Responsive.GetIsShort(CashLabelRow) ? Visibility.Collapsed : Visibility.Visible;
+        if (!cash && MethodPicker.Selected is { } method)
+        {
+            var name = PaymentMethods.Name(method, Context.Language);
+            PaidByText.Text = CafeteriaStationText.PaidBy.Format(Context.Language, name);
+            TotalLabel.Text = CafeteriaStationText.TotalBy.Format(Context.Language, name);
+            CashInput.Text = "";
+        }
+        else
+        {
+            TotalLabel.Text = CafeteriaText.TotalCash.For(Context.Language);
+        }
+    }
+
+    /// <summary>The name of a receipt's payment method (null for cash).</summary>
+    private string? MethodName(ReceiptDto receipt) =>
+        receipt.PaymentMethodId is { } id && MethodPicker.Methods.FirstOrDefault(m => m.Id == id) is { } method ? PaymentMethods.Name(method, Context.Language) : null;
 
     /// <summary>Smoke screenshot "cashier-paid": sells the sample cart, so the paid panel shows.</summary>
     internal Task ChargeForScreenshotAsync() => ChargeAsync();
@@ -162,6 +223,7 @@ public partial class CashierPage : PageView
     /// </summary>
     internal async Task ShowRateStateForScreenshotAsync(ExchangeRateState state)
     {
+        MethodPicker.Reset();
         if (Context.Api is Gym.Client.Sample.SampleGymApi sample)
         {
             sample.SimulateExchangeRate(state);
@@ -195,6 +257,7 @@ public partial class CashierPage : PageView
     /// </summary>
     internal async Task ShowSypModeForScreenshotAsync()
     {
+        MethodPicker.Reset();
         if (Context.Api is Gym.Client.Sample.SampleGymApi sample)
         {
             await sample.SimulateInputCurrencyAsync(Currency.Syp).ConfigureAwait(true);
@@ -360,8 +423,12 @@ public partial class CashierPage : PageView
     private void ShowPaid(ReceiptDto receipt, bool animate = false)
     {
         var language = Context.Language;
+        var number = SyncText.ReceiptNumber(receipt.Number, receipt.LocalNumber, language);
         PaidDetailText.Text = BidiText.FixNumbers(
-            CafeteriaText.SaleDetail.Format(language, SyncText.ReceiptNumber(receipt.Number, receipt.LocalNumber, language), DateText.Time(receipt.At)), language);
+            MethodName(receipt) is { } method
+                ? CafeteriaStationText.SaleDetailMethod.Format(language, number, method, DateText.Time(receipt.At))
+                : CafeteriaText.SaleDetail.Format(language, number, DateText.Time(receipt.At)),
+            language);
         SaleLines.ItemsSource = receipt.Lines.Select(line => new SaleLineView(
             LineText(ReceiptLayout.ProductName(line.NameEn, line.NameAr, language), line.Quantity, language),
             Money.Format(receipt.PriceCurrency, line.LineTotal, language))).ToList();
@@ -470,6 +537,7 @@ public partial class CashierPage : PageView
 
     private void StartNewOrder()
     {
+        MethodPicker.Reset();
         paid = null;
         printError = null;
         printStatus = null;
@@ -619,7 +687,8 @@ public partial class CashierPage : PageView
     {
         var due = model.AmountDue;
         decimal? cash = null;
-        if (CashInput.Text.Trim().Length > 0)
+        model.PaymentMethodId = MethodPicker.MethodId;
+        if (MethodPicker.IsCash && CashInput.Text.Trim().Length > 0)
         {
             cash = Money.Parse(due.Currency, CashInput.Text);
             if (cash is null || cash < due.Amount)
@@ -669,7 +738,7 @@ public partial class CashierPage : PageView
 
         try
         {
-            printer.Print(ReceiptLayout.ForSale(receipt, Context.Language), Context.Station.PrinterName);
+            printer.Print(ReceiptLayout.ForSale(receipt, Context.Language, MethodName(receipt)), Context.Station.PrinterName);
             printStatus = CafeteriaText.ReceiptPrinted;
             printError = null;
         }

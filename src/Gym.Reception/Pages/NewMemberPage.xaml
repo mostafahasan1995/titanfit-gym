@@ -11,6 +11,7 @@
                 xmlns:controls="clr-namespace:Gym.UI.Controls;assembly=Gym.UI"
                 xmlns:views="clr-namespace:Gym.Reception.Views"
                 xmlns:att="clr-namespace:Gym.UI.Attendance;assembly=Gym.UI"
+                xmlns:station="clr-namespace:Gym.UI.Station;assembly=Gym.UI"
                 xmlns:local="clr-namespace:Gym.Reception">
     <!--
         The form (ID card, phone, photo, QR) scrolls on the left: two columns side by side, one column on a narrow
@@ -113,6 +114,16 @@
                                            Text="{ui:Loc {x:Static local:ReceptionText.PhoneTitle}}" />
                             </StackPanel>
                             <ContentControl x:Name="PhoneHost" Margin="0,14,0,0" Focusable="False" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- H2: the manager's own member fields (optional; hidden when there are none). -->
+                    <Border x:Name="FieldsCard" Style="{DynamicResource Card}" Padding="20,18" Margin="0,16,0,0" Visibility="Collapsed">
+                        <StackPanel>
+                            <TextBlock Style="{DynamicResource Text.H2}" Text="{ui:Loc {x:Static local:ReceptionStationText.MoreDetails}}" />
+                            <TextBlock Style="{DynamicResource Text.Caption}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                       Text="{ui:Loc {x:Static local:ReceptionStationText.MoreDetailsHint}}" />
+                            <views:MemberFieldsForm x:Name="FieldsForm" Margin="0,14,0,0" />
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -277,9 +288,16 @@
                             </StackPanel>
                             <StackPanel Grid.Column="4">
                                 <TextBlock Style="{DynamicResource Fact.Caption}" Text="{ui:Loc {x:Static local:ReceptionText.Payment}}" />
-                                <TextBlock Style="{DynamicResource Fact.Value}" Text="{ui:Loc {x:Static local:ReceptionText.Cash}}" />
+                                <TextBlock x:Name="PaymentText" Style="{DynamicResource Fact.Value}" TextWrapping="Wrap" TextTrimming="None"
+                                           Text="{ui:Loc {x:Static local:ReceptionText.Cash}}" />
                             </StackPanel>
                         </Grid>
+
+                        <!-- H2: how the member pays (the manager's list; hidden when only cash exists). -->
+                        <StackPanel Visibility="{Binding Visibility, ElementName=MethodPicker}">
+                            <TextBlock Style="{DynamicResource Text.Label}" Margin="2,14,2,8" Text="{ui:Loc {x:Static station:PaymentMethodText.PaymentMethod}}" />
+                            <station:PaymentMethodPicker x:Name="MethodPicker" MethodChanged="OnMethodChanged" />
+                        </StackPanel>
 
                         <Border x:Name="ServicePanel" Style="{DynamicResource Card.Inset}" Margin="0,14,0,0" Padding="14,10" Visibility="Collapsed">
                             <DockPanel>

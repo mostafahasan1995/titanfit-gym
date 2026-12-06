@@ -1,5 +1,6 @@
 using Gym.Cafeteria.Pages;
 using Gym.Cafeteria.Receipts;
+using Gym.Contracts;
 using Gym.Domain;
 using Gym.Infrastructure.Persistence;
 using Gym.Station;
@@ -32,9 +33,19 @@ internal static class CafeteriaApp
         [
             new("cashier", UiIcons.Cart, CafeteriaText.Cashier, context => new CashierPage(context)) { Title = CafeteriaText.CashierTitle },
             new("stock", UiIcons.Box, CafeteriaText.Stock, context => new StockPage(context)),
+
+            // H2: the stock count (needs the server; selling goes on offline).
+            new("stock-count", UiIcons.Barcode, CafeteriaStationText.StockCount, context => new StockCountPage(context)),
             new("shift-close", UiIcons.Clock, CafeteriaText.ShiftClose, context => new ShiftClosePage(context)),
             new("receipts", UiIcons.Receipt, CafeteriaText.Receipts, context => new ReceiptsPage(context)) { Title = CafeteriaText.ReceiptsTitle },
         ],
+
+        // H2 stage 2: the sidebar shows the pages the login's permissions allow (and follows a live change).
+        CanOpenPage = CafeteriaPermissions.CanOpen,
+
+        // H2: the sample cashier may count stock (the manager ticked it for him), so the screenshots show the stock count.
+        SampleSetup = api => api.SetStaffPermissionsAsync(
+            4, new SetStaffPermissionsRequest([new PermissionOverrideDto(PermissionNames.CafeteriaStockCount, true)])),
 
         // Extra screenshots (sample data): a sale just paid (in dollars, then in pounds), the stock that cannot go below
         // zero, the shift report, a receipt paid in pounds, and last the exchange rate warnings (they stay on).
@@ -46,6 +57,16 @@ internal static class CafeteriaApp
             new("stock-adjust", "stock", view => ((StockPage)view).OpenAdjustForScreenshotAsync()),
             new("shift-report", "shift-close", view => ((ShiftClosePage)view).OpenReportForScreenshot()),
             new("receipts-syp", "receipts", view => ((ReceiptsPage)view).ShowSypSaleForScreenshotAsync()),
+            // H2 stage 2: paid by card, the stock count (typing on the keypad, the differences, applying, the past counts, starting
+            // one), the shift closed offline and its report.
+            new("cashier-card", "cashier", view => ((CashierPage)view).PayByCardForScreenshotAsync()),
+            new("stock-count-keypad", "stock-count", view => ((StockCountPage)view).TypeSampleAsync()),
+            new("stock-count-differences", "stock-count", view => ((StockCountPage)view).ShowDifferencesSampleAsync()),
+            new("stock-count-apply", "stock-count", view => ((StockCountPage)view).ShowApplySampleAsync()),
+            new("stock-count-history", "stock-count", view => ((StockCountPage)view).ShowHistorySampleAsync()),
+            new("stock-count-start", "stock-count", view => ((StockCountPage)view).ShowStartSampleAsync()),
+            new("shift-closed-offline", "shift-close", view => ((ShiftClosePage)view).ShowClosedOfflineSampleAsync(report: false)),
+            new("shift-report-offline", "shift-close", view => ((ShiftClosePage)view).ShowClosedOfflineSampleAsync(report: true)),
             new("cashier-rate-stale", "cashier", view => ((CashierPage)view).ShowRateStateForScreenshotAsync(ExchangeRateState.Stale)),
             new("cashier-no-rate", "cashier", view => ((CashierPage)view).ShowRateStateForScreenshotAsync(ExchangeRateState.None)),
 

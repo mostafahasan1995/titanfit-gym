@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using Gym.Cafeteria.Forms;
 using Gym.Cafeteria.Inventory;
 using Gym.Client;
+using Gym.Contracts;
 using Gym.UI;
 using Gym.UI.Controls;
 using Gym.UI.Shell;
@@ -21,6 +22,7 @@ public partial class StockPage : PageView
     {
         InitializeComponent();
         model = new StockViewModel(context.Api, context.Language);
+        StationAccess.For(context).Changed += (_, _) => ApplyPermissions();
         ItemsGrid.ItemsSource = model.Rows;
         MovementList.ItemsSource = model.Movements;
         model.Rows.CollectionChanged += (_, _) => _ = Dispatcher.InvokeAsync(SyncSelection);
@@ -59,6 +61,30 @@ public partial class StockPage : PageView
         FillCategories();
         SyncSelection();
         UpdateDetail();
+        ApplyPermissions();
+    }
+
+    /// <summary>
+    /// H2: the manager's permissions: new and edited items need <c>cafeteria.items</c>, stock in and corrections
+    /// <c>cafeteria.stock</c>; the others are off with the reason.
+    /// </summary>
+    private void ApplyPermissions()
+    {
+        var access = StationAccess.For(Context);
+        Allow(NewItemButton, access.Allows(PermissionNames.CafeteriaItems));
+        Allow(EditButton, access.Allows(PermissionNames.CafeteriaItems));
+        Allow(StockInButton, access.Allows(PermissionNames.CafeteriaStock));
+        Allow(AdjustButton, access.Allows(PermissionNames.CafeteriaStock));
+    }
+
+    private void Allow(Control button, bool allowed)
+    {
+        button.IsEnabled = allowed;
+        ToolTipService.SetShowOnDisabled(button, true);
+        if (!allowed)
+        {
+            button.ToolTip = CafeteriaStationText.ActionNotAllowed.For(Context.Language);
+        }
     }
 
     public override void OnLanguageChanged()

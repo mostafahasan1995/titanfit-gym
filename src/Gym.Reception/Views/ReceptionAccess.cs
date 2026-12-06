@@ -13,38 +13,20 @@ using Gym.UI.Shell;
 namespace Gym.Reception.Views;
 
 /// <summary>
-/// The login's permissions (H2: his position's set ± his overrides; one per <see cref="PageContext"/>): from the login,
-/// read again with <c>GetMyAccessAsync</c> (this PC's copy, also offline) when a page opens and after a change on the
-/// server (the live <c>PermissionsChanged</c> or <c>SyncChanged</c>, debounced). <see cref="Changed"/> tells the pages.
-/// When they cannot be read, the last ones stay.
+/// The login's permissions for the Reception pages: the shared <see cref="StationAccess"/> of the window (one per
+/// <see cref="PageContext"/>; the sidebar hides the pages by it too), read again when a page opens and after a live change.
+/// <see cref="Changed"/> tells the pages. When they cannot be read, the last ones stay.
 /// </summary>
 internal sealed class ReceptionAccess
 {
     private static readonly ConditionalWeakTable<PageContext, ReceptionAccess> All = new();
 
-    private readonly PageContext context;
-    private readonly DispatcherTimer liveRefresh;
+    private readonly StationAccess shared;
 
-    private ReceptionAccess(PageContext context)
+    private ReceptionAccess(StationAccess shared)
     {
-        this.context = context;
-        liveRefresh = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-        liveRefresh.Tick += async (_, _) =>
-        {
-            liveRefresh.Stop();
-            await RefreshAsync(CancellationToken.None).ConfigureAwait(true);
-        };
-        var dispatcher = Dispatcher.CurrentDispatcher;
-        context.Live.SyncChanged += _ => dispatcher.InvokeAsync(() =>
-        {
-            liveRefresh.Stop();
-            liveRefresh.Start();
-        });
-        context.Live.PermissionsChanged += _ => dispatcher.InvokeAsync(() =>
-        {
-            liveRefresh.Stop();
-            liveRefresh.Start();
-        });
+        this.shared = shared;
+        shared.Changed += (_, e) => Changed?.Invoke(this, e);
     }
 
     /// <summary>Raised on the UI thread when what is allowed changed.</summary>
@@ -53,36 +35,13 @@ internal sealed class ReceptionAccess
     public static ReceptionAccess For(PageContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return All.GetValue(context, c => new ReceptionAccess(c));
+        return All.GetValue(context, c => new ReceptionAccess(StationAccess.For(c)));
     }
 
-    public bool Allows(string name) => ReceptionPermissions.Allows(context.Session.Access, name);
+    public bool Allows(string name) => shared.Allows(name);
 
     /// <summary>Reads the permissions again; raises <see cref="Changed"/> when they changed. Never throws.</summary>
-    public async Task RefreshAsync(CancellationToken ct)
-    {
-        if (context.Session.IsAdmin)
-        {
-            return;
-        }
-
-        AccessDto fresh;
-        try
-        {
-            fresh = await context.Api.GetMyAccessAsync(ct).ConfigureAwait(true);
-        }
-        catch (Exception ex) when (ex is GymApiException or HttpRequestException or TaskCanceledException or TimeoutException)
-        {
-            return; // offline or refused: keep the last ones read
-        }
-
-        var changed = !ReceptionPermissions.Same(context.Session.Access, fresh);
-        context.Session.Access = fresh;
-        if (changed)
-        {
-            Changed?.Invoke(this, EventArgs.Empty);
-        }
-    }
+    public Task RefreshAsync(CancellationToken ct) => shared.RefreshAsync(ct);
 }
 
 /// <summary>

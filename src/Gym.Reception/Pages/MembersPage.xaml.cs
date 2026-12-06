@@ -38,6 +38,9 @@ public partial class MembersPage : PageView
     private ImageSource? memberPhoto;
     private IReadOnlyList<SubscriptionDto> payments = [];
     private IReadOnlyList<CheckInResultDto> visits = [];
+    private IReadOnlyList<CustomFieldDto> customFields = [];
+    private AcceptanceStatusDto? termsStatus;
+    private bool deletedMode;
     private int total;
     private int searchVersion;
     private int detailVersion;
@@ -95,6 +98,16 @@ public partial class MembersPage : PageView
         }
 
         ApplyPermissions();
+        try
+        {
+            // H2: the manager's own member fields (this PC's copy, also offline).
+            customFields = MemberFields.Active(await Context.Api.GetCustomFieldsAsync(CustomFieldEntity.Member, ct: cancellationToken).ConfigureAwait(true));
+        }
+        catch (Exception ex) when (ex is GymApiException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            // Shown without them; they come with the next visit.
+        }
+
         await SearchAsync(cancellationToken).ConfigureAwait(true);
         if (selectedId is { } id)
         {
@@ -116,9 +129,88 @@ public partial class MembersPage : PageView
         ApplyPermissions();
     }
 
+    /// <summary>Smoke screenshots (H2): the Deleted filter with a deleted member's details (when, who, the note, Restore).</summary>
+    internal async Task ShowDeletedSampleAsync()
+    {
+        FilterDeleted.IsChecked = true;
+        deletedMode = true;
+        filter = null;
+        Search.Text = "";
+        await SearchAsync(CancellationToken.None).ConfigureAwait(true);
+        if (rows.FirstOrDefault() is { } row)
+        {
+            await LoadDetailsAsync(row.Summary.Id).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>Smoke screenshots (H2): the delete dialog with its optional note.</summary>
+    internal async Task ShowDeleteSampleAsync()
+    {
+        await SelectSampleAsync(SubscriptionStatus.Expired).ConfigureAwait(true);
+        if (member is not null)
+        {
+            _ = DeleteAsync(member, "سجل مكرر");
+        }
+    }
+
+    /// <summary>Smoke screenshots (H2): a member with custom field values, the edit dialog open.</summary>
+    internal async Task ShowFieldsSampleAsync()
+    {
+        UseAllFilter();
+        var page = await Context.Api.SearchMembersAsync(pageSize: 60).ConfigureAwait(true);
+        foreach (var pick in page.Items)
+        {
+            var loaded = await Context.Api.GetMemberAsync(pick.Id).ConfigureAwait(true);
+            if (loaded.Fields?.Any(f => f.Value is { Length: > 0 }) == true)
+            {
+                Search.Text = pick.FullName;
+                await SearchAsync(CancellationToken.None).ConfigureAwait(true);
+                await LoadDetailsAsync(pick.Id).ConfigureAwait(true);
+                break;
+            }
+        }
+
+        if (member is not null)
+        {
+            _ = EditFieldsAsync(member);
+        }
+    }
+
+    /// <summary>Smoke screenshots (H3): a member who accepted an older version; the terms step of a renewal.</summary>
+    internal async Task ShowRenewTermsSampleAsync()
+    {
+        UseAllFilter();
+        var page = await Context.Api.SearchMembersAsync(pageSize: 60).ConfigureAwait(true);
+        foreach (var pick in page.Items)
+        {
+            var status = TermsStatus.Terms(await Context.Api.GetAcceptanceStatusAsync(memberId: pick.Id).ConfigureAwait(true));
+            if (status is { Latest: not null, AcceptedCurrent: false })
+            {
+                Search.Text = pick.FullName;
+                await SearchAsync(CancellationToken.None).ConfigureAwait(true);
+                await LoadDetailsAsync(pick.Id).ConfigureAwait(true);
+                break;
+            }
+        }
+
+        if (member is not null)
+        {
+            _ = TermsDialogs.AcceptAsync(Context, member, AcceptanceContext.Renewal, termsStatus, sample: true);
+        }
+    }
+
+    /// <summary>The smoke screenshots go back to the list of all members (after the Deleted filter).</summary>
+    private void UseAllFilter()
+    {
+        deletedMode = false;
+        filter = null;
+        FilterAll.IsChecked = true;
+    }
+
     /// <summary>Smoke screenshots: a member with enrolled fingerprints (the fingerprint line in the details).</summary>
     internal async Task ShowFingerprintSampleAsync()
     {
+        UseAllFilter();
         var page = await Context.Api.SearchMembersAsync(pageSize: 60).ConfigureAwait(true);
         foreach (var pick in page.Items)
         {
@@ -145,6 +237,7 @@ public partial class MembersPage : PageView
     /// <summary>Smoke screenshots: a member who paid in Syrian pounds (the payments list shows the pounds).</summary>
     internal async Task ShowSypPaymentSampleAsync()
     {
+        UseAllFilter();
         foreach (var status in new[] { SubscriptionStatus.Active, SubscriptionStatus.ExpiringSoon, SubscriptionStatus.Expired })
         {
             var page = await Context.Api.SearchMembersAsync(status: status, pageSize: 50).ConfigureAwait(true);
@@ -174,6 +267,7 @@ public partial class MembersPage : PageView
 
     private async Task SelectSampleAsync(SubscriptionStatus status)
     {
+        UseAllFilter();
         var page = await Context.Api.SearchMembersAsync(status: status, pageSize: 50).ConfigureAwait(true);
         if ((page.Items.FirstOrDefault(m => m.PhotoUrl is not null) ?? page.Items.FirstOrDefault()) is { } pick)
         {
@@ -196,6 +290,7 @@ public partial class MembersPage : PageView
             _ when ReferenceEquals(sender, FilterExpired) => SubscriptionStatus.Expired,
             _ => null,
         };
+        deletedMode = ReferenceEquals(sender, FilterDeleted);
         if (IsLoaded)
         {
             await SearchAsync(CancellationToken.None).ConfigureAwait(true);
@@ -208,7 +303,10 @@ public partial class MembersPage : PageView
         PagedResult<MemberSummary> page;
         try
         {
-            page = await Context.Api.SearchMembersAsync(Search.Text, filter, null, 1, PageSize, ct).ConfigureAwait(true);
+            // H2: the Deleted filter lists the deleted members (hidden from the normal search).
+            page = deletedMode
+                ? await Context.Api.SearchDeletedMembersAsync(Search.Text, 1, PageSize, ct).ConfigureAwait(true)
+                : await Context.Api.SearchMembersAsync(Search.Text, filter, null, 1, PageSize, ct).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is GymApiException or System.Net.Http.HttpRequestException)
         {
@@ -227,6 +325,7 @@ public partial class MembersPage : PageView
         MembersList.ItemsSource = null;
         MembersList.ItemsSource = rows;
         NoResults.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        NoResults.Title = (deletedMode && string.IsNullOrWhiteSpace(Search.Text) ? ReceptionStationText.NoDeleted : CommonText.NoResults).For(Context.Language);
         ShowCount();
         foreach (var row in rows)
         {
@@ -288,12 +387,14 @@ public partial class MembersPage : PageView
             var loadedPayments = await paymentsTask.ConfigureAwait(true);
             var loadedVisits = await visitsTask.ConfigureAwait(true);
             var photo = await PhotoCache.GetAsync(Context.Api, loaded.PhotoUrl).ConfigureAwait(true);
+            var terms = await LoadTermsStatusAsync(id).ConfigureAwait(true);
             if (mine != detailVersion)
             {
                 return;
             }
 
             member = loaded;
+            termsStatus = terms;
             payments = loadedPayments;
             visits = loadedVisits.OrderByDescending(c => c.At).Take(30).ToList();
             memberPhoto = photo;
@@ -302,6 +403,19 @@ public partial class MembersPage : PageView
         catch (Exception ex) when (ex is GymApiException or System.Net.Http.HttpRequestException or TaskCanceledException)
         {
             ReceptionErrors.Show(Context, ex);
+        }
+    }
+
+    /// <summary>H3: the member's status with the membership terms (this PC's copy, also offline); null when not known.</summary>
+    private async Task<AcceptanceStatusDto?> LoadTermsStatusAsync(Guid id)
+    {
+        try
+        {
+            return TermsStatus.Terms(await Context.Api.GetAcceptanceStatusAsync(memberId: id).ConfigureAwait(true));
+        }
+        catch (Exception ex) when (ex is GymApiException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            return null;
         }
     }
 
@@ -321,6 +435,10 @@ public partial class MembersPage : PageView
         BidiText.SetText(DetailName, m.FullName);
         DetailIdLine.Text = Parts.IdLine(m.MemberNoText, m.Phone, language);
         DetailPill.Status = m.Membership?.Status;
+        DetailPill.Visibility = m.IsDeleted ? Visibility.Collapsed : Visibility.Visible;
+        DeletedPill.Visibility = m.IsDeleted ? Visibility.Visible : Visibility.Collapsed;
+        DeletedBanner.Visibility = m.IsDeleted ? Visibility.Visible : Visibility.Collapsed;
+        DeletedText.Text = CheckInCard.DeletedText(m.Deleted, language);
         DetailStatus.Text = BidiText.FixNumbers(ReceptionDialogs.CurrentLine(m.Membership, language), language);
         TypePill.Visibility = m.Type == MemberType.PrivateTrainer ? Visibility.Visible : Visibility.Collapsed;
         TypePill.Text = ReceptionText.TypeTrainer.For(language);
@@ -344,6 +462,23 @@ public partial class MembersPage : PageView
             AddFact(ReceptionText.TrainerFact, m.PrivateTrainerName ?? ReceptionText.NoTrainer.For(language));
         }
 
+        // H2: the manager's own member fields, after the fixed facts (the grid grows a row per four).
+        foreach (var (label, value) in MemberFields.Facts(customFields, m.Fields, language))
+        {
+            AddFact(label, value);
+        }
+
+        FactsGrid.Rows = Math.Max(2, (FactsGrid.Children.Count + 3) / 4);
+
+        // H3: the membership terms (a notice; the Terms button prints them or records an acceptance).
+        TermsText.Text = TermsStatus.Line(termsStatus, language);
+        TermsIcon.SetResourceReference(Icon.ForegroundProperty, TermsStatus.Tone(termsStatus) switch
+        {
+            PillTone.Good => "Brush.Good",
+            PillTone.Warning => "Brush.Warning",
+            _ => "Brush.TextSecondary",
+        });
+
         PaymentsGrid.ItemsSource = payments
             .OrderByDescending(p => p.CreatedAt)
             .Select(p => new PaymentRow(
@@ -363,11 +498,14 @@ public partial class MembersPage : PageView
                 CheckInCard.ShortLabel(c).For(language),
                 CheckInCard.PillToneOf(c)))
             .ToList();
+        ApplyPermissions();
     }
 
-    private void AddFact(LocalText caption, string? value, bool leftToRight = false)
+    private void AddFact(LocalText caption, string? value, bool leftToRight = false) => AddFact(caption.For(Context.Language), value, leftToRight);
+
+    private void AddFact(string caption, string? value, bool leftToRight = false)
     {
-        var fact = Parts.Fact(caption.For(Context.Language), "", out var valueText);
+        var fact = Parts.Fact(caption, "", out var valueText);
         fact.Margin = new Thickness(0, 0, 12, 10);
         if (string.IsNullOrWhiteSpace(value))
         {
@@ -445,13 +583,138 @@ public partial class MembersPage : PageView
         var renew = access.Allows(PermissionNames.MembersRenew);
         var edit = access.Allows(PermissionNames.MembersEdit);
         var qr = access.Allows(PermissionNames.MembersQr);
+        var delete = access.Allows(PermissionNames.MembersDelete);
         PageGate.ApplyAction(RenewButton, renew);
         PageGate.ApplyAction(QrButton, qr);
         PageGate.ApplyAction(PhoneButton, edit);
         PageGate.ApplyAction(PhotoButton, edit);
-        PermissionNote.Visibility = renew && edit && qr ? Visibility.Collapsed : Visibility.Visible;
+        PageGate.ApplyAction(FieldsButton, edit);
+        PageGate.ApplyAction(RestoreButton, delete);
+
+        // H2: a deleted member only shows the banner with Restore; Delete is there for a login with members.delete.
+        var deleted = member?.IsDeleted == true;
+        ActionsPanel.Visibility = deleted ? Visibility.Collapsed : Visibility.Visible;
+        TermsRow.Visibility = deleted ? Visibility.Collapsed : Visibility.Visible;
+        FieldsButton.Visibility = customFields.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        DeleteButton.Visibility = delete ? Visibility.Visible : Visibility.Collapsed;
+        PermissionNote.Visibility = renew && edit && qr || deleted ? Visibility.Collapsed : Visibility.Visible;
         ShowFingerprint();
     }
+
+    // H2: delete (soft, with an optional note) and restore; the manager's own fields. H3: the membership terms.
+
+    private async void OnDeleteClick(object sender, RoutedEventArgs e) => await RunAsync(m => DeleteAsync(m, null)).ConfigureAwait(true);
+
+    private async Task DeleteAsync(MemberDto m, string? sampleNote)
+    {
+        var language = Context.Language;
+        var note = new TextBox { Text = sampleNote ?? "", MaxLength = 500 };
+        System.Windows.Automation.AutomationProperties.SetName(note, ReceptionStationText.DeleteNote.For(language));
+        var content = new StackPanel();
+        content.Children.Add(Parts.Person(m.FullName, Parts.IdLine(m.MemberNoText, m.Phone, language), memberPhoto, ReceptionDialogs.CurrentLine(m.Membership, language)));
+        content.Children.Add(new FormField
+        {
+            Label = ReceptionStationText.DeleteNote.For(language),
+            Hint = ReceptionStationText.DeleteNoteHint.For(language),
+            Content = note,
+            Margin = new Thickness(0, 18, 0, 0),
+        });
+        MemberDto? deleted = null;
+        await Context.Ui.ShowDialogAsync(new DialogRequest
+        {
+            Title = ReceptionStationText.DeleteTitle,
+            Message = ReceptionStationText.DeleteText,
+            Content = content,
+            PrimaryText = ReceptionStationText.DeleteConfirm,
+            Tone = DialogTone.Danger,
+            Width = 560,
+            OnPrimary = async () =>
+            {
+                try
+                {
+                    deleted = await Context.Api.DeleteMemberAsync(m.Id, string.IsNullOrWhiteSpace(note.Text) ? null : note.Text.Trim()).ConfigureAwait(true);
+                    return true;
+                }
+                catch (Exception ex) when (ex is GymApiException or System.Net.Http.HttpRequestException or TaskCanceledException)
+                {
+                    ReceptionErrors.Show(Context, ex);
+                    return false;
+                }
+            },
+        }).ConfigureAwait(true);
+
+        if (deleted is not null)
+        {
+            Context.Ui.Toast(ReceptionStationText.DeletedToast.Format(Context.Language, deleted.FullName));
+            selectedId = null;
+            member = null;
+            await RefreshAsync().ConfigureAwait(true);
+        }
+    }
+
+    private async void OnRestoreClick(object sender, RoutedEventArgs e) => await RunAsync(async m =>
+    {
+        var restored = await Context.Api.RestoreMemberAsync(m.Id).ConfigureAwait(true);
+        Context.Ui.Toast(ReceptionStationText.Restored.Format(Context.Language, restored.FullName));
+
+        // Back in the normal list, still selected.
+        deletedMode = false;
+        filter = null;
+        FilterAll.IsChecked = true;
+        Search.Text = restored.FullName;
+        selectedId = restored.Id;
+        await RefreshAsync().ConfigureAwait(true);
+    }).ConfigureAwait(true);
+
+    private async void OnFieldsClick(object sender, RoutedEventArgs e) => await RunAsync(EditFieldsAsync).ConfigureAwait(true);
+
+    /// <summary>The manager's own member fields in a dialog (saved through the outbox, also offline).</summary>
+    private async Task EditFieldsAsync(MemberDto m)
+    {
+        var form = new MemberFieldsForm();
+        form.Load(customFields, m.Fields);
+        MemberDto? updated = null;
+        await Context.Ui.ShowDialogAsync(new DialogRequest
+        {
+            Title = ReceptionStationText.MoreDetails,
+            Message = ReceptionStationText.MoreDetailsHint,
+            Content = form,
+            PrimaryText = CommonText.Save,
+            Width = 620,
+            OnPrimary = async () =>
+            {
+                if (form.Read() is not { } values)
+                {
+                    return false;
+                }
+
+                try
+                {
+                    updated = await Context.Api.UpdateMemberAsync(m.Id, ReceptionDialogs.ToUpdate(m) with { Fields = values }).ConfigureAwait(true);
+                    return true;
+                }
+                catch (Exception ex) when (ex is GymApiException or System.Net.Http.HttpRequestException or TaskCanceledException)
+                {
+                    ReceptionErrors.Show(Context, ex);
+                    return false;
+                }
+            },
+        }).ConfigureAwait(true);
+
+        if (updated is not null)
+        {
+            Context.Ui.Toast(ReceptionStationText.DetailsSaved);
+            await RefreshAsync().ConfigureAwait(true);
+        }
+    }
+
+    private async void OnTermsClick(object sender, RoutedEventArgs e) => await RunAsync(async m =>
+    {
+        if (await TermsDialogs.AcceptAsync(Context, m, AcceptanceContext.Other, termsStatus).ConfigureAwait(true))
+        {
+            await RefreshAsync().ConfigureAwait(true);
+        }
+    }).ConfigureAwait(true);
 
     /// <summary>"Fingerprint: not enrolled / N fingers enrolled", Enroll (needs the reader and members.edit), Fingerprints (admin).</summary>
     private void ShowFingerprint()
@@ -645,6 +908,13 @@ public partial class MembersPage : PageView
 
         public SubscriptionStatus? Status => Summary.Membership?.Status;
 
+        /// <summary>H2: a deleted member shows the red "Deleted" pill instead of his status.</summary>
+        public Visibility StatusVisibility => Summary.IsDeleted ? Visibility.Collapsed : Visibility.Visible;
+
+        public Visibility DeletedVisibility => Summary.IsDeleted ? Visibility.Visible : Visibility.Collapsed;
+
+        public string DeletedLabel { get; private set; } = ReceptionStationText.StatusDeleted.Current;
+
         public ImageSource? Photo
         {
             get => photo;
@@ -654,7 +924,9 @@ public partial class MembersPage : PageView
         public void ApplyLanguage(AppLanguage language)
         {
             IdLine = Parts.IdLine(Summary.MemberNoText, Summary.Phone, language);
+            DeletedLabel = ReceptionStationText.StatusDeleted.For(language);
             OnPropertyChanged(nameof(NameDirection));
+            OnPropertyChanged(nameof(DeletedLabel));
         }
 
         public async Task LoadPhotoAsync(IGymApi api) => Photo = await PhotoCache.GetAsync(api, Summary.PhotoUrl).ConfigureAwait(true);

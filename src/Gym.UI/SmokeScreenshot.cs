@@ -201,6 +201,25 @@ public static class SmokeScreenshot
         await CaptureAsync("login").ConfigureAwait(true);
         _ = window.OpenServerSettingsAsync(firstRun: true);
         await CaptureAsync("server-settings").ConfigureAwait(true);
+
+        // H2 stage 2, Reception and Cafeteria: the server picker (servers found on the LAN, none found, the address typed by
+        // hand) and the login screen when the server was not found on the network (working offline goes on).
+        if (definition.OpenLocalFirst is not null)
+        {
+            SampleNetwork.Servers = SampleNetwork.Default;
+            _ = window.OpenServerPickerAsync(firstRun: true);
+            await CaptureAsync("server-picker").ConfigureAwait(true);
+            SampleNetwork.Servers = [];
+            _ = window.OpenServerPickerAsync(firstRun: false);
+            await CaptureAsync("server-picker-empty").ConfigureAwait(true);
+            _ = window.OpenServerPickerAsync(firstRun: false);
+            window.Picker?.ShowManual(true, "192.168.1.10");
+            await CaptureAsync("server-picker-manual").ConfigureAwait(true);
+            SampleNetwork.Servers = SampleNetwork.Default;
+            window.Login?.ShowServerNotFound();
+            await CaptureAsync("login-server-missing").ConfigureAwait(true);
+            window.ShowLogin(null);
+        }
         if (definition.App == GymApp.Admin)
         {
             window.Login?.ShowSetup();
@@ -226,6 +245,11 @@ public static class SmokeScreenshot
         // shift close blocked while offline, and the changes the server refused (the banner and the list). Then online again.
         if (services.SampleSync is { } sync)
         {
+            // H2 stage 2: right after the server stopped answering (a router restart) the calm "Reconnecting…" state.
+            sync.SimulateReconnecting(2);
+            var reconnectError = await shell.ShowPageAsync(definition.Pages[0]).ConfigureAwait(true);
+            await CaptureAsync("reconnecting", reconnectError).ConfigureAwait(true);
+
             sync.SimulateOffline(3);
             var offlineError = await shell.ShowPageAsync(definition.Pages[0]).ConfigureAwait(true);
             await CaptureAsync("offline", offlineError).ConfigureAwait(true);

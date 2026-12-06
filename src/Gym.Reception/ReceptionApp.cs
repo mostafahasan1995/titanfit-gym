@@ -2,6 +2,7 @@ using System.Windows;
 using Gym.Client.Sample;
 using Gym.Contracts;
 using Gym.Domain;
+using Gym.Reception.Logic;
 using Gym.Reception.Pages;
 using Gym.Reception.Views;
 using Gym.Infrastructure.Persistence;
@@ -41,6 +42,15 @@ internal static class ReceptionApp
             // H1: the staff attendance kiosk (every employee clocks in and out here, the receptionist too).
             new("staff-attendance", KioskIcons.Fingerprint, KioskText.Title, context => new StaffAttendancePage(context)),
         ],
+
+        // H2 stage 2: the sidebar shows the pages the login's permissions allow (and follows a live change); a page that is
+        // not allowed any more also says so in its place.
+        CanOpenPage = (pageId, access) => ReceptionPermissions.ForPage(pageId) is not { } name || access.Allows(name),
+
+        // H2: the sample receptionist may delete and restore members (the manager ticked it for her), so the screenshots
+        // show Delete and Restore.
+        SampleSetup = api => api.SetStaffPermissionsAsync(
+            2, new SetStaffPermissionsRequest([new PermissionOverrideDto(PermissionNames.MembersDelete, true)])),
         SmokeStates =
         [
             new("check-in-expiring", "check-in", view => ((CheckInPage)view).ShowSampleAsync(SubscriptionStatus.ExpiringSoon)),
@@ -66,6 +76,16 @@ internal static class ReceptionApp
             new("staff-attendance-unknown", "staff-attendance", view => ((StaffAttendancePage)view).ShowSampleAsync(KioskSampleState.UnknownCard)),
             new("staff-attendance-inactive", "staff-attendance", view => ((StaffAttendancePage)view).ShowSampleAsync(KioskSampleState.Inactive)),
             new("members-fingerprint", "members", view => ((MembersPage)view).ShowFingerprintSampleAsync()),
+
+            // H2 / H3 stage 2: a deleted member at the door (red card, Restore), the Deleted filter and the delete dialog,
+            // the manager's own fields, the payment method, the membership terms step (ticked, signed) at registration and
+            // at a renewal.
+            new("check-in-deleted", "check-in", view => ((CheckInPage)view).ShowDeletedSampleAsync()),
+            new("members-deleted", "members", view => ((MembersPage)view).ShowDeletedSampleAsync()),
+            new("members-delete", "members", view => ((MembersPage)view).ShowDeleteSampleAsync()),
+            new("members-fields", "members", view => ((MembersPage)view).ShowFieldsSampleAsync()),
+            new("members-renew-terms", "members", view => ((MembersPage)view).ShowRenewTermsSampleAsync()),
+            new("new-member-terms", "new-member", view => ((NewMemberPage)view).ShowTermsSampleAsync()),
 
             // The exchange rate states: the chip in the header turns amber (an older rate) or goes away (no rate). The
             // station apps show no warning banner (owner, 2026-12-01); the Admin app and the 11:00 reminder do.

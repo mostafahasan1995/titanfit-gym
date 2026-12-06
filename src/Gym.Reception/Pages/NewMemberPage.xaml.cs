@@ -14,6 +14,7 @@ using Gym.UI.Attendance;
 using Gym.UI.Controls;
 using Gym.UI.Hardware;
 using Gym.UI.Shell;
+using Gym.UI.Station;
 
 namespace Gym.Reception.Pages;
 
@@ -39,6 +40,7 @@ public partial class NewMemberPage : PageView
     private bool cameraOwned;
     private (FingerPosition Finger, FingerprintEnrollment Enrollment)? pendingFinger;
     private readonly PageGate gate;
+    private string? fieldsKey;
 
     public NewMemberPage(PageContext context)
         : base(context)
@@ -81,6 +83,7 @@ public partial class NewMemberPage : PageView
         }
 
         ShowFingerprint();
+        await LoadListsAsync(cancellationToken).ConfigureAwait(true);
         plans = await Context.Api.GetPlansAsync(ct: cancellationToken).ConfigureAwait(true);
         serviceFee = (await Context.Api.GetSettingsAsync(cancellationToken).ConfigureAwait(true)).PrivateTrainingMonthlyFee;
         selectedPlan = plans.FirstOrDefault(p => p.Id == selectedPlan?.Id) ?? plans.FirstOrDefault(p => p.Months == 1) ?? plans.FirstOrDefault();
@@ -102,9 +105,43 @@ public partial class NewMemberPage : PageView
         }
     }
 
+    /// <summary>
+    /// H2: the manager's own member fields and the payment methods (this PC's copy, also offline). The fields keep what is
+    /// typed when they did not change.
+    /// </summary>
+    private async Task LoadListsAsync(CancellationToken ct)
+    {
+        try
+        {
+            var fields = MemberFields.Active(await Context.Api.GetCustomFieldsAsync(CustomFieldEntity.Member, ct: ct).ConfigureAwait(true));
+            var ids = string.Join(",", fields.Select(f => f.Id + ":" + (int)f.Kind + ":" + f.LabelEn + ":" + f.Options.Count));
+            if (ids != fieldsKey)
+            {
+                fieldsKey = ids;
+                FieldsForm.Load(fields, FieldsForm.HasFields ? FieldsForm.Read() : null);
+            }
+
+            FieldsCard.Visibility = FieldsForm.HasFields ? Visibility.Visible : Visibility.Collapsed;
+            MethodPicker.Show(PaymentMethods.Offered(await Context.Api.GetPaymentMethodsAsync(ct: ct).ConfigureAwait(true)));
+            ShowMethod();
+        }
+        catch (Exception ex) when (ex is GymApiException or System.Net.Http.HttpRequestException)
+        {
+            // Shown without them (cash); they come with the next visit.
+        }
+    }
+
+    private void OnMethodChanged(object? sender, EventArgs e) => ShowMethod();
+
+    /// <summary>The "Payment" fact: the method chosen (cash by default).</summary>
+    private void ShowMethod() =>
+        PaymentText.Text = MethodPicker.Selected is { } method ? PaymentMethods.Name(method, Context.Language) : ReceptionText.Cash.For(Context.Language);
+
     public override void OnLanguageChanged()
     {
         phone.ApplyLanguage();
+        MethodPicker.ApplyLanguage();
+        ShowMethod();
         PhotoCamera.ApplyLanguage();
         BuildPlanChoices();
         UpdateSummary();
@@ -136,7 +173,24 @@ public partial class NewMemberPage : PageView
             BuildPlanChoices();
         }
 
+        // H2: the manager's own fields filled in, and paid by card.
+        FieldsForm.FillSample();
+        MethodPicker.Choose(1);
         UpdateSummary();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Smoke screenshots (H3): the member just saved; the membership terms step over the page, ticked and signed on the
+    /// screen (the screenshot closes it; nothing is recorded).
+    /// </summary>
+    internal Task ShowTermsSampleAsync()
+    {
+        if (saved is { } member)
+        {
+            _ = TermsDialogs.AcceptAsync(Context, member, AcceptanceContext.Registration, sample: true);
+        }
+
         return Task.CompletedTask;
     }
 
@@ -161,8 +215,8 @@ public partial class NewMemberPage : PageView
         UpdateSummary();
     }
 
-    /// <summary>Smoke screenshots: saves the filled-in sample form (creates the member in the sample data).</summary>
-    internal Task SaveSampleAsync() => SaveAsync();
+    /// <summary>Smoke screenshots: saves the filled-in sample form (creates the member in the sample data; no terms step).</summary>
+    internal Task SaveSampleAsync() => SaveAsync(askTerms: false);
 
     // ID scan
 
@@ -419,9 +473,10 @@ public partial class NewMemberPage : PageView
 
     // Save
 
-    private async void OnSaveClick(object sender, RoutedEventArgs e) => await SaveAsync().ConfigureAwait(true);
+    private async void OnSaveClick(object sender, RoutedEventArgs e) => await SaveAsync(askTerms: true).ConfigureAwait(true);
 
-    private async Task SaveAsync()
+    /// <param name="askTerms">After saving, the membership terms step (H3; never required).</param>
+    private async Task SaveAsync(bool askTerms)
     {
         var language = Context.Language;
         FirstField.Error = null;
@@ -456,6 +511,13 @@ public partial class NewMemberPage : PageView
             }
         }
 
+        // H2: the manager's own fields (optional; a value that does not fit its field is shown under it).
+        IReadOnlyList<CustomFieldValueDto>? fields = FieldsForm.HasFields ? FieldsForm.Read() : Array.Empty<CustomFieldValueDto>();
+        if (fields is null)
+        {
+            valid = false;
+        }
+
         if (!valid)
         {
             SaveError.Text = ReceptionText.FixFields.For(language);
@@ -482,7 +544,8 @@ public partial class NewMemberPage : PageView
             null,
             trainer ? MemberType.PrivateTrainer : MemberType.Regular,
             selectedPlan?.Id,
-            Payment: ExchangeRates.Current.Payment(CurrencyChoice.Currency));
+            Payment: Payment(),
+            Fields: fields is { Count: > 0 } ? fields : null);
 
         MemberDto member;
         try
@@ -518,7 +581,7 @@ public partial class NewMemberPage : PageView
         {
             try
             {
-                await Context.Api.AddPrivateServiceAsync(member.Id, plan.Months, ExchangeRates.Current.Payment(CurrencyChoice.Currency)).ConfigureAwait(true);
+                await Context.Api.AddPrivateServiceAsync(member.Id, plan.Months, Payment()).ConfigureAwait(true);
             }
             catch (Exception ex) when (ex is GymApiException or System.Net.Http.HttpRequestException or TaskCanceledException)
             {
@@ -535,7 +598,16 @@ public partial class NewMemberPage : PageView
         StopCamera();
         ShowSaved();
         Context.Ui.Toast(BidiText.FixNumbers(ReceptionText.MemberSaved.Format(language, SyncText.MemberNumberText(member.MemberNoText, language)), language));
+
+        // H3: the membership terms with the member (an "accepted" tick and an optional signature; Skip is always there).
+        if (askTerms)
+        {
+            await TermsDialogs.AcceptAsync(Context, member, AcceptanceContext.Registration).ConfigureAwait(true);
+        }
     }
+
+    /// <summary>The payment: the currency and the rate shown, and the payment method (H2).</summary>
+    private PaymentRequest Payment() => ExchangeRates.Current.Payment(CurrencyChoice.Currency) with { PaymentMethodId = MethodPicker.MethodId };
 
     private void ShowSaved()
     {
@@ -556,6 +628,7 @@ public partial class NewMemberPage : PageView
         PlanChoices.IsEnabled = false;
         ServicePanel.IsEnabled = false;
         CurrencyChoice.IsEnabled = false;
+        MethodPicker.IsEnabled = false;
         PhotoButton.IsEnabled = false;
         ShowFingerprint();
     }
@@ -586,6 +659,9 @@ public partial class NewMemberPage : PageView
         ServicePanel.IsEnabled = true;
         CurrencyChoice.IsEnabled = true;
         CurrencyChoice.Currency = Currency.Usd;
+        MethodPicker.IsEnabled = true;
+        MethodPicker.Reset();
+        FieldsForm.Clear();
         PhotoButton.IsEnabled = true;
         selectedPlan = plans.FirstOrDefault(p => p.Months == 1) ?? plans.FirstOrDefault();
         BuildPlanChoices();
