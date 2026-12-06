@@ -57,8 +57,10 @@ UninstallDisplayIcon={app}\Setup\titanfit.ico
 UninstallDisplayName=TitanFit Station
 SetupLogging=yes
 ShowLanguageDialog=yes
-CloseApplications=yes
-RestartApplications=no
+; Never let Restart Manager close programs: it closes every program that has one of our files open, also one that only
+; reads it (an antivirus, a backup or management agent; in CI the runner's own agent). close-apps.ps1 closes our own
+; apps before the files are replaced (PrepareToInstall) and waits for such readers.
+CloseApplications=no
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
@@ -143,6 +145,7 @@ Source: "{#PayloadDir}\Gym.Cafeteria.exe"; DestDir: "{app}\Cafeteria"; Component
 Source: "{#PayloadDir}\Gym.Admin.exe"; DestDir: "{app}\Admin"; Components: admin; Flags: ignoreversion sharedfile uninsnosharedfileprompt
 Source: "scripts\station-config.ps1"; DestDir: "{app}\Setup"; Flags: ignoreversion sharedfile uninsnosharedfileprompt
 Source: "scripts\station-wipe.ps1"; DestDir: "{app}\Setup"; Flags: ignoreversion
+Source: "scripts\close-apps.ps1"; Flags: dontcopy
 Source: "{#BrandDir}\titanfit.ico"; DestDir: "{app}\Setup"; Flags: ignoreversion sharedfile uninsnosharedfileprompt
 ; Microsoft Visual C++ v14 x64 runtime installer (signature checked in CI): only unpacked when it must run.
 Source: "{#PayloadDir}\vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: dontcopy
@@ -331,11 +334,26 @@ begin
   end;
 end;
 
+{ Upgrade: close the running apps this setup replaces (only ours, see close-apps.ps1). }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Files: String;
 begin
   Result := '';
   if WizardSelectedComponents(False) = '' then
+  begin
     Result := CustomMessage('NoComponent');
+    exit;
+  end;
+  Files := '';
+  if WizardIsComponentSelected('admin') then
+    Files := Files + ',Admin\Gym.Admin.exe';
+  if WizardIsComponentSelected('reception') then
+    Files := Files + ',Reception\Gym.Reception.exe';
+  if WizardIsComponentSelected('cafeteria') then
+    Files := Files + ',Cafeteria\Gym.Cafeteria.exe';
+  ExtractTemporaryFile('close-apps.ps1');
+  CloseOwnApps(Files);
 end;
 
 { The Visual C++ v14 x64 runtime in one registry view: Installed = 1 and the version from Major, Minor, Bld and Rbld

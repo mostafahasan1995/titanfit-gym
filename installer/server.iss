@@ -53,8 +53,10 @@ UninstallDisplayIcon={app}\Setup\titanfit.ico
 UninstallDisplayName=TitanFit Server
 SetupLogging=yes
 ShowLanguageDialog=yes
-CloseApplications=yes
-RestartApplications=no
+; Never let Restart Manager close programs: it closes every program that has one of our files open, also one that only
+; reads it (an antivirus, a backup or management agent; in CI the runner's own agent). close-apps.ps1 closes our own
+; apps before the files are replaced (PrepareToInstall) and waits for such readers.
+CloseApplications=no
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
@@ -161,6 +163,7 @@ Source: "{#RepoDir}\src\Gym.Api\appsettings.json"; DestDir: "{app}\Server"; Comp
 Source: "{#PayloadDir}\pgsql\*"; DestDir: "{app}\pgsql"; Components: server; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PayloadDir}\Gym.Admin.exe"; DestDir: "{app}\Admin"; Components: admin; Flags: ignoreversion sharedfile uninsnosharedfileprompt
 Source: "scripts\server-setup.ps1"; DestDir: "{app}\Setup"; Flags: ignoreversion
+Source: "scripts\close-apps.ps1"; Flags: dontcopy
 Source: "scripts\station-config.ps1"; DestDir: "{app}\Setup"; Flags: ignoreversion sharedfile uninsnosharedfileprompt
 Source: "scripts\restore-backup.ps1"; DestDir: "{app}\Setup"; Components: server; Flags: ignoreversion
 Source: "{#BrandDir}\titanfit.ico"; DestDir: "{app}\Setup"; Flags: ignoreversion sharedfile uninsnosharedfileprompt
@@ -231,14 +234,20 @@ begin
   ReadyPage := CreateOutputMsgPage(AdminPage.ID, CustomMessage('ReadyTitle'), CustomMessage('ReadyDescription'), '');
 end;
 
-{ Upgrade: stop the running services so their files can be replaced. }
+{ Upgrade: stop the running services and close our running apps (the Admin app, its kiosk and reminder) so their files can be
+  replaced. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
   ExtractTemporaryFile('server-setup.ps1');
+  ExtractTemporaryFile('close-apps.ps1');
   ServicesStopped := True;
   if RunPowerShellScript(ExpandConstant('{tmp}\server-setup.ps1'), '-Action stop') <> 0 then
-    Result := FmtMessage(CustomMessage('StopFailed'), [SetupLogPath]);
+    Result := FmtMessage(CustomMessage('StopFailed'), [SetupLogPath])
+  else if WizardIsComponentSelected('admin') then
+    CloseOwnApps('Server\Gym.Api.exe,Admin\Gym.Admin.exe')
+  else
+    CloseOwnApps('Server\Gym.Api.exe');
 end;
 
 { After the files: database, config, services, firewall; then wait for /health (all in server-setup.ps1). }

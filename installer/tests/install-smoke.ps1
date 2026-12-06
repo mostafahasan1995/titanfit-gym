@@ -17,7 +17,9 @@
        Visual C++ runtime step in its log (ran with exit code 0 / 1638 / 3010, or skipped because the installed
        runtime is at least the bundled one) and the runtime registered; the installed Reception (OpenCV, ZXing,
        QRCoder, sounds) and Cafeteria (receipt drawing, XPS print document) apps' --self-test. Then the Station setup
-       again over it (upgrade).
+       again over it (upgrade) with the Cafeteria app running: the setup closes it (close-apps.ps1, only our own apps).
+    No setup uses Windows Restart Manager (CloseApplications=no): it closed every program that had one of the files open,
+       in CI the runner's own agent right after a self-test, and the job was lost (docs/PLAN.md "Installers").
     station.json (steps 1, 2, 3, 6, 9, 11): the users signed in at the PC (Interactive) may modify it (an entry on the
        file only, owner Administrators), no station.json.tmp is left and %ProgramData%\TitanFit keeps its permissions.
        Before the Server upgrade and the Station upgrade the file is set back to how v0.5.0 left it (no Interactive
@@ -852,10 +854,18 @@ try {
     }
     Assert-True (Test-Path (Join-Path $localDir 'station.key')) 'the database key (DPAPI, this PC only) is in the local folder'
 
-    # The Station setup again over the installed one (upgrade), on a station.json as v0.5.0 left it.
+    # The Station setup again over the installed one (upgrade), on a station.json as v0.5.0 left it, with the Cafeteria
+    # app running: the setup closes our app itself (close-apps.ps1) before it replaces its file; nothing else is closed.
     Set-OldStationJsonAcl
+    $cafeteria = Start-Process -FilePath "$appDir\Cafeteria\Gym.Cafeteria.exe" -PassThru
+    Wait-Until { $cafeteria.Refresh(); $cafeteria.HasExited -or $cafeteria.MainWindowHandle -ne [IntPtr]::Zero } 60
+    Assert-True (-not $cafeteria.HasExited) "the Cafeteria app runs before the upgrade (process $($cafeteria.Id))"
     $code = Invoke-Setup $stationSetup 'station-upgrade.log' @('/COMPONENTS="reception,cafeteria"', '/SERVERURL=http://gym-server:5080')
     Assert-True ($code -eq 0) 'station setup again (upgrade) exit code 0'
+    $closeLines = @(Get-Content (Join-Path $LogDir 'station-upgrade.log') | Where-Object { $_ -match 'close-apps: ' })
+    $closeLines | ForEach-Object { Write-Host "    $_" }
+    Assert-True ($cafeteria.HasExited -and @($closeLines | Where-Object { $_ -match "close-apps: closing .*Gym\.Cafeteria\.exe \(process $($cafeteria.Id)," }).Count -eq 1) 'the upgrade closed the running Cafeteria app (close-apps.ps1)'
+    Assert-True (@($closeLines | Where-Object { $_ -match 'close-apps: ready to replace 2 file\(s\); closed 1 app\(s\)' }).Count -eq 1) 'close-apps.ps1: only our app closed, then the files were free to replace'
     Assert-True ((Get-Content -Raw $stationJson | ConvertFrom-Json).serverUrl -eq 'http://gym-server:5080') 'station.json still has the server address'
     Assert-StationJsonAcl 'the existing file, after the Station setup upgrade'
     Assert-StandardUserSaves 'after the Station setup upgrade'
@@ -1105,6 +1115,10 @@ try {
     Assert-True (-not (Test-Path "$uninstallKey\$stationAppId") -and -not (Test-Path "$appDir\Reception\Gym.Reception.exe")) 'the station is uninstalled'
     Assert-True ((Test-Path $marker) -and (Get-FileHash $stationJson).Hash -eq $stationJsonHash) 'kept: local\ (with its files) and station.json'
     Assert-ServerRunning 'after the plain station uninstall'
+
+    # Restart Manager would close any program that has one of the files open (in CI: the runner's agent): never used.
+    $rmLines = @(Get-ChildItem $LogDir -Filter *.log | Select-String -Pattern 'RestartManager' | ForEach-Object { "$($_.Filename): $($_.Line.Trim())" })
+    Assert-True ($rmLines.Count -eq 0) "no setup used Restart Manager $(if ($rmLines) { "($(@($rmLines | Select-Object -First 3) -join ' | '))" })"
 
     $standardRan = if ($script:standardSkipped) { "SKIPPED ($script:standardSkipped)" } else { 'ran' }
     Write-Host "`nInstall smoke test passed: $script:checks checks. Standard user (non-admin) save checks: $standardRan."

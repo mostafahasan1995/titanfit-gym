@@ -109,7 +109,7 @@ function Write-Diagnostics([string]$Reason) {
     Write-Section 'Application and System events (last 30 minutes)'
     foreach ($logName in 'Application', 'System') {
         Get-WinEvent -FilterHashtable @{ LogName = $logName; StartTime = (Get-Date).AddMinutes(-30) } -ErrorAction SilentlyContinue |
-            Where-Object { $_.LevelDisplayName -ne 'Information' -or $_.ProviderName -match 'PostgreSQL|TitanFit|Gym\.Api|Service Control Manager|MsiInstaller' } |
+            Where-Object { $_.LevelDisplayName -ne 'Information' -or $_.ProviderName -match 'PostgreSQL|TitanFit|Gym\.Api|Service Control Manager|MsiInstaller|RestartManager' } |
             Select-Object -First 60 |
             ForEach-Object { Write-Line $diagnostics ('{0:HH:mm:ss} {1} {2} {3}: {4}' -f $_.TimeCreated, $logName, $_.LevelDisplayName, $_.ProviderName, ($_.Message -replace '\s+', ' ')) }
     }

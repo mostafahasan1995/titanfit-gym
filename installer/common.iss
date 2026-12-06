@@ -31,6 +31,16 @@ begin
   Log(Format('PowerShell exit code: %d', [Result]));
 end;
 
+{ Before the files are replaced (PrepareToInstall): closes our own apps that run from these files and waits until other
+  programs that only read them (e.g. an antivirus scan) let go (close-apps.ps1, extracted to {tmp} first). Files:
+  comma-separated, relative to {app}. Restart Manager is never used (CloseApplications=no): it would close those other
+  programs too. A file still in use after 60 s is reported by Setup when it replaces it. }
+procedure CloseOwnApps(const Files: String);
+begin
+  if RunPowerShellScript(ExpandConstant('{tmp}\close-apps.ps1'), '-AppDir "' + ExpandConstant('{app}') + '" -Files "' + Files + '"') <> 0 then
+    Log('Some program files are still in use by another program.');
+end;
+
 { A JSON string literal. Everything outside printable ASCII is sent as \uXXXX, so the body is plain ASCII. }
 function JsonString(const Value: String): String;
 var
