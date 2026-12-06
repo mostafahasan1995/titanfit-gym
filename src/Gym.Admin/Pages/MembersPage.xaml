@@ -86,7 +86,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:MembersText.Phone}}" Width="1.32*" MinWidth="80">
+                            <DataGridTemplateColumn x:Name="PhoneColumn" Header="{ui:Loc {x:Static pages:MembersText.Phone}}" Width="1.32*" MinWidth="80">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding Phone}" Style="{DynamicResource Text.Body}" FontSize="14" Foreground="{DynamicResource Brush.TextTertiary}"

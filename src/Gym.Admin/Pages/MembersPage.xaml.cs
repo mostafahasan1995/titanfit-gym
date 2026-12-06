@@ -228,9 +228,14 @@ public partial class MembersPage : PageView
         var language = Context.Language;
 
         // English status labels are longer ("No subscription"), Arabic dates are longer ("28 تشرين الثاني 2026").
-        // Shares of the table width (with a minimum each), so the table also fits a narrow window.
-        StatusColumn.Width = new DataGridLength(language == AppLanguage.Arabic ? 1.4 : 1.78, DataGridLengthUnitType.Star);
-        EndsColumn.Width = new DataGridLength(language == AppLanguage.Arabic ? 1.72 : 1.28, DataGridLengthUnitType.Star);
+        // Shares of the table width (with a minimum each), so the table also fits a narrow window. WPF gives a star
+        // column its minimum in one pass from the first column to the last: when a later column takes its minimum, an
+        // earlier one can fall below its own and is then widened past the table (Arabic at 1366x768 125 %: 468 px of
+        // columns in a 464 px table). So at the narrowest table (464 px) every share stays above its minimum.
+        var arabic = language == AppLanguage.Arabic;
+        PhoneColumn.Width = new DataGridLength(arabic ? 1.6 : 1.32, DataGridLengthUnitType.Star);
+        StatusColumn.Width = new DataGridLength(arabic ? 2.0 : 1.78, DataGridLengthUnitType.Star);
+        EndsColumn.Width = new DataGridLength(arabic ? 1.8 : 1.28, DataGridLengthUnitType.Star);
         var rows = r.Items.Select(m => new MemberRow(
             m,
             m.FullName,
