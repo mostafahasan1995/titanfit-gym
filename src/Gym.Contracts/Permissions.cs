@@ -141,6 +141,14 @@ public static class PermissionNames
     /// <summary>The profit report.</summary>
     public const string FinanceProfit = "finance.profit";
 
+    // Documents (H3)
+
+    /// <summary>The document templates (privacy policy, company policy, member terms, contract template): view, edit, print; the document settings; everyone's acceptances.</summary>
+    public const string Documents = "documents";
+
+    /// <summary>The staff contracts: create, edit a draft, sign, renew, end, print.</summary>
+    public const string DocumentsContracts = "documents.contracts";
+
     /// <summary>The H1 Reception role's names, in the order the H1 Permissions page lists them (the compatibility endpoint).</summary>
     public static IReadOnlyList<string> Reception { get; } =
         [CheckIn, MembersView, MembersCreate, MembersRenew, MembersEdit, MembersQr, PrivateTrainers, StaffAttendance];
@@ -202,6 +210,7 @@ public static class PermissionCatalog
     public const string GroupAdmin = "admin";
     public const string GroupHr = "hr";
     public const string GroupFinance = "finance";
+    public const string GroupDocuments = "documents";
 
     public static IReadOnlyList<PermissionInfo> All { get; } =
     [
@@ -250,6 +259,9 @@ public static class PermissionCatalog
         new(PermissionNames.FinancePayroll, PermissionApp.Admin, GroupFinance, "Payroll and payslips", "كشف الرواتب وقسائم الراتب"),
         new(PermissionNames.FinanceExpenses, PermissionApp.Admin, GroupFinance, "Expenses", "المصاريف"),
         new(PermissionNames.FinanceProfit, PermissionApp.Admin, GroupFinance, "Profit", "الأرباح"),
+
+        new(PermissionNames.Documents, PermissionApp.Admin, GroupDocuments, "Documents: templates, printing, acceptances", "الوثائق: النماذج والطباعة والموافقات"),
+        new(PermissionNames.DocumentsContracts, PermissionApp.Admin, GroupDocuments, "Staff contracts", "عقود الموظفين"),
     ];
 
     public static IReadOnlyList<string> Names { get; } = All.Select(p => p.Name).ToList();

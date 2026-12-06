@@ -43,11 +43,14 @@ public static class SyncOpKinds
     /// <summary>A cafeteria shift closed on the PC (H2, also offline; <see cref="ShiftCloseOp"/>).</summary>
     public const string ShiftClose = "shift.close";
 
+    /// <summary>A member's acceptance of a document or a staff acknowledgement, recorded on a Reception PC (H3, also offline; <see cref="AcceptDocumentRequest"/> with its id).</summary>
+    public const string DocumentAccept = "document.accept";
+
     /// <summary>The scope an operation belongs to (who may send it), or null for an unknown kind.</summary>
     public static string? ScopeOf(string? kind) => kind switch
     {
         CheckIn or MemberCreate or MemberUpdate or MemberRenew or MemberQr or MemberPhoto or TrainerLink or TrainerUnlink or TrainerService
-            or AttendancePunch or MemberDelete or MemberRestore => SyncScopeNames.Reception,
+            or AttendancePunch or MemberDelete or MemberRestore or DocumentAccept => SyncScopeNames.Reception,
         SaleCreate or StockIn or StockAdjust or ShiftOpen or ShiftClose => SyncScopeNames.Cafeteria,
         _ => null,
     };

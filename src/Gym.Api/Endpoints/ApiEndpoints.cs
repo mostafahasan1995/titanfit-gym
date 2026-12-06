@@ -19,5 +19,6 @@ internal static class ApiEndpoints
         api.MapHrEndpoints();
         api.MapStockCountEndpoints();
         api.MapListEndpoints();
+        api.MapDocumentEndpoints();
     }
 }

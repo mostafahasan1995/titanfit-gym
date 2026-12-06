@@ -416,6 +416,231 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.ToTable("custom_field_definitions", (string)null);
                 });
 
+            modelBuilder.Entity("Gym.Domain.DocumentAcceptance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("accepted_at");
+
+                    b.Property<string>("Context")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("context");
+
+                    b.Property<bool>("HasSignature")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_signature");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("language");
+
+                    b.Property<Guid?>("MemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("member_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note");
+
+                    b.Property<int?>("RecordedById")
+                        .HasColumnType("integer")
+                        .HasColumnName("recorded_by_id");
+
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
+                    b.Property<byte[]>("Signature")
+                        .HasColumnType("bytea")
+                        .HasColumnName("signature");
+
+                    b.Property<int?>("StaffId")
+                        .HasColumnType("integer")
+                        .HasColumnName("staff_id");
+
+                    b.Property<string>("Station")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("station");
+
+                    b.Property<int>("TemplateId")
+                        .HasColumnType("integer")
+                        .HasColumnName("template_id");
+
+                    b.Property<int>("TemplateVersionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("template_version_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_acceptances");
+
+                    b.HasIndex("AcceptedAt")
+                        .HasDatabaseName("ix_document_acceptances_accepted_at");
+
+                    b.HasIndex("RecordedById")
+                        .HasDatabaseName("ix_document_acceptances_recorded_by_id");
+
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_document_acceptances_row_version");
+
+                    b.HasIndex("TemplateId")
+                        .HasDatabaseName("ix_document_acceptances_template_id");
+
+                    b.HasIndex("TemplateVersionId")
+                        .HasDatabaseName("ix_document_acceptances_template_version_id");
+
+                    b.HasIndex("MemberId", "TemplateId")
+                        .HasDatabaseName("ix_document_acceptances_member_id_template_id");
+
+                    b.HasIndex("StaffId", "TemplateId")
+                        .HasDatabaseName("ix_document_acceptances_staff_id_template_id");
+
+                    b.ToTable("document_acceptances", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_document_acceptances_subject", "(member_id IS NULL) <> (staff_id IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("Gym.Domain.DocumentTemplate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Audience")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("audience");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("code");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("name_ar");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("name_en");
+
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_templates");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_document_templates_code");
+
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_document_templates_row_version");
+
+                    b.ToTable("document_templates", (string)null);
+                });
+
+            modelBuilder.Entity("Gym.Domain.DocumentTemplateVersion", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int?>("CreatedById")
+                        .HasColumnType("integer")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_default");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("note");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer")
+                        .HasColumnName("number");
+
+                    b.Property<long>("RowVersion")
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L)
+                        .HasColumnName("row_version");
+
+                    b.Property<string>("SectionsAr")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sections_ar");
+
+                    b.Property<string>("SectionsEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sections_en");
+
+                    b.Property<int>("TemplateId")
+                        .HasColumnType("integer")
+                        .HasColumnName("template_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_template_versions");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_document_template_versions_created_by_id");
+
+                    b.HasIndex("RowVersion")
+                        .HasDatabaseName("ix_document_template_versions_row_version");
+
+                    b.HasIndex("TemplateId", "Number")
+                        .IsUnique()
+                        .HasDatabaseName("ux_document_template_versions_number");
+
+                    b.ToTable("document_template_versions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_document_template_versions_number", "number >= 1");
+                        });
+                });
+
             modelBuilder.Entity("Gym.Domain.ExchangeRate", b =>
                 {
                     b.Property<int>("Id")
@@ -678,6 +903,17 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("id");
 
+                    b.Property<string>("Address")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("address");
+
+                    b.Property<int>("ContractNoticeDays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(30)
+                        .HasColumnName("contract_notice_days");
+
                     b.Property<int>("ExpiringSoonDays")
                         .HasColumnType("integer")
                         .HasColumnName("expiring_soon_days");
@@ -706,10 +942,30 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("Usd")
                         .HasColumnName("input_currency");
 
+                    b.Property<string>("LegalName")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("legal_name");
+
+                    b.Property<string>("ManagerName")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("manager_name");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("phone");
+
                     b.Property<decimal>("PrivateTrainingMonthlyFee")
                         .HasPrecision(14, 2)
                         .HasColumnType("numeric(14,2)")
                         .HasColumnName("private_training_monthly_fee");
+
+                    b.Property<string>("RegistrationNo")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("registration_no");
 
                     b.Property<long>("RowVersion")
                         .ValueGeneratedOnAddOrUpdate()
@@ -756,6 +1012,7 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         new
                         {
                             Id = 1,
+                            ContractNoticeDays = 30,
                             ExpiringSoonDays = 3,
                             GymClosesAt = new TimeOnly(23, 0, 0),
                             GymName = "TitanFit",
@@ -2544,6 +2801,190 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.ToTable("staff_cards", (string)null);
                 });
 
+            modelBuilder.Entity("Gym.Domain.StaffContract", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("CreatedById")
+                        .HasColumnType("integer")
+                        .HasColumnName("created_by_id");
+
+                    b.Property<byte[]>("EmployeeSignature")
+                        .HasColumnType("bytea")
+                        .HasColumnName("employee_signature");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
+                    b.Property<string>("ExtraAr")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("extra_ar");
+
+                    b.Property<string>("ExtraEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("extra_en");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("language");
+
+                    b.Property<byte[]>("ManagerSignature")
+                        .HasColumnType("bytea")
+                        .HasColumnName("manager_signature");
+
+                    b.Property<int>("Months")
+                        .HasColumnType("integer")
+                        .HasColumnName("months");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Overrides")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("overrides");
+
+                    b.Property<int?>("PreviousContractId")
+                        .HasColumnType("integer")
+                        .HasColumnName("previous_contract_id");
+
+                    b.Property<int>("ProbationMonths")
+                        .HasColumnType("integer")
+                        .HasColumnName("probation_months");
+
+                    b.Property<string>("RenderedAr")
+                        .HasColumnType("text")
+                        .HasColumnName("rendered_ar");
+
+                    b.Property<string>("RenderedEn")
+                        .HasColumnType("text")
+                        .HasColumnName("rendered_en");
+
+                    b.Property<string>("SectionsAr")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sections_ar");
+
+                    b.Property<string>("SectionsEn")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("sections_en");
+
+                    b.Property<string>("SignMethod")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("sign_method");
+
+                    b.Property<DateTime?>("SignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("signed_at");
+
+                    b.Property<int?>("SignedById")
+                        .HasColumnType("integer")
+                        .HasColumnName("signed_by_id");
+
+                    b.Property<DateOnly?>("SignedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("signed_on");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("snapshot");
+
+                    b.Property<int>("StaffId")
+                        .HasColumnType("integer")
+                        .HasColumnName("staff_id");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<int>("TemplateId")
+                        .HasColumnType("integer")
+                        .HasColumnName("template_id");
+
+                    b.Property<int>("TemplateVersionId")
+                        .HasColumnType("integer")
+                        .HasColumnName("template_version_id");
+
+                    b.Property<int?>("TerminatedById")
+                        .HasColumnType("integer")
+                        .HasColumnName("terminated_by_id");
+
+                    b.Property<DateOnly?>("TerminatedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("terminated_on");
+
+                    b.Property<string>("TerminationNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("termination_note");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<int?>("UpdatedById")
+                        .HasColumnType("integer")
+                        .HasColumnName("updated_by_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_staff_contracts");
+
+                    b.HasIndex("CreatedById")
+                        .HasDatabaseName("ix_staff_contracts_created_by_id");
+
+                    b.HasIndex("EndDate")
+                        .HasDatabaseName("ix_staff_contracts_end_date");
+
+                    b.HasIndex("PreviousContractId")
+                        .HasDatabaseName("ix_staff_contracts_previous_contract_id");
+
+                    b.HasIndex("SignedById")
+                        .HasDatabaseName("ix_staff_contracts_signed_by_id");
+
+                    b.HasIndex("StaffId")
+                        .HasDatabaseName("ix_staff_contracts_staff_id");
+
+                    b.HasIndex("TemplateId")
+                        .HasDatabaseName("ix_staff_contracts_template_id");
+
+                    b.HasIndex("TemplateVersionId")
+                        .HasDatabaseName("ix_staff_contracts_template_version_id");
+
+                    b.HasIndex("TerminatedById")
+                        .HasDatabaseName("ix_staff_contracts_terminated_by_id");
+
+                    b.HasIndex("UpdatedById")
+                        .HasDatabaseName("ix_staff_contracts_updated_by_id");
+
+                    b.ToTable("staff_contracts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_staff_contracts_dates", "end_date >= start_date");
+
+                            t.HasCheckConstraint("ck_staff_contracts_months", "months >= 1");
+
+                            t.HasCheckConstraint("ck_staff_contracts_probation", "probation_months >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Gym.Domain.StaffFieldValue", b =>
                 {
                     b.Property<int>("Id")
@@ -3590,6 +4031,57 @@ namespace Gym.Infrastructure.Persistence.Migrations
                     b.Navigation("ChangedBy");
                 });
 
+            modelBuilder.Entity("Gym.Domain.DocumentAcceptance", b =>
+                {
+                    b.HasOne("Gym.Domain.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_document_acceptances_members_member_id");
+
+                    b.HasOne("Gym.Domain.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_document_acceptances_staff_recorded_by_id");
+
+                    b.HasOne("Gym.Domain.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("StaffId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_document_acceptances_staff_staff_id");
+
+                    b.HasOne("Gym.Domain.DocumentTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_acceptances_document_templates_template_id");
+
+                    b.HasOne("Gym.Domain.DocumentTemplateVersion", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_acceptances_document_template_versions_template_ve");
+                });
+
+            modelBuilder.Entity("Gym.Domain.DocumentTemplateVersion", b =>
+                {
+                    b.HasOne("Gym.Domain.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_document_template_versions_staff_created_by_id");
+
+                    b.HasOne("Gym.Domain.DocumentTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_template_versions_document_templates_template_id");
+                });
+
             modelBuilder.Entity("Gym.Domain.ExchangeRate", b =>
                 {
                     b.HasOne("Gym.Domain.StaffMember", "EnteredBy")
@@ -4011,6 +4503,61 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_staff_cards_staff_id");
+                });
+
+            modelBuilder.Entity("Gym.Domain.StaffContract", b =>
+                {
+                    b.HasOne("Gym.Domain.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_staff_contracts_staff_created_by_id");
+
+                    b.HasOne("Gym.Domain.StaffContract", null)
+                        .WithMany()
+                        .HasForeignKey("PreviousContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_staff_contracts_staff_contracts_previous_contract_id");
+
+                    b.HasOne("Gym.Domain.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("SignedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_staff_contracts_staff_signed_by_id");
+
+                    b.HasOne("Gym.Domain.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("StaffId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_staff_contracts_staff_staff_id");
+
+                    b.HasOne("Gym.Domain.DocumentTemplate", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_staff_contracts_document_templates_template_id");
+
+                    b.HasOne("Gym.Domain.DocumentTemplateVersion", null)
+                        .WithMany()
+                        .HasForeignKey("TemplateVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_staff_contracts_document_template_versions_template_version");
+
+                    b.HasOne("Gym.Domain.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("TerminatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_staff_contracts_staff_terminated_by_id");
+
+                    b.HasOne("Gym.Domain.StaffMember", null)
+                        .WithMany()
+                        .HasForeignKey("UpdatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_staff_contracts_staff_updated_by_id");
                 });
 
             modelBuilder.Entity("Gym.Domain.StaffFieldValue", b =>

@@ -138,6 +138,10 @@ internal static class LocalOperations
                 return await shifts.CloseAsync(id, close.Close, entry.StaffId, isAdmin: true, new ShiftCloseOptions(entry.Offline, null), ct);
             }
 
+            case SyncOpKinds.DocumentAccept:
+                // H3: recorded here at once (also offline) with the station's id; the server records the same id when it arrives.
+                return await new DocumentService(db, clock).AcceptAsync(Read<AcceptDocumentRequest>(payload), entry.StaffId, null, ct);
+
             default:
                 throw new DomainException("invalid_operation", $"Unknown operation '{entry.Kind}'.");
         }

@@ -31,6 +31,7 @@ public sealed class DatabaseInitializer(GymDbContext db, FingerprintCipher? ciph
 
         await SeedHrAsync(ct);
         await Gym.Infrastructure.Services.ListSeeds.SeedAsync(db, ct);
+        await Gym.Infrastructure.Services.DocumentSeeds.SeedAsync(db, DateTime.UtcNow, ct);
 
         // The database's identity for the stations' copies (a restore gives it a new one: restore-backup.ps1).
         if (!await db.SyncMeta.AnyAsync(ct))

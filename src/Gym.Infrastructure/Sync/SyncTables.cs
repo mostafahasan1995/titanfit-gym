@@ -40,12 +40,19 @@ public static class SyncTables
         new SyncTable<PaymentMethod>("payment_methods", ModelScope.Reception, ModelScope.Cafeteria),
         new SyncTable<CustomFieldDefinition>("custom_field_definitions", ModelScope.Reception, ModelScope.Cafeteria),
         new SyncTable<MemberFieldValue>("member_field_values", ModelScope.Reception),
+        new SyncTable<DocumentTemplate>("document_templates", ModelScope.Reception),
+        new SyncTable<DocumentTemplateVersion>("document_template_versions", ModelScope.Reception),
+        new SyncTable<DocumentAcceptance>("document_acceptances", ModelScope.Reception),
     ];
 
-    /// <summary>Columns never sent to a station: they stay empty there (a station never holds password hashes).</summary>
+    /// <summary>
+    /// Columns never sent to a station: they stay empty there (a station never holds password hashes; H3: nor the
+    /// acceptances' signature images, <c>has_signature</c> tells there is one).
+    /// </summary>
     public static IReadOnlySet<(string Table, string Column)> Redacted { get; } = new HashSet<(string, string)>
     {
         ("staff", "password_hash"),
+        ("document_acceptances", "signature"),
     };
 
     /// <summary>
