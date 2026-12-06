@@ -32,9 +32,9 @@ begin
 end;
 
 { Before the files are replaced (PrepareToInstall): closes our own apps that run from these files and waits until other
-  programs that only read them (e.g. an antivirus scan) let go (close-apps.ps1, extracted to {tmp} first). Files:
-  comma-separated, relative to {app}. Restart Manager is never used (CloseApplications=no): it would close those other
-  programs too. A file still in use after 60 s is reported by Setup when it replaces it. }
+  programs that only read them (e.g. an antivirus scan) let go (close-apps.ps1, extracted to the temporary folder
+  first). Files: comma-separated, relative to the install folder. Restart Manager is never used (CloseApplications=no):
+  it would close those other programs too. A file still in use after 60 s is reported by Setup when it replaces it. }
 procedure CloseOwnApps(const Files: String);
 begin
   if RunPowerShellScript(ExpandConstant('{tmp}\close-apps.ps1'), '-AppDir "' + ExpandConstant('{app}') + '" -Files "' + Files + '"') <> 0 then
