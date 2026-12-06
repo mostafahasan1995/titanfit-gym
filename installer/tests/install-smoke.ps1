@@ -72,19 +72,30 @@ $runKey = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
 $standardUser = 'titanfit-smoke'
 $standardPassword = 'Tf9!' + [guid]::NewGuid().ToString('N').Substring(0, 10)   # 14 characters: net user asks nothing
 $script:checks = 0
+$script:started = Get-Date
+$progressFile = Join-Path $LogDir 'progress.txt'   # the last step and check, for the CI watchdog (smoke-watchdog.ps1)
 
-function Write-Step([string]$Text) { Write-Host "`n=== $Text" }
+function Get-Stamp { '{0:HH:mm:ss} +{1:mm\:ss}' -f (Get-Date), ((Get-Date) - $script:started) }
+
+function Add-ProgressLine([string]$Text) { Add-Content -LiteralPath $progressFile -Value "$(Get-Stamp) $Text" -Encoding utf8 }
+
+function Write-Step([string]$Text) {
+    Write-Host "`n=== [$(Get-Stamp)] $Text"
+    Add-ProgressLine "=== $Text"
+}
 
 function Assert-True([bool]$Condition, [string]$Message) {
     if (-not $Condition) { throw "FAILED: $Message" }
     $script:checks++
     Write-Host "  ok  $Message"
+    Add-ProgressLine "ok $Message"
 }
 
 function Invoke-Setup([string]$Exe, [string]$LogName, [string[]]$Arguments = @()) {
     $log = Join-Path $LogDir $LogName
     $all = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"") + $Arguments
-    Write-Host "  > $(Split-Path -Leaf $Exe) $($all -join ' ')"
+    Write-Host "  > [$(Get-Stamp)] $(Split-Path -Leaf $Exe) $($all -join ' ')"
+    Add-ProgressLine "> $(Split-Path -Leaf $Exe) $($all -join ' ')"
     $started = Get-Date
     $process = Start-Process -FilePath $Exe -ArgumentList $all -Wait -PassThru
     Write-Host ("    exit code {0} after {1:N0} s" -f $process.ExitCode, ((Get-Date) - $started).TotalSeconds)
@@ -199,6 +210,7 @@ function Get-AppConnection {
 }
 
 function Invoke-Pg([string]$Tool, [string[]]$Arguments) {
+    Add-ProgressLine "> $Tool $($Arguments -join ' ')"
     $connection = Get-AppConnection
     $env:PGPASSWORD = $connection.Password
     try {
@@ -274,6 +286,7 @@ function Assert-Login([string]$When) {
 
 # Runs an installed app with --self-test (no window, camera or printer): exit code 0, every expected check passed.
 function Assert-SelfTest([string]$Exe, [string[]]$Expected) {
+    Add-ProgressLine "> $Exe --self-test"
     $name = [IO.Path]::GetFileNameWithoutExtension($Exe)
     $out = Join-Path $LogDir "$name-self-test.txt"
     $process = Start-Process -FilePath $Exe -ArgumentList '--self-test' -NoNewWindow -PassThru `
@@ -734,6 +747,7 @@ try {
     $marker = Send-Json '/api/plans' @{ months = 7; price = 777000; isActive = $true } $token
     Assert-True ($marker.Status -eq 201) "a plan added after the backup (HTTP $($marker.Status))"
     $restoreScript = Join-Path $appDir 'Setup\restore-backup.ps1'
+    Add-ProgressLine "> restore-backup.ps1 -Force"
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $restoreScript -BackupFile $backupFile -Force *>&1 | ForEach-Object { Write-Host "    $_" }
     Assert-True ($LASTEXITCODE -eq 0) "restore-backup.ps1 (Windows PowerShell 5.1) exit code $LASTEXITCODE"
     Assert-ServerRunning 'after the restore'
@@ -1006,6 +1020,7 @@ try {
     Assert-True ((Get-ReminderStart) -eq "`"$appDir\Admin\Gym.Admin.exe`" --rate-reminder") 'the rate reminder starts at logon again (Admin app)'
 
     # Undo: the backup taken before the wipe brings the old data back.
+    Add-ProgressLine "> restore-backup.ps1 -Force"
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $restoreScript -BackupFile $preWipeFile -Force *>&1 | ForEach-Object { Write-Host "    $_" }
     Assert-True ($LASTEXITCODE -eq 0) "restore of the pre-wipe backup: exit code $LASTEXITCODE"
     Assert-ServerRunning 'after restoring the pre-wipe backup'
@@ -1093,6 +1108,7 @@ try {
     Write-Host "`nInstall smoke test passed: $script:checks checks. Standard user (non-admin) save checks: $standardRan."
 } catch {
     Write-Host "::error::$($_.Exception.Message)"
+    Add-ProgressLine "ERROR $($_.Exception.Message)"
     Write-Host $_.ScriptStackTrace
     $exitCode = 1
 } finally {
