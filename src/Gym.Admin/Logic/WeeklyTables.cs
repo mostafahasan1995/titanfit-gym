@@ -38,10 +38,18 @@ public static class WeeklyTables
             return WeeklyText.NoChange.For(language);
         }
 
-        var amount = (change.Delta > 0m ? "+" : "") + Money.Format(currency, change.Delta, language);
-        return change.Percent is { } percent
-            ? WeeklyText.ChangeWithPercent.Format(language, amount, (percent > 0m ? "+" : "") + percent.ToString("0.#", CultureInfo.InvariantCulture))
-            : amount;
+        // In Arabic each sign stays with its number ("+$465.55", "-58.9 %"; not "$465.55+" or "58.9-"): the plus joins the
+        // amount's left-to-right run and the percent is one left-to-right value (BidiText).
+        var arabic = language == AppLanguage.Arabic;
+        var plus = change.Delta > 0m ? (arabic ? BidiText.Lrm + "+" : "+") : "";
+        var amount = plus + Money.Format(currency, change.Delta, language);
+        if (change.Percent is not { } percent)
+        {
+            return amount;
+        }
+
+        var percentText = (percent > 0m ? "+" : "") + percent.ToString("0.#", CultureInfo.InvariantCulture);
+        return WeeklyText.ChangeWithPercent.Format(language, amount, arabic ? BidiText.Ltr(percentText) : percentText);
     }
 
     /// <summary>Green when the change is good (more revenue or profit, fewer expenses), red when bad, grey when none.</summary>

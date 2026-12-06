@@ -27,7 +27,7 @@ public static class WeeklyText
 
     public static LocalText NoChange { get; } = new("no change", "دون تغيير");
 
-    public static LocalText ChangeWithPercent { get; } = new("{0} ({1} %)", "{0} ({1} %)");
+    public static LocalText ChangeWithPercent { get; } = new("{0} ({1}\u00A0%)", "{0} ({1}\u00A0%)"); // no line break before the %
 
     public static LocalText RevenueBySource { get; } = new("Revenue by source", "الإيرادات حسب المصدر");
 

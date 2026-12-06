@@ -322,9 +322,16 @@ public sealed class AdminH2LogicTests
 
         Assert.Equal(new WeekChange(10m, 10m), WeeklyTables.Change(110m, 100m));
         Assert.Equal(new WeekChange(50m, null), WeeklyTables.Change(50m, 0m));
-        Assert.Equal("+$10.00 (+10 %)", WeeklyTables.ChangeText(WeeklyTables.Change(110m, 100m), Currency.Usd, AppLanguage.English));
-        Assert.Equal("-$40.00 (-40 %)", WeeklyTables.ChangeText(WeeklyTables.Change(60m, 100m), Currency.Usd, AppLanguage.English));
+        Assert.Equal("+$10.00 (+10\u00A0%)", WeeklyTables.ChangeText(WeeklyTables.Change(110m, 100m), Currency.Usd, AppLanguage.English));
+        Assert.Equal("-$40.00 (-40\u00A0%)", WeeklyTables.ChangeText(WeeklyTables.Change(60m, 100m), Currency.Usd, AppLanguage.English));
         Assert.Equal("no change", WeeklyTables.ChangeText(WeeklyTables.Change(5m, 5m), Currency.Usd, AppLanguage.English));
+
+        // Arabic: the signs stay inside the numbers' left-to-right runs (no "$465.55+" or "58.9-" in the sentence).
+        const char lrm = '\u200E', rlm = '\u200F';
+        Assert.Equal($"{lrm}+{lrm}${lrm}465.55{rlm} ({lrm}{lrm}+{lrm}168{lrm}.{lrm}3{rlm}\u00A0%)",
+            WeeklyTables.ChangeText(WeeklyTables.Change(188.85m, -276.70m), Currency.Usd, AppLanguage.Arabic));
+        Assert.Equal($"{lrm}-${lrm}299.45{rlm} ({lrm}{lrm}-{lrm}58{lrm}.{lrm}9{rlm}\u00A0%)",
+            WeeklyTables.ChangeText(WeeklyTables.Change(208.85m, 508.30m), Currency.Usd, AppLanguage.Arabic));
         Assert.Equal(PillTone.Good, WeeklyTables.ChangeTone(-5m, higherIsBetter: false));
         Assert.Equal(PillTone.Bad, WeeklyTables.ChangeTone(-5m, higherIsBetter: true));
         Assert.Equal("+2", WeeklyTables.DifferenceText(2));
