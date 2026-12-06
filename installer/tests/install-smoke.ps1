@@ -981,7 +981,9 @@ try {
     $backupsAfter = @(Get-ChildItem $backupDir -File | Sort-Object Name | ForEach-Object { "$($_.Name) $($_.Length)" })
     Assert-True (($backupsAfter -join '|') -eq ($backupsBefore -join '|')) "kept: the backups folder and its $($backupsAfter.Count) files, unchanged"
     Assert-True (((Get-Sids $backupDir) -join ',') -eq 'S-1-5-18,S-1-5-32-544') 'the backups folder keeps its permissions (SYSTEM and Administrators)'
-    Assert-True ((Test-Path $preWipeFile) -and @(Get-ChildItem $externalBackups -File).Count -eq 1) "kept: the chosen backup folder outside the data folder ($externalBackups)"
+    $externalFiles = @(Get-ChildItem $externalBackups -File | Sort-Object Name | ForEach-Object Name)
+    $expectedFiles = @($preWipe.Body.fileName, [IO.Path]::ChangeExtension($preWipe.Body.fileName, '.key')) | Sort-Object   # H2: the dump and its key copy
+    Assert-True ((Test-Path $preWipeFile) -and ($externalFiles -join '|') -eq ($expectedFiles -join '|')) "kept: the chosen backup folder outside the data folder (${externalBackups}: $($externalFiles -join ', '))"
     foreach ($name in $stationOwned) {
         Assert-True (Test-Path (Join-Path $dataRoot $name)) "kept (the Station setup's): %ProgramData%\TitanFit\$name"
     }
