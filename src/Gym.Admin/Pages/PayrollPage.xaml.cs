@@ -82,7 +82,8 @@ public partial class PayrollPage : PageView
         }
 
         static int Parts(PayrollLineDto l) =>
-            new[] { l.Allowance, l.OvertimePay, l.Bonuses, l.Deductions, l.PenaltyDeductions, l.AbsenceDeduction, l.UnpaidLeaveDeduction }.Count(v => v != 0m);
+            new[] { l.Allowance, l.OvertimePay, l.Bonuses, l.Deductions, l.PenaltyDeductions, l.AbsenceDeduction, l.UnpaidLeaveDeduction }.Count(v => v != 0m)
+            + (l.Items?.Count ?? 0);
     }
 
     private async Task LoadSheetAsync(CancellationToken cancellationToken)
@@ -207,7 +208,8 @@ public partial class PayrollPage : PageView
             line.EmployedDays < line.DaysInMonth
                 ? PayslipText.BaseProrated.Format(language, line.EmployedDays, line.DaysInMonth, Money.Format(currency, line.MonthlySalary, language))
                 : PayslipText.BaseDetail.Format(language, Money.Format(currency, line.MonthlySalary, language)),
-            Number(line.Allowance),
+            Number(line.Allowance + line.RuleAllowances),
+            AllowanceDetail(line, currency, language),
             Number(line.OvertimePay),
             line.OvertimeMinutes > 0 ? DurationText.Format(line.OvertimeMinutes, language) : "",
             line.OvertimeMinutes > 0 ? Visibility.Visible : Visibility.Collapsed,
@@ -219,6 +221,20 @@ public partial class PayrollPage : PageView
             NumberText.Format(noticeNames.Count),
             noticeNames.Count > 0 ? Visibility.Visible : Visibility.Collapsed,
             noticeNames.Count > 0 ? string.Join(" · ", noticeNames) : null);
+    }
+
+    /// <summary>H2: the allowance column adds the recurring allowances of the pay rules; the tool tip names them.</summary>
+    private static string? AllowanceDetail(PayrollLineDto line, Currency currency, AppLanguage language)
+    {
+        var rules = PayRuleLogic.ItemsDetail(line, PayItemKind.Allowance, currency, language);
+        if (rules.Length == 0)
+        {
+            return null;
+        }
+
+        return line.Allowance != 0m
+            ? PayrollText.ColumnAllowance.For(language) + " " + Money.Format(currency, line.Allowance, language) + " · " + rules
+            : rules;
     }
 
     /// <summary>The notices of the month by staff member, each with a link to the page that fixes it.</summary>
@@ -444,6 +460,7 @@ public partial class PayrollPage : PageView
         string Base,
         string BaseDetail,
         string Allowance,
+        string? AllowanceDetail,
         string Overtime,
         string OvertimeDetail,
         Visibility OvertimeDetailVisibility,

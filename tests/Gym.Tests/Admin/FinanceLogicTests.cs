@@ -14,7 +14,8 @@ namespace Gym.Tests.Admin;
 
 /// <summary>
 /// The finance pages of the Admin app (H1): money per currency, the penalties ladder and its form, bonuses and expenses
-/// forms, the payroll sheet and its CSV, the payslip, the expense totals, the profit report and the permissions list.
+/// forms, the payroll sheet and its CSV, the payslip, the expense totals and the profit report (the H2 permissions page:
+/// <c>H2/AdminH2LogicTests</c>).
 /// </summary>
 public sealed class FinanceLogicTests
 {
@@ -255,7 +256,7 @@ public sealed class FinanceLogicTests
         Assert.Equal("payroll", document.FileKey);
         Assert.Equal("titanfit-payroll-20261101-20261130.csv", CsvExport.FileName(document));
         var table = Assert.Single(document.Tables);
-        Assert.Equal(21, table.Columns.Count);
+        Assert.Equal(23, table.Columns.Count); // H2: the recurring allowances and deductions of the pay rules
         Assert.Equal(2, table.Rows.Count);
         Assert.Contains("\"Rana, front desk\"", csv, StringComparison.Ordinal);
         Assert.Contains("سمير", Encoding.UTF8.GetString(bytes), StringComparison.Ordinal);
@@ -355,34 +356,6 @@ public sealed class FinanceLogicTests
     }
 
     [Fact]
-    public void The_permissions_list_is_receptions_grantable_names_and_nothing_of_finance()
-    {
-        Assert.Equal(PermissionNames.Reception, PermissionList.Reception.Select(p => p.Name));
-        Assert.All(PermissionList.Reception, p =>
-        {
-            Assert.True(PermissionNames.IsGrantable(StaffRole.Reception, p.Name));
-            Assert.False(string.IsNullOrWhiteSpace(p.Explanation.Ar));
-        });
-        Assert.Equal(6, PermissionList.AdminOnlyAreas.Count);
-
-        // A missing row means allowed.
-        var saved = new List<PermissionDto> { new(StaffRole.Reception, PermissionNames.MembersEdit, false, "admin", new DateTime(2026, 12, 1, 9, 0, 0, DateTimeKind.Utc)) };
-        var allowed = PermissionList.Allowed(saved);
-        Assert.False(allowed[PermissionNames.MembersEdit]);
-        Assert.True(allowed[PermissionNames.StaffAttendance]);
-        Assert.Equal(PermissionNames.MembersEdit, PermissionList.LastChange(saved)!.Name);
-        Assert.Null(PermissionList.LastChange([]));
-
-        var shown = new Dictionary<string, bool>(allowed) { [PermissionNames.CheckIn] = false };
-        Assert.True(PermissionList.HasChanges(allowed, shown));
-        Assert.False(PermissionList.HasChanges(allowed, new Dictionary<string, bool>(allowed)));
-        var request = PermissionList.Request(shown);
-        Assert.Equal(StaffRole.Reception, request.Role);
-        Assert.Equal(PermissionNames.Reception.Count, request.Permissions.Count);
-        Assert.Equal(2, request.Permissions.Count(p => !p.Allowed));
-    }
-
-    [Fact]
     public async Task The_finance_logic_reads_the_sample_data()
     {
         var api = new SampleGymApi(Today);
@@ -407,7 +380,7 @@ public sealed class FinanceLogicTests
         Assert.Contains(expenses, x => x.IsFromPayroll);
         Assert.True(ExpenseTotals.ByCategory(expenses, await api.GetExpenseCategoriesAsync(includeInactive: true)).Count >= 6);
 
-        Assert.All(PermissionList.Allowed(await api.GetPermissionsAsync()).Values, Assert.True);
+        Assert.Contains(await api.GetPositionPermissionsAsync(), p => p.IsAdministrator);
         Assert.Contains(await api.GetPenaltyOverviewAsync(), s => s.SuggestedStep == PenaltyStep.Deduction);
     }
 

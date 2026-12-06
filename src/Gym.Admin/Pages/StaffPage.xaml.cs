@@ -116,13 +116,62 @@ public static class StaffText
     public static LocalText RatingSaved { get; } = new("Rating saved.", "تم حفظ التقييم.");
 }
 
+/// <summary>The H2 strings of the Staff page: soft delete and restore, access from the position, the custom fields.</summary>
+public static class StaffH2Text
+{
+    public static LocalText ShowDeleted { get; } = new("Deleted", "المحذوفون");
+
+    public static LocalText DeletedCount { get; } = new("Deleted: {0}", "المحذوفون: {0}");
+
+    public static LocalText NoDeleted { get; } = new("No deleted staff.", "لا يوجد موظفون محذوفون.");
+
+    public static LocalText Deleted { get; } = new("Deleted", "محذوف");
+
+    public static LocalText DeleteTitle { get; } = new("Delete {0}?", "حذف {0}؟");
+
+    public static LocalText DeleteText { get; } = new(
+        "This person is hidden from the staff lists, cannot sign in, and kiosk scans are not recorded. The history stays in the reports. Restore brings the person back.",
+        "يُخفى هذا الشخص من قوائم الموظفين، ولا يستطيع تسجيل الدخول، ولا تُسجّل بصماته في جهاز الحضور. يبقى سجله في التقارير. الاستعادة تعيده.");
+
+    public static LocalText DeletedToast { get; } = new("Deleted. Restore from the Deleted list.", "تم الحذف. يمكن الاستعادة من قائمة المحذوفين.");
+
+    public static LocalText DeletedOn { get; } = new("Deleted on {0} by {1}.", "حُذف في {0} بواسطة {1}.");
+
+    public static LocalText DeletedNote { get; } = new("Note: {0}", "ملاحظة: {0}");
+
+    public static LocalText DeletedHint { get; } = new(
+        "The history stays. Restore brings this person back to the lists, still inactive (make him active with Edit).",
+        "يبقى السجل كما هو. الاستعادة تعيد هذا الشخص إلى القوائم غير فعّال (فعّله من تعديل).");
+
+    public static LocalText Restore { get; } = new("Restore", "استعادة");
+
+    public static LocalText RestoredToast { get; } = new(
+        "Restored. The person stays inactive until you make him active (Edit).", "تمت الاستعادة. يبقى غير فعّال حتى تفعّله (تعديل).");
+
+    public static LocalText FullAdministrator { get; } = new("Full administrator: everything", "مدير كامل الصلاحيات: كل شيء");
+
+    public static LocalText AccessFromPosition { get; } = new(
+        "Access: his position's permissions (Setup > Permissions)", "الصلاحيات: صلاحيات وظيفته (التهيئة > الصلاحيات)");
+
+    public static LocalText AccessNote { get; } = new(
+        "What this login may do comes from the position and the person's own changes (Setup > Permissions).",
+        "ما يستطيع هذا الحساب فعله يأتي من الوظيفة ومن التعديلات الخاصة بالشخص (التهيئة > الصلاحيات).");
+}
+
 /// <summary>
 /// Staff and ratings: the staff list with each person's position, the selected person's details, login, job and schedule
-/// (H1), pay extras, attendance card and fingerprints, and the club trainers' ratings.
+/// (H1), pay extras, attendance card and fingerprints, and the club trainers' ratings. H2: access from the position (no role
+/// picker), Delete (soft, with a note) and the Deleted filter with Restore, salaries only with finance.pay, the staff
+/// custom fields in the details and in Edit.
 /// </summary>
 public partial class StaffPage : PageView
 {
     private IReadOnlyList<EmployeeDto> employees = [];
+    private IReadOnlyList<StaffDto> deleted = [];
+    private IReadOnlyList<CustomFieldDto> fieldDefinitions = [];
+    private IReadOnlyList<CustomFieldValueDto> fieldValues = [];
+    private bool showDeleted;
+    private int? deletedId;
     private IReadOnlyList<PositionDto> positions = [];
     private IReadOnlyList<WorkShiftDto> shifts = [];
     private IReadOnlyList<RatingDto> ratings = [];
@@ -147,11 +196,18 @@ public partial class StaffPage : PageView
 
     private StaffDto? Selected => SelectedEmployee?.Staff;
 
+    private StaffDto? SelectedDeleted => deleted.FirstOrDefault(s => s.Id == deletedId);
+
+    private bool Allows(string permission) => Context.Session.Access.Allows(permission);
+
     public override async Task OnShownAsync(CancellationToken cancellationToken)
     {
         employees = await Context.Api.GetEmployeesAsync(includeInactive: true, ct: cancellationToken).ConfigureAwait(true);
         positions = await Context.Api.GetPositionsAsync(includeInactive: true, ct: cancellationToken).ConfigureAwait(true);
         shifts = await Context.Api.GetWorkShiftsAsync(includeInactive: false, ct: cancellationToken).ConfigureAwait(true);
+        deleted = await Context.Api.GetDeletedStaffAsync(cancellationToken).ConfigureAwait(true);
+        fieldDefinitions = await Context.Api.GetCustomFieldsAsync(CustomFieldEntity.Staff, includeInactive: false, ct: cancellationToken).ConfigureAwait(true);
+        deletedId = deleted.Any(s => s.Id == deletedId) ? deletedId : deleted.FirstOrDefault()?.Id;
         if (firstLoad)
         {
             firstLoad = false;
@@ -190,6 +246,14 @@ public partial class StaffPage : PageView
     private void ShowList()
     {
         var language = Context.Language;
+        InactiveBox.IsEnabled = !showDeleted;
+        AddButton.IsEnabled = !showDeleted;
+        if (showDeleted)
+        {
+            ShowDeletedList(language);
+            return;
+        }
+
         var showInactive = InactiveBox.IsChecked == true;
         CountText.Text = StaffText.CountText.Format(
             language,
@@ -217,25 +281,56 @@ public partial class StaffPage : PageView
     {
         var s = e.Staff;
         var hasLogin = s.Username is not null;
+
+        // H2: no role any more; a full administrator (the Administrator position) is marked, the others follow their position.
+        var fullAdmin = hasLogin && s.Role == StaffRole.Admin;
         return new StaffRow(
             s,
             s.FullName,
             JobOf(e, language),
             hasLogin ? s.Username! : StaffText.NoLogin.For(language),
             hasLogin ? FlowDirection.LeftToRight : language.ToFlowDirection(),
-            hasLogin ? AppRoles.RoleName(s.Role).For(language) : "",
-            hasLogin ? Visibility.Visible : Visibility.Collapsed,
+            fullAdmin ? StaffH2Text.FullAdministrator.For(language) : "",
+            fullAdmin ? Visibility.Visible : Visibility.Collapsed,
             PhoneText.Format(s.Phone),
             (s.IsActive ? AdminText.Active : AdminText.Inactive).For(language),
             s.IsActive ? PillTone.Good : PillTone.Neutral);
     }
 
+    /// <summary>H2: the deleted staff (the Deleted filter), with the red "Deleted" mark.</summary>
+    private void ShowDeletedList(AppLanguage language)
+    {
+        CountText.Text = StaffH2Text.DeletedCount.Format(language, NumberText.Format(deleted.Count));
+        var rows = deleted
+            .OrderBy(s => s.FullName, StringComparer.CurrentCulture)
+            .Select(s => new StaffRow(
+                s,
+                s.FullName,
+                positions.FirstOrDefault(p => p.Id == s.PositionId) is { } position ? HrFormat.PositionName(position, language) : JobName(s.Type).For(language),
+                s.Username ?? StaffText.NoLogin.For(language),
+                s.Username is null ? language.ToFlowDirection() : FlowDirection.LeftToRight,
+                "",
+                Visibility.Collapsed,
+                PhoneText.Format(s.Phone),
+                StaffH2Text.Deleted.For(language),
+                PillTone.Bad))
+            .ToList();
+        showing = true;
+        StaffGrid.ItemsSource = rows;
+        StaffGrid.SelectedItem = rows.FirstOrDefault(r => r.Staff.Id == deletedId);
+        showing = false;
+        ShowDetail();
+    }
+
     private async Task LoadRatingsAsync(CancellationToken cancellationToken)
     {
         var mine = ++detailVersion;
-        var person = Selected;
+        var person = showDeleted ? null : Selected;
         IReadOnlyList<RatingDto> loaded = person is { Type: StaffType.ClubTrainer }
             ? await Context.Api.GetRatingsAsync(person.Id, cancellationToken).ConfigureAwait(true)
+            : [];
+        IReadOnlyList<CustomFieldValueDto> values = person is not null && fieldDefinitions.Count > 0
+            ? await Context.Api.GetStaffFieldsAsync(person.Id, cancellationToken).ConfigureAwait(true)
             : [];
         if (mine != detailVersion)
         {
@@ -243,11 +338,19 @@ public partial class StaffPage : PageView
         }
 
         ratings = loaded;
+        fieldValues = values;
         ShowDetail();
     }
 
     private void ShowDetail()
     {
+        if (showDeleted)
+        {
+            ShowDeletedDetail();
+            return;
+        }
+
+        DeletedPanel.Visibility = Visibility.Collapsed;
         var employee = SelectedEmployee;
         NoSelection.Visibility = employee is null ? Visibility.Visible : Visibility.Collapsed;
         DetailPanel.Visibility = employee is null ? Visibility.Collapsed : Visibility.Visible;
@@ -268,7 +371,7 @@ public partial class StaffPage : PageView
         {
             DetailLogin.Text = username;
             DetailLogin.FlowDirection = FlowDirection.LeftToRight;
-            var role = AppRoles.RoleName(person.Role).For(language);
+            var role = (person.Role == StaffRole.Admin ? StaffH2Text.FullAdministrator : StaffH2Text.AccessFromPosition).For(language);
             DetailRole.Text = person.CanLogIn || !person.IsActive ? role : role + " · " + StaffText.NoPassword.For(language);
             DetailRole.Visibility = Visibility.Visible;
             ResetButton.Visibility = Visibility.Visible;
@@ -291,6 +394,8 @@ public partial class StaffPage : PageView
         DetailLastLogin.Text = person.LastLoginAt is { } at ? DateText.DateAndTime(at, language) : StaffText.Never.For(language);
 
         ShowPay(employee, language);
+        ShowFields(language);
+        DeleteButton.Visibility = Allows(PermissionNames.StaffDelete) ? Visibility.Visible : Visibility.Collapsed;
 
         CardPill.Tone = employee.HasAttendanceCard ? PillTone.Good : PillTone.Neutral;
         CardPill.Text = (employee.HasAttendanceCard ? StaffHrText.CardIssued : StaffHrText.NoCard).For(language);
@@ -319,11 +424,122 @@ public partial class StaffPage : PageView
         RatingsEmpty.Visibility = ratings.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>The salary line (from the position, read only) and the person's own extras.</summary>
+    /// <summary>The salary line (from the position, read only) and the person's own extras; hidden without finance.pay (H2).</summary>
     private void ShowPay(EmployeeDto employee, AppLanguage language)
     {
+        PaySection.Visibility = Allows(PermissionNames.FinancePay) ? Visibility.Visible : Visibility.Collapsed;
         PaySalary.Text = SalaryLine(employee, language);
         PayExtrasText.Text = ExtrasLine(employee, language);
+    }
+
+    /// <summary>H2: the staff custom fields that have a value, two by two like the facts above.</summary>
+    private void ShowFields(AppLanguage language)
+    {
+        FieldsGrid.Children.Clear();
+        FieldsGrid.RowDefinitions.Clear();
+        FieldsGrid.ColumnDefinitions.Clear();
+        var shown = CustomFieldLogic.Shown(fieldDefinitions, fieldValues, language);
+        FieldsGrid.Visibility = shown.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        FieldsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        FieldsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
+        FieldsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (var i = 0; i < shown.Count; i++)
+        {
+            if (i % 2 == 0)
+            {
+                FieldsGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            }
+
+            var label = new TextBlock { Text = CustomFieldLogic.Label(shown[i].Field, language), TextWrapping = TextWrapping.Wrap };
+            label.SetResourceReference(StyleProperty, "Text.Overline");
+            var value = new TextBlock { FontSize = 14, Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap };
+            value.SetResourceReference(StyleProperty, "Text.Body");
+            BidiText.SetText(value, shown[i].Value);
+            var cell = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+            cell.Children.Add(label);
+            cell.Children.Add(value);
+            Grid.SetRow(cell, i / 2);
+            Grid.SetColumn(cell, i % 2 == 0 ? 0 : 2);
+            FieldsGrid.Children.Add(cell);
+        }
+    }
+
+    /// <summary>H2: a deleted staff member: when and by whom, the note, Restore (with staff.delete).</summary>
+    private void ShowDeletedDetail()
+    {
+        DetailPanel.Visibility = Visibility.Collapsed;
+        var person = SelectedDeleted;
+        NoSelection.Visibility = person is null ? Visibility.Visible : Visibility.Collapsed;
+        DeletedPanel.Visibility = person is null ? Visibility.Collapsed : Visibility.Visible;
+        if (person?.Deleted is not { } info)
+        {
+            return;
+        }
+
+        var language = Context.Language;
+        BidiText.SetText(DeletedName, person.FullName);
+        DeletedPill.Text = StaffH2Text.Deleted.For(language);
+        DeletedWhen.Text = BidiText.FixNumbers(
+            StaffH2Text.DeletedOn.Format(language, DateText.DateAndTime(info.At, language), info.By ?? AdminText.Dash.For(language)), language);
+        DeletedNoteText.Text = string.IsNullOrWhiteSpace(info.Note) ? "" : StaffH2Text.DeletedNote.Format(language, info.Note);
+        DeletedNoteText.Visibility = string.IsNullOrWhiteSpace(info.Note) ? Visibility.Collapsed : Visibility.Visible;
+        RestoreButton.Visibility = Allows(PermissionNames.StaffDelete) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>H2: deletes the person (soft) with an optional note, after asking.</summary>
+    private async Task DeleteAsync(EmployeeDto employee, string? fill = null)
+    {
+        var language = Context.Language;
+        var person = employee.Staff;
+        var note = Forms.MultiLine(FinanceText.NoteOptional, fill, 300);
+        await Context.Ui.ShowDialogAsync(new DialogRequest
+        {
+            Title = Named(StaffH2Text.DeleteTitle, person.FullName),
+            Message = StaffH2Text.DeleteText,
+            Content = Forms.Stack(note.Field),
+            PrimaryText = CommonText.Delete,
+            Tone = DialogTone.Danger,
+            OnPrimary = async () =>
+            {
+                try
+                {
+                    await Context.Api.DeleteStaffAsync(person.Id, FormChecks.Optional(note.Box.Text)).ConfigureAwait(true);
+                }
+                catch (GymApiException ex)
+                {
+                    note.Field.Error = H2Errors.Describe(ex, language);
+                    return false;
+                }
+
+                Context.Ui.Toast(StaffH2Text.DeletedToast);
+                selectedId = null;
+                await ReloadAsync().ConfigureAwait(true);
+                return true;
+            },
+        }).ConfigureAwait(true);
+    }
+
+    /// <summary>H2: brings a deleted person back (still inactive) and shows him in the list.</summary>
+    private async Task RestoreAsync(StaffDto person)
+    {
+        try
+        {
+            await Context.Api.RestoreStaffAsync(person.Id).ConfigureAwait(true);
+        }
+        catch (GymApiException ex)
+        {
+            Context.Ui.Toast(H2Errors.Describe(ex, Context.Language), ToastKind.Error);
+            return;
+        }
+
+        Context.Ui.Toast(StaffH2Text.RestoredToast);
+        showDeleted = false;
+        selectedId = person.Id;
+        showing = true;
+        DeletedBox.IsChecked = false;
+        InactiveBox.IsChecked = true;
+        showing = false;
+        await ReloadAsync().ConfigureAwait(true);
     }
 
     private string SalaryLine(EmployeeDto employee, AppLanguage language)
@@ -376,9 +592,6 @@ public partial class StaffPage : PageView
         }
     }
 
-    private static List<Choice> RoleChoices(AppLanguage language) =>
-        [.. new[] { StaffRole.Reception, StaffRole.Cashier, StaffRole.Admin }.Select(r => new Choice(r, AppRoles.RoleName(r).For(language)))];
-
     private List<Choice> PositionChoices(AppLanguage language, int? current) =>
         [
             new(null, HrText.NoPosition.For(language)),
@@ -393,11 +606,6 @@ public partial class StaffPage : PageView
 
     private static List<Choice> DayOffChoices(AppLanguage language) =>
         [new(null, HrText.NoDayOff.For(language)), .. HrFormat.DaysSaturdayFirst.Select(d => new Choice(d, HrText.DayName(d).For(language)))];
-
-    private static void SelectRole(ComboBox box, StaffRole? role)
-    {
-        box.SelectedItem = role is { } value ? box.Items.OfType<Choice>().FirstOrDefault(c => Equals(c.Value, value)) : null;
-    }
 
     private static void SelectValue(ComboBox box, object? value)
     {
@@ -414,7 +622,7 @@ public partial class StaffPage : PageView
         return block;
     }
 
-    private async Task EditAsync(EmployeeDto? employee)
+    private async Task EditAsync(EmployeeDto? employee, bool fillFields = false)
     {
         var language = Context.Language;
         var person = employee?.Staff;
@@ -435,14 +643,13 @@ public partial class StaffPage : PageView
         var endedOn = Forms.Date(StaffHrText.EndedOnLabel, employee?.EndedOn);
         var canLogIn = Forms.Check(StaffText.CanLogIn, hadLogin);
         var username = Forms.Text(CommonText.Username, person?.Username, leftToRight: true, maxLength: StaffMember.UsernameMaxLength);
-        var role = Forms.Pick(StaffText.RoleLabel, RoleChoices(language), null, StaffText.RoleHint);
         PositionDto? PositionOf(object? id) => id is int value ? positions.FirstOrDefault(p => p.Id == value) : null;
         StaffType TypeFor(PositionDto? chosen) => chosen?.StaffType ?? person?.Type ?? StaffType.Other;
-        SelectRole(role.Box, person?.Role ?? StaffMember.DefaultRoleFor(TypeFor(PositionOf(employee?.PositionId))));
         var password = Forms.Password(CommonText.Password, StaffText.PasswordHint);
         var confirm = Forms.Password(CommonText.ConfirmPassword);
 
-        var loginRows = new List<UIElement> { Forms.Columns(username.Field, role.Field) };
+        // H2: no role picker; what the login may do comes from the position and the person's own changes.
+        var loginRows = new List<UIElement> { Forms.Columns(username.Field, new Border()), Forms.Note(StaffH2Text.AccessNote.For(language)) };
         if (needsPassword)
         {
             loginRows.Add(Forms.Columns(password.Field, confirm.Field));
@@ -453,25 +660,13 @@ public partial class StaffPage : PageView
         canLogIn.Checked += (_, _) => loginPanel.Visibility = Visibility.Visible;
         canLogIn.Unchecked += (_, _) => loginPanel.Visibility = Visibility.Collapsed;
 
-        // Until the admin picks a role himself, it follows the position's staff type (a club trainer has no default role).
         // The shifts offered follow the position's shift group (trainers 3, the others 2).
-        var roleChosen = person?.Role is not null;
-        var settingRole = false;
-        role.Box.SelectionChanged += (_, _) => roleChosen |= !settingRole;
         position.Box.SelectionChanged += (_, _) =>
         {
             var chosen = PositionOf(Forms.Selected<object>(position.Box));
             var keep = Forms.Selected<object>(shift.Box);
             shift.Box.ItemsSource = ShiftChoices(language, chosen?.ShiftGroup, keep as int?);
             SelectValue(shift.Box, keep);
-            if (roleChosen)
-            {
-                return;
-            }
-
-            settingRole = true;
-            SelectRole(role.Box, StaffMember.DefaultRoleFor(TypeFor(chosen)));
-            settingRole = false;
         };
         if (PositionOf(employee?.PositionId) is { } current)
         {
@@ -495,6 +690,20 @@ public partial class StaffPage : PageView
             canLogIn,
             loginPanel,
         };
+
+        // H2: the staff custom fields (always optional).
+        var fieldInputs = CustomFieldInputs.Create(fieldDefinitions, creating ? null : fieldValues, language);
+        if (!fieldInputs.IsEmpty)
+        {
+            parts.Add(Section(CustomFieldsText.Section));
+            parts.AddRange(fieldInputs.Rows());
+        }
+
+        if (fillFields && fieldInputs.IsEmpty)
+        {
+            parts.Add(Forms.Note(CustomFieldsText.OptionalNote.For(language)));
+        }
+
         if (!creating)
         {
             parts.Add(Forms.Note(StaffText.SignOutNote.For(language)));
@@ -523,11 +732,10 @@ public partial class StaffPage : PageView
                 var job = TypeFor(chosenPosition);
                 var login = canLogIn.IsChecked == true;
                 string? user = null;
-                StaffRole? chosenRole = null;
                 string? newPassword = null;
-                var ok = nameError is null && nationalError is null && endedOn.Field.Error is null;
+                var fields = fieldInputs.Read(language);
+                var ok = nameError is null && nationalError is null && endedOn.Field.Error is null && fields is not null;
                 username.Field.Error = null;
-                role.Field.Error = null;
                 password.Field.Error = null;
                 confirm.Field.Error = null;
                 if (login)
@@ -535,9 +743,7 @@ public partial class StaffPage : PageView
                     var (userValue, userError) = FormChecks.Required(username.Box.Text);
                     username.Field.Error = userError?.For(language);
                     user = userValue;
-                    chosenRole = role.Box.SelectedItem is Choice { Value: StaffRole r } ? r : null;
-                    role.Field.Error = chosenRole is null ? AdminErrors.RoleRequired.For(language) : null;
-                    ok &= userError is null && chosenRole is not null;
+                    ok &= userError is null;
                     if (needsPassword && saved?.Username is null)
                     {
                         newPassword = password.Box.Password;
@@ -564,13 +770,13 @@ public partial class StaffPage : PageView
                     if (saved is null)
                     {
                         saved = await Context.Api.CreateStaffAsync(new CreateStaffRequest(
-                            fullName, job, FormChecks.Optional(phone.Box.Text), user, newPassword, chosenRole, chosenPosition?.Id)).ConfigureAwait(true);
+                            fullName, job, FormChecks.Optional(phone.Box.Text), user, newPassword, null, chosenPosition?.Id)).ConfigureAwait(true);
                     }
                     else
                     {
                         var hadLoginBefore = saved.Username is not null;
                         saved = await Context.Api.UpdateStaffAsync(saved.Id, new UpdateStaffRequest(
-                            fullName, job, active.IsChecked == true, FormChecks.Optional(phone.Box.Text), user, chosenRole, chosenPosition?.Id)).ConfigureAwait(true);
+                            fullName, job, active.IsChecked == true, FormChecks.Optional(phone.Box.Text), user, null, chosenPosition?.Id)).ConfigureAwait(true);
                         if (login && newPassword is not null && !hadLoginBefore)
                         {
                             await Context.Api.ResetStaffPasswordAsync(saved.Id, newPassword).ConfigureAwait(true);
@@ -584,10 +790,14 @@ public partial class StaffPage : PageView
                         national,
                         hired,
                         ended)).ConfigureAwait(true);
+                    if (fields is { Count: > 0 })
+                    {
+                        await Context.Api.SetStaffFieldsAsync(saved.Id, fields).ConfigureAwait(true);
+                    }
                 }
                 catch (GymApiException ex)
                 {
-                    var message = HrErrors.Describe(ex, language);
+                    var message = ex.Code is "invalid_field_value" ? H2Errors.Describe(ex, language) : HrErrors.Describe(ex, language);
                     switch (ex.Code)
                     {
                         case "invalid_username" or "duplicate_username" or "username_required":
@@ -595,9 +805,6 @@ public partial class StaffPage : PageView
                             break;
                         case "invalid_password":
                             password.Field.Error = message;
-                            break;
-                        case "role_required":
-                            role.Field.Error = message;
                             break;
                         case "duplicate_national_no":
                             nationalNo.Field.Error = message;
@@ -942,6 +1149,62 @@ public partial class StaffPage : PageView
         }
     }
 
+    /// <summary>Smoke screenshots (H2): the Deleted filter with the deleted staff member and Restore.</summary>
+    internal async Task ShowDeletedForSmokeAsync()
+    {
+        showDeleted = true;
+        showing = true;
+        DeletedBox.IsChecked = true;
+        showing = false;
+        ShowList();
+        await LoadRatingsAsync(CancellationToken.None).ConfigureAwait(true);
+    }
+
+    /// <summary>Smoke screenshots (H2): the delete dialog of an active non-admin, with a note.</summary>
+    internal async Task DeleteForSmokeAsync()
+    {
+        await LeaveDeletedForSmokeAsync().ConfigureAwait(true);
+        await SelectForSmokeAsync(e => e.Staff.IsActive && e.Staff.Role != StaffRole.Admin && e.Staff.Type == StaffType.Other).ConfigureAwait(true);
+        if (SelectedEmployee is { } employee)
+        {
+            _ = DeleteAsync(employee, Context.Language == AppLanguage.Arabic ? "انتهى العمل باتفاق الطرفين" : "Left by mutual agreement");
+        }
+    }
+
+    /// <summary>Smoke screenshots (H2): the edit form of a person with staff custom field values.</summary>
+    internal async Task EditWithFieldsForSmokeAsync()
+    {
+        await LeaveDeletedForSmokeAsync().ConfigureAwait(true);
+        foreach (var employee in employees.Where(e => e.Staff.IsActive).OrderBy(e => e.Staff.Id))
+        {
+            if ((await Context.Api.GetStaffFieldsAsync(employee.Staff.Id).ConfigureAwait(true)).Any(v => !string.IsNullOrWhiteSpace(v.Value)))
+            {
+                await SelectForSmokeAsync(e => e.Staff.Id == employee.Staff.Id).ConfigureAwait(true);
+                break;
+            }
+        }
+
+        if (SelectedEmployee is { } selected)
+        {
+            _ = EditAsync(selected, fillFields: true);
+        }
+    }
+
+    private async Task LeaveDeletedForSmokeAsync()
+    {
+        if (!showDeleted)
+        {
+            return;
+        }
+
+        showDeleted = false;
+        showing = true;
+        DeletedBox.IsChecked = false;
+        showing = false;
+        ShowList();
+        await LoadRatingsAsync(CancellationToken.None).ConfigureAwait(true);
+    }
+
     /// <summary>Smoke screenshots: the details of a non-trainer with his position, shift and pay (e.g. a supervisor).</summary>
     internal Task ShowOtherJobForSmokeAsync() => SelectForSmokeAsync(e => e.Staff.Type == StaffType.Other && e.Pay.MonthlyAllowance > 0);
 
@@ -1094,6 +1357,13 @@ public partial class StaffPage : PageView
             return;
         }
 
+        if (showDeleted)
+        {
+            deletedId = (StaffGrid.SelectedItem as StaffRow)?.Staff.Id;
+            ShowDetail();
+            return;
+        }
+
         selectedId = (StaffGrid.SelectedItem as StaffRow)?.Staff.Id;
         try
         {
@@ -1110,6 +1380,43 @@ public partial class StaffPage : PageView
 
     private void OnInactiveChanged(object sender, RoutedEventArgs e) => ShowList();
 
+    private async void OnDeletedChanged(object sender, RoutedEventArgs e)
+    {
+        if (showing)
+        {
+            return;
+        }
+
+        showDeleted = DeletedBox.IsChecked == true;
+        try
+        {
+            ShowList();
+            await LoadRatingsAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+#pragma warning disable CA1031 // Any failure is shown as a toast; the page stays usable.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            Context.Ui.ShowError(ex);
+        }
+    }
+
+    private async void OnDeleteClick(object sender, RoutedEventArgs e)
+    {
+        if (SelectedEmployee is { } employee)
+        {
+            await DeleteAsync(employee).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnRestoreClick(object sender, RoutedEventArgs e)
+    {
+        if (SelectedDeleted is { } person)
+        {
+            await RestoreAsync(person).ConfigureAwait(true);
+        }
+    }
+
     private async void OnAddClick(object sender, RoutedEventArgs e) => await EditAsync(null).ConfigureAwait(true);
 
     private async void OnEditClick(object sender, RoutedEventArgs e)
@@ -1122,7 +1429,7 @@ public partial class StaffPage : PageView
 
     private async void OnGridDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (StaffGrid.SelectedItem is StaffRow row && employees.FirstOrDefault(x => x.Staff.Id == row.Staff.Id) is { } employee)
+        if (!showDeleted && StaffGrid.SelectedItem is StaffRow row && employees.FirstOrDefault(x => x.Staff.Id == row.Staff.Id) is { } employee)
         {
             await EditAsync(employee).ConfigureAwait(true);
         }

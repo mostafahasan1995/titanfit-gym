@@ -46,7 +46,7 @@ public static class FinanceForms
     }
 
     /// <summary>An expense: a category, a day, an amount above 0 in the input currency, an optional note.</summary>
-    public static ExpenseResult Expense(int? categoryId, DateOnly? date, string? amount, string? note, Currency currency)
+    public static ExpenseResult Expense(int? categoryId, DateOnly? date, string? amount, string? note, Currency currency, int? paymentMethodId = null)
     {
         LocalText? categoryError = categoryId is null ? AdminText.Required : null;
         LocalText? dateError = date is null ? AdminText.Required : null;
@@ -56,7 +56,7 @@ public static class FinanceForms
             return new ExpenseResult(null, categoryError, dateError, amountError);
         }
 
-        return new ExpenseResult(new SaveExpenseRequest(id, day, positive, FormChecks.Optional(note)), null, null, null);
+        return new ExpenseResult(new SaveExpenseRequest(id, day, positive, FormChecks.Optional(note), paymentMethodId), null, null, null);
     }
 
     public sealed record CategoryResult(SaveExpenseCategoryRequest? Request, LocalText? EnglishError, LocalText? ArabicError)

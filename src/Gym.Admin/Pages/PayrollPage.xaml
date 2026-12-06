@@ -135,7 +135,7 @@
                             <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PayrollText.ColumnAllowance}}" Width="*" MinWidth="64">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding Allowance}" Style="{StaticResource SheetNumber}" />
+                                        <TextBlock Text="{Binding Allowance}" ToolTip="{Binding AllowanceDetail}" Style="{StaticResource SheetNumber}" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>

@@ -98,6 +98,12 @@ public static class PayrollSheet
             parts.Add(PayrollText.DeductionUnpaid.Format(language, $"{DaysText(line.UnpaidLeaveDays, language)} {Money.Format(currency, line.UnpaidLeaveDeduction, language)}"));
         }
 
+        // H2: the recurring deductions of the pay rules, each with its type ("Social insurance 7 % $28.00").
+        foreach (var item in (line.Items ?? []).Where(i => i.Kind == PayItemKind.Deduction))
+        {
+            parts.Add(PayRuleLogic.ItemName(item, language) + " " + Money.Format(currency, item.Amount, language));
+        }
+
         return string.Join(" · ", parts);
     }
 
@@ -139,6 +145,8 @@ public static class PayrollSheet
             new(PayrollText.CsvAbsenceDeduction.For(language), ReportColumnKind.Money),
             new(PayrollText.CsvUnpaidDays.For(language), ReportColumnKind.Number),
             new(PayrollText.CsvUnpaidDeduction.For(language), ReportColumnKind.Money),
+            new(PayrollH2Text.CsvRuleAllowances.For(language), ReportColumnKind.Money),
+            new(PayrollH2Text.CsvRuleDeductions.For(language), ReportColumnKind.Money),
             new(PayrollText.TotalGross.For(language), ReportColumnKind.Money),
             new(PayrollText.CsvTotalDeductions.For(language), ReportColumnKind.Money),
             new(PayrollText.ColumnNet.For(language), ReportColumnKind.Money),
@@ -163,6 +171,8 @@ public static class PayrollSheet
             Amount(line.AbsenceDeduction),
             Number(line.UnpaidLeaveDays),
             Amount(line.UnpaidLeaveDeduction),
+            Amount(line.RuleAllowances),
+            Amount(line.RuleDeductions),
             Amount(line.Gross),
             Amount(line.TotalDeductions),
             Amount(line.Net),

@@ -235,6 +235,17 @@
                                                     Hint="{ui:Loc {x:Static pages:SettingsText.RoundingStepHint}}">
                                     <TextBox x:Name="StepBox" FlowDirection="LeftToRight" MaxLength="7" Width="160" HorizontalAlignment="Left" />
                                 </controls:FormField>
+
+                                <!-- H2: the gym's name (the network discovery answer, the documents) and the weekly report's first day. -->
+                                <controls:FormField x:Name="GymNameField" Label="{ui:Loc {x:Static pages:SettingsH2Text.GymName}}"
+                                                    Hint="{ui:Loc {x:Static pages:SettingsH2Text.GymNameHint}}">
+                                    <TextBox x:Name="GymNameBox" MaxLength="64" MinWidth="240" HorizontalAlignment="Stretch" />
+                                </controls:FormField>
+
+                                <controls:FormField x:Name="WeekField" Label="{ui:Loc {x:Static pages:SettingsH2Text.WeekStartsOn}}"
+                                                    Hint="{ui:Loc {x:Static pages:SettingsH2Text.WeekStartsOnHint}}">
+                                    <ComboBox x:Name="WeekBox" Width="220" HorizontalAlignment="Left" />
+                                </controls:FormField>
                             </controls:ResponsiveColumns>
 
                             <Border Style="{DynamicResource Card.Inset}" Margin="0,18,0,0" Padding="14,12">

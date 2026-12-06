@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using Gym.Admin.Controls;
 using Gym.Admin.Logic;
 using Gym.Client;
 using Gym.Client.Sample;
@@ -12,6 +13,21 @@ using Gym.UI.Controls;
 using Gym.UI.Shell;
 
 namespace Gym.Admin.Pages;
+
+/// <summary>The H2 settings: the gym name and the week's first day (the weekly report).</summary>
+public static class SettingsH2Text
+{
+    public static LocalText GymName { get; } = new("Gym name", "اسم النادي");
+
+    public static LocalText GymNameHint { get; } = new(
+        "Shown to the station PCs when they look for the server, and in the documents.",
+        "يظهر لأجهزة المحطات عند البحث عن الخادم، وفي الوثائق.");
+
+    public static LocalText WeekStartsOn { get; } = new("The week starts on", "يبدأ الأسبوع يوم");
+
+    public static LocalText WeekStartsOnHint { get; } = new(
+        "The first day of the weekly report's week (7 days from it).", "أول يوم في أسبوع التقرير الأسبوعي (7 أيام ابتداءً منه).");
+}
 
 public static class SettingsText
 {
@@ -304,6 +320,11 @@ public partial class SettingsPage : PageView
 
     public override void OnLanguageChanged()
     {
+        if (WeekBox.SelectedItem is Choice { Value: DayOfWeek week })
+        {
+            FillWeekBox(week);
+        }
+
         ShowCurrency();
         ShowInfo();
         ShowRulesExample();
@@ -679,9 +700,12 @@ public partial class SettingsPage : PageView
         FeeBox.Text = Money.FormatAmount(s.InputCurrency, s.PrivateTrainingMonthlyFee);
         StepBox.Text = s.SypRoundingStep.ToString(CultureInfo.InvariantCulture);
         FeeField.Label = (s.InputCurrency == Currency.Syp ? SettingsText.PrivateFeeSyp : SettingsText.PrivateFee).For(Context.Language);
+        GymNameBox.Text = s.GymName ?? "";
+        FillWeekBox(s.WeekStartsOn ?? DayOfWeek.Saturday);
         DaysField.Error = null;
         FeeField.Error = null;
         StepField.Error = null;
+        GymNameField.Error = null;
         ShowRulesExample();
     }
 
@@ -719,6 +743,15 @@ public partial class SettingsPage : PageView
         RulesExampleText.Text = BidiText.FixNumbers(text, language);
     }
 
+    /// <summary>H2: the seven days (Saturday first) in the language, the chosen one selected.</summary>
+    private void FillWeekBox(DayOfWeek selected)
+    {
+        var language = Context.Language;
+        var choices = HrFormat.DaysSaturdayFirst.Select(d => new Choice(d, HrText.DayName(d).For(language))).ToList();
+        WeekBox.ItemsSource = choices;
+        WeekBox.SelectedItem = choices.FirstOrDefault(c => Equals(c.Value, selected)) ?? choices[0];
+    }
+
     private SettingsForm.Result Validate()
     {
         var language = Context.Language;
@@ -732,7 +765,9 @@ public partial class SettingsPage : PageView
     private async void OnSaveClick(object sender, RoutedEventArgs e)
     {
         var result = Validate();
-        if (!result.IsValid)
+        var (gymName, gymNameError) = FormChecks.Required(GymNameBox.Text);
+        GymNameField.Error = gymNameError?.For(Context.Language);
+        if (!result.IsValid || gymName is null)
         {
             return;
         }
@@ -740,8 +775,13 @@ public partial class SettingsPage : PageView
         SaveButton.IsEnabled = false;
         try
         {
-            settings = await Context.Api.UpdateSettingsAsync(
-                new SettingsDto(result.ExpiringSoonDays!.Value, result.PrivateTrainingFee!.Value, result.SypRoundingStep!.Value, InputCurrency)).ConfigureAwait(true);
+            settings = await Context.Api.UpdateSettingsAsync(new SettingsDto(
+                result.ExpiringSoonDays!.Value,
+                result.PrivateTrainingFee!.Value,
+                result.SypRoundingStep!.Value,
+                InputCurrency,
+                Forms.Selected<DayOfWeek?>(WeekBox),
+                gymName)).ConfigureAwait(true);
             FillForm();
             Context.Ui.Toast(CommonText.SettingsSaved);
         }

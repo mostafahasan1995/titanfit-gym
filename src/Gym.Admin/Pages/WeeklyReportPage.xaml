@@ -1,0 +1,119 @@
+<!--
+    Weekly report (H2): a week (from the gym's first day of the week, Saturday by default; Settings > Gym rules) with the
+    week before: revenue by source (subscriptions, private training, cafeteria), expenses by category, profit, each with
+    its change, and the week's stock count differences (item, quantity, value). Previous / next week, This week, a day
+    picker; Export CSV and Print. Read only: the page scrolls as a whole below its MinHeight.
+-->
+<shell:PageView x:Class="Gym.Admin.Pages.WeeklyReportPage" MinHeight="600"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Gym.UI;assembly=Gym.UI"
+                xmlns:shell="clr-namespace:Gym.UI.Shell;assembly=Gym.UI"
+                xmlns:controls="clr-namespace:Gym.UI.Controls;assembly=Gym.UI"
+                xmlns:pages="clr-namespace:Gym.Admin.Pages">
+    <DockPanel>
+        <!-- The week and the export buttons -->
+        <Border DockPanel.Dock="Top" Style="{DynamicResource Card}" Padding="18,12" Margin="0,0,0,16">
+            <StackPanel>
+                <controls:SplitRow Gap="16">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="PreviousButton" Style="{DynamicResource Button.Icon}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.ChevronLeft}"
+                                ToolTip="{ui:Loc {x:Static pages:WeeklyText.PreviousWeek}}" Click="OnPreviousClick" />
+                        <StackPanel Margin="12,0" VerticalAlignment="Center" MinWidth="180">
+                            <TextBlock x:Name="WeekText" Style="{DynamicResource Text.Strong}" FontSize="16" TextWrapping="Wrap" TextTrimming="None" />
+                            <TextBlock x:Name="StartsText" Style="{DynamicResource Text.Caption}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" TextTrimming="None" />
+                        </StackPanel>
+                        <Button x:Name="NextButton" Style="{DynamicResource Button.Icon}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.ChevronRight}"
+                                ToolTip="{ui:Loc {x:Static pages:WeeklyText.NextWeek}}" Click="OnNextClick" />
+                    </StackPanel>
+                    <WrapPanel VerticalAlignment="Center">
+                        <Button x:Name="ThisWeekButton" Style="{DynamicResource Button.Secondary}" Margin="0,0,10,0"
+                                Content="{ui:Loc {x:Static pages:WeeklyText.ThisWeek}}" Click="OnThisWeekClick" />
+                        <DatePicker x:Name="DayPicker" Width="170" Margin="0,0,10,0" SelectedDateChanged="OnDayChanged"
+                                    ui:ThemeAssist.Placeholder="{ui:Loc {x:Static ui:CommonText.PickDate}}" />
+                        <Button Style="{DynamicResource Button.Secondary}" Margin="0,0,10,0" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Receipt}"
+                                Content="{ui:Loc {x:Static pages:ReportsText.ExportCsv}}" Click="OnExportClick" />
+                        <Button Style="{DynamicResource Button.Secondary}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Printer}"
+                                Content="{ui:Loc {x:Static pages:ReportsText.Print}}" Click="OnPrintClick" />
+                    </WrapPanel>
+                </controls:SplitRow>
+            </StackPanel>
+        </Border>
+
+        <!-- Revenue, expenses and profit of the week, each against the week before -->
+        <UniformGrid DockPanel.Dock="Top" Rows="1" Margin="-6,0,-6,16">
+            <Border Style="{DynamicResource Card.Gold}" Padding="18,12" Margin="6,0" CornerRadius="16">
+                <StackPanel>
+                    <TextBlock Style="{DynamicResource Text.Caption}" Text="{ui:Loc {x:Static pages:ProfitText.Revenue}}" />
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,6,0,0">
+                        <TextBlock x:Name="RevenueText" Style="{DynamicResource Text.Number}" FontSize="24" TextTrimming="None"
+                                   Foreground="{DynamicResource Brush.GoldText}" />
+                    </Viewbox>
+                    <TextBlock x:Name="RevenueChange" FontSize="12" FontFamily="{DynamicResource Font.Body}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+            <Border Style="{DynamicResource Card}" Padding="18,12" Margin="6,0" CornerRadius="16">
+                <StackPanel>
+                    <TextBlock Style="{DynamicResource Text.Caption}" Text="{ui:Loc {x:Static pages:ProfitText.Expenses}}" />
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,6,0,0">
+                        <TextBlock x:Name="ExpensesValue" Style="{DynamicResource Text.Number}" FontSize="24" TextTrimming="None"
+                                   Foreground="{DynamicResource Brush.Bad}" />
+                    </Viewbox>
+                    <TextBlock x:Name="ExpensesChange" FontSize="12" FontFamily="{DynamicResource Font.Body}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+            <Border x:Name="ProfitCard" Style="{DynamicResource Card}" Padding="18,12" Margin="6,0" CornerRadius="16">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <controls:Icon x:Name="ProfitIcon" Size="16" Margin="0,0,6,0" VerticalAlignment="Center" />
+                        <TextBlock x:Name="ProfitLabel" Style="{DynamicResource Text.Caption}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,6,0,0">
+                        <TextBlock x:Name="ProfitValue" Style="{DynamicResource Text.Number}" FontSize="24" TextTrimming="None" />
+                    </Viewbox>
+                    <TextBlock x:Name="ProfitChange" FontSize="12" FontFamily="{DynamicResource Font.Body}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="20" />
+                <ColumnDefinition Width="0.7*" MinWidth="250" MaxWidth="420" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Revenue by source and expenses by category, against the week before -->
+            <Border Style="{DynamicResource Card}" Padding="18,14,12,12">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Style="{DynamicResource Text.Caption}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"
+                               TextTrimming="None" Text="{ui:Loc {x:Static pages:ProfitText.ConvertedNote}}" />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <StackPanel x:Name="ComparePanel" Margin="0,0,6,0" />
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <!-- The week's stock count differences -->
+            <Border Grid.Column="2" Style="{DynamicResource Card}" Padding="20,14">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Style="{DynamicResource Text.H2}" FontSize="17" Margin="0,0,0,10" TextWrapping="Wrap" TextTrimming="None"
+                               Text="{ui:Loc {x:Static pages:WeeklyText.CountTitle}}" />
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                        <TextBlock x:Name="CountTotal" DockPanel.Dock="Right" Style="{DynamicResource Text.Strong}" FontSize="15" Margin="10,0,0,0"
+                                   Foreground="{DynamicResource Brush.Gold}" VerticalAlignment="Center" />
+                        <TextBlock Style="{DynamicResource Text.Strong}" FontSize="14" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   Text="{ui:Loc {x:Static pages:WeeklyText.CountTotal}}" />
+                    </DockPanel>
+                    <Grid>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <StackPanel x:Name="CountPanel" Margin="0,0,6,0" />
+                        </ScrollViewer>
+                        <TextBlock x:Name="CountEmpty" Style="{DynamicResource Text.Caption}" TextWrapping="Wrap" TextTrimming="None" Visibility="Collapsed"
+                                   Text="{ui:Loc {x:Static pages:WeeklyText.CountEmpty}}" />
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</shell:PageView>

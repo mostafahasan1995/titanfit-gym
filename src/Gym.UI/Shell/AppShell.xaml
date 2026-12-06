@@ -71,7 +71,8 @@
                     <ItemsControl x:Name="NavList" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel>
+                                <!-- H2: a page the login may not open is hidden. -->
+                                <StackPanel Visibility="{Binding Visibility}">
                                     <!-- The group name above the first page of a group (e.g. "HR"). -->
                                     <TextBlock Style="{DynamicResource Text.Overline}" Margin="14,12,8,6" Text="{Binding GroupLabel}"
                                                Visibility="{Binding GroupVisibility}" TextWrapping="Wrap" TextTrimming="None" />

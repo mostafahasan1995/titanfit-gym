@@ -5,8 +5,8 @@ using Gym.UI.Shell;
 namespace Gym.Admin;
 
 /// <summary>
-/// Finance (H1, Admin only): the "Finance" group of the sidebar (penalties, bonuses and deductions, payroll, expenses,
-/// profit, and the Reception permissions) and its smoke screenshot states. Spread into <see cref="AdminApp"/>.
+/// Finance (H1): the "Finance" group of the sidebar (penalties, bonuses and deductions, payroll, expenses, profit) and its
+/// smoke screenshot states. Spread into <see cref="AdminApp"/> (H2 adds the pay rules and the weekly report, AdminH2).
 /// </summary>
 internal static class AdminFinance
 {
@@ -21,7 +21,6 @@ internal static class AdminFinance
         new("payroll", FinanceIcons.Wallet, FinanceText.Payroll, context => new PayrollPage(context)) { Group = FinanceText.Group },
         new("expenses", UiIcons.Receipt, FinanceText.Expenses, context => new ExpensesPage(context)) { Group = FinanceText.Group },
         new("profit", FinanceIcons.TrendUp, FinanceText.Profit, context => new ProfitPage(context)) { Group = FinanceText.Group },
-        new("permissions", UiIcons.Lock, FinanceText.Permissions, context => new PermissionsPage(context)) { Group = FinanceText.Group },
     ];
 
     /// <summary>The finance dialogs and states, prices in dollars (before the exchange rate states).</summary>
@@ -38,7 +37,6 @@ internal static class AdminFinance
         new("expenses-add", "expenses", view => Open(((ExpensesPage)view).AddForSmoke)),
         new("expenses-categories", "expenses", view => Open(((ExpensesPage)view).CategoriesForSmoke)),
         new("profit-year", "profit", view => ((ProfitPage)view).ShowYearForSmokeAsync()),
-        new("permissions-changed", "permissions", view => Open(((PermissionsPage)view).ChangeForSmoke)),
     ];
 
     /// <summary>The finance pages with prices in Syrian pounds (after the switch to pounds).</summary>

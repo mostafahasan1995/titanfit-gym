@@ -1,7 +1,8 @@
 <!--
     Members: search (name, phone, national number, member number) and status / type filters on the left, the chosen
     member on the right: status, details, private trainer info, payments and recent check-ins. Edit changes the
-    member's data. There is no delete and no refund (docs/PLAN.md); registration and renewal are at reception.
+    member's data. There is no refund (docs/PLAN.md); registration and renewal are at reception. H2: the Deleted filter
+    (members deleted at reception) with Restore, and the members' custom fields in the details and in Edit.
 -->
 <shell:PageView x:Class="Gym.Admin.Pages.MembersPage"
                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -41,7 +42,7 @@
                 </Grid>
                 <Border DockPanel.Dock="Top" HorizontalAlignment="Left" Padding="4" CornerRadius="12" Margin="0,0,0,8"
                         Background="{DynamicResource Brush.Panel2}" BorderBrush="{DynamicResource Brush.Line}" BorderThickness="1">
-                    <StackPanel Orientation="Horizontal">
+                    <WrapPanel>
                         <RadioButton x:Name="AllButton" Style="{DynamicResource Lang.Toggle}" GroupName="MemberStatus" IsChecked="True"
                                      Content="{ui:Loc {x:Static pages:MembersText.All}}" Checked="OnFilterChanged" />
                         <RadioButton x:Name="ActiveButton" Style="{DynamicResource Lang.Toggle}" GroupName="MemberStatus" Margin="4,0,0,0"
@@ -50,7 +51,9 @@
                                      Content="{ui:Loc {x:Static ui:CommonText.StatusExpiring}}" Checked="OnFilterChanged" />
                         <RadioButton x:Name="ExpiredButton" Style="{DynamicResource Lang.Toggle}" GroupName="MemberStatus" Margin="4,0,0,0"
                                      Content="{ui:Loc {x:Static ui:CommonText.StatusExpired}}" Checked="OnFilterChanged" />
-                    </StackPanel>
+                        <RadioButton x:Name="DeletedButton" Style="{DynamicResource Lang.Toggle}" GroupName="MemberStatus" Margin="4,0,0,0"
+                                     Content="{ui:Loc {x:Static pages:MembersH2Text.Deleted}}" Checked="OnFilterChanged" />
+                    </WrapPanel>
                 </Border>
                 <DockPanel DockPanel.Dock="Bottom" Margin="4,8,0,0">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
@@ -131,6 +134,23 @@
                                 </StackPanel>
                             </StackPanel>
                         </DockPanel>
+
+                        <!-- H2: a deleted member: when, by whom, the note, and Restore (members.delete). -->
+                        <Border x:Name="DeletedBanner" Margin="0,16,0,0" Padding="14,12" CornerRadius="14" BorderThickness="1" Visibility="Collapsed"
+                                Background="{DynamicResource Brush.BadSoft}" BorderBrush="{DynamicResource Brush.BadLine}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <controls:Icon Data="{x:Static ui:UiIcons.Trash}" Size="16" Foreground="{DynamicResource Brush.Bad}" VerticalAlignment="Center" />
+                                    <TextBlock Style="{DynamicResource Text.Strong}" FontSize="14" Margin="8,0,0,0" Foreground="{DynamicResource Brush.Bad}"
+                                               VerticalAlignment="Center" Text="{ui:Loc {x:Static pages:MembersH2Text.DeletedTitle}}" />
+                                </StackPanel>
+                                <TextBlock x:Name="DeletedText" Style="{DynamicResource Text.Body}" FontSize="14" Margin="0,6,0,0" TextWrapping="Wrap" TextTrimming="None" />
+                                <TextBlock x:Name="DeletedNoteText" Style="{DynamicResource Text.Caption}" Margin="0,4,0,0" TextWrapping="Wrap" TextTrimming="None" />
+                                <Button x:Name="RestoreButton" Style="{DynamicResource Button.Primary}" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                        ui:Responsive.ScrollsWithContent="True" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Renew}"
+                                        Content="{ui:Loc {x:Static pages:MembersH2Text.Restore}}" Click="OnRestoreClick" />
+                            </StackPanel>
+                        </Border>
 
                         <Border Style="{DynamicResource Card.Inset}" Margin="0,16,0,0" Padding="14,12">
                             <DockPanel>
