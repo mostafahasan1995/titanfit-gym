@@ -48,6 +48,27 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <!-- Under the days number, inside the ring: two short lines on a short window; on a narrow one the ring is too
+             small for it and the status pill beside it says the same ("Active · 5 days left"). -->
+        <Style x:Key="Days.Caption" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="TextAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="TextTrimming" Value="None" />
+            <Setter Property="MaxWidth" Value="96" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextTertiary}" />
+            <Style.Triggers>
+                <Trigger Property="ui:Responsive.IsShort" Value="True">
+                    <Setter Property="FontSize" Value="12" />
+                    <Setter Property="MaxWidth" Value="70" />
+                </Trigger>
+                <Trigger Property="ui:Responsive.IsNarrow" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="Result.Name" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{DynamicResource Font.Heading}" />
             <Setter Property="FontWeight" Value="ExtraBold" />
@@ -166,21 +187,21 @@
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
-                            <Grid x:Name="ResultBadge" Width="48" Height="48" VerticalAlignment="Center">
+                            <Grid x:Name="ResultBadge" Grid.RowSpan="2" Width="48" Height="48" VerticalAlignment="Center">
                                 <Ellipse x:Name="BadgeGlow" Margin="-12" Opacity="0.75" IsHitTestVisible="False" />
                                 <Ellipse x:Name="BadgeFill" StrokeThickness="1.5" />
                                 <controls:Icon x:Name="ResultIcon" Size="24" StrokeThickness="2.6" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Grid>
-                            <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center">
-                                <TextBlock x:Name="ResultHeadline" FontFamily="{DynamicResource Font.Heading}" FontSize="26" FontWeight="ExtraBold"
-                                           TextWrapping="Wrap" />
-                                <TextBlock x:Name="RepeatText" Visibility="Collapsed" Margin="0,2,0,0" FontSize="15" FontWeight="SemiBold"
-                                           TextWrapping="Wrap" Foreground="{DynamicResource Brush.Warning}" />
-                            </StackPanel>
+                            <TextBlock x:Name="ResultHeadline" Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center"
+                                       FontFamily="{DynamicResource Font.Heading}" FontSize="26" FontWeight="ExtraBold" TextWrapping="Wrap" />
+                            <!-- A repeat entry: today's earlier entries, under the headline and the time (the full width). -->
+                            <TextBlock x:Name="RepeatText" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Visibility="Collapsed" Margin="14,2,0,0"
+                                       FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Warning}" />
                             <TextBlock x:Name="ResultTime" Grid.Column="2" VerticalAlignment="Center" FontSize="18" FontWeight="SemiBold"
                                        Foreground="{DynamicResource Brush.TextSecondary}" FlowDirection="LeftToRight" />
-                            <Border Grid.Row="1" Grid.ColumnSpan="3" Style="{DynamicResource Divider.Hair}" Margin="0,14,0,0" />
+                            <Border Grid.Row="2" Grid.ColumnSpan="3" Style="{DynamicResource Divider.Hair}" Margin="0,14,0,0" />
                         </Grid>
 
                         <!-- Footer: note and Renew (gold: money) -->
@@ -252,8 +273,7 @@
                                         <controls:ProgressRing x:Name="DaysRing" Thickness="10" />
                                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                             <controls:CountUpText x:Name="DaysCount" Style="{StaticResource Days.Number}" Delay="140" Duration="900" />
-                                            <TextBlock x:Name="DaysCaption" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" TextAlignment="Center"
-                                                       TextWrapping="Wrap" MaxWidth="96" TextTrimming="None" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                            <TextBlock x:Name="DaysCaption" Style="{StaticResource Days.Caption}" />
                                         </StackPanel>
                                     </Grid>
                                 </Grid>
