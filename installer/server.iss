@@ -53,8 +53,10 @@ UninstallDisplayIcon={app}\Setup\titanfit.ico
 UninstallDisplayName=TitanFit Server
 SetupLogging=yes
 ShowLanguageDialog=yes
-CloseApplications=yes
-RestartApplications=no
+; Never let Restart Manager close programs: it closes every program that has one of our files open, also one that only
+; reads it (an antivirus, a backup or management agent; in CI the runner's own agent). close-apps.ps1 closes our own
+; apps before the files are replaced (PrepareToInstall) or removed (the uninstall) and waits for such readers.
+CloseApplications=no
 
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
@@ -161,6 +163,7 @@ Source: "{#RepoDir}\src\Gym.Api\appsettings.json"; DestDir: "{app}\Server"; Comp
 Source: "{#PayloadDir}\pgsql\*"; DestDir: "{app}\pgsql"; Components: server; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#PayloadDir}\Gym.Admin.exe"; DestDir: "{app}\Admin"; Components: admin; Flags: ignoreversion sharedfile uninsnosharedfileprompt
 Source: "scripts\server-setup.ps1"; DestDir: "{app}\Setup"; Flags: ignoreversion
+Source: "scripts\close-apps.ps1"; DestDir: "{app}\Setup"; Flags: ignoreversion sharedfile uninsnosharedfileprompt
 Source: "scripts\station-config.ps1"; DestDir: "{app}\Setup"; Flags: ignoreversion sharedfile uninsnosharedfileprompt
 Source: "scripts\restore-backup.ps1"; DestDir: "{app}\Setup"; Components: server; Flags: ignoreversion
 Source: "{#BrandDir}\titanfit.ico"; DestDir: "{app}\Setup"; Flags: ignoreversion sharedfile uninsnosharedfileprompt
@@ -231,14 +234,20 @@ begin
   ReadyPage := CreateOutputMsgPage(AdminPage.ID, CustomMessage('ReadyTitle'), CustomMessage('ReadyDescription'), '');
 end;
 
-{ Upgrade: stop the running services so their files can be replaced. }
+{ Upgrade: stop the running services and close our running apps (the Admin app, its kiosk and reminder) so their files can be
+  replaced. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
   ExtractTemporaryFile('server-setup.ps1');
+  ExtractTemporaryFile('close-apps.ps1');
   ServicesStopped := True;
   if RunPowerShellScript(ExpandConstant('{tmp}\server-setup.ps1'), '-Action stop') <> 0 then
-    Result := FmtMessage(CustomMessage('StopFailed'), [SetupLogPath]);
+    Result := FmtMessage(CustomMessage('StopFailed'), [SetupLogPath])
+  else if WizardIsComponentSelected('admin') then
+    CloseOwnApps('Server\Gym.Api.exe,Admin\Gym.Admin.exe')
+  else
+    CloseOwnApps('Server\Gym.Api.exe');
 end;
 
 { After the files: database, config, services, firewall; then wait for /health (all in server-setup.ps1). }
@@ -385,7 +394,7 @@ end;
 
 { Uninstall: remove the services and the firewall rule. %ProgramData%\TitanFit (all gym data) is kept, unless the data
   is to be deleted too: then server-setup.ps1 -WipeData deletes the server's data once the services are gone, and keeps
-  the backups and the Station setup's files. }
+  the backups and the Station setup's files. Then our running apps are closed (close-apps.ps1), so their files go. }
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Params: String;
@@ -399,6 +408,11 @@ begin
     Code := RunPowerShellScript(ExpandConstant('{app}\Setup\server-setup.ps1'), Params);
     if UninstallWipeData then
       UninstallWipeCode := Code;
+    { The services are gone: close our apps whose files are removed now (the Admin app, its kiosk). }
+    if UninstallRemovesAdminApp('{5891D355-E549-4044-8A8D-82BD75ADCEEA}') then
+      CloseOwnApps('Server\Gym.Api.exe,Admin\Gym.Admin.exe')
+    else
+      CloseOwnApps('Server\Gym.Api.exe');
   end
   else if CurUninstallStep = usDone then
     ShowUninstallResult;
