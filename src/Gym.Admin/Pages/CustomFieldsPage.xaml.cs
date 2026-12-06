@@ -185,7 +185,7 @@ public partial class CustomFieldsPage : PageView
 
         var caption = new TextBlock { TextWrapping = TextWrapping.Wrap };
         caption.SetResourceReference(StyleProperty, "Text.Caption");
-        BidiText.SetText(caption, CustomFieldLogic.OtherLabel(field, language) + " · "
+        BidiText.SetText(caption, CustomFieldLogic.InSentence(CustomFieldLogic.OtherLabel(field, language), language) + " · "
             + CustomFieldsText.OrderText.Format(language, field.SortOrder.ToString(CultureInfo.InvariantCulture)));
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(title);

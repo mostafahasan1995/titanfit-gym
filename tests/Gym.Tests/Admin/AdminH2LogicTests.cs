@@ -221,6 +221,9 @@ public sealed class AdminH2LogicTests
         Assert.Equal(("Rare", "نادر"), (options[2].LabelEn, options[2].LabelAr));
         Assert.Equal("A+" + Environment.NewLine + "O+", CustomFieldLogic.OptionsEditText(blood.Options));
         Assert.Equal("A+, O+", CustomFieldLogic.OptionsText(blood, AppLanguage.English));
+        Assert.Equal("\u200EA\u200E+\u200E\u200F، \u200EO\u200E+\u200E\u200F", CustomFieldLogic.OptionsText(blood, AppLanguage.Arabic));
+        Assert.Equal("\u200EWeight\u200E \u200E\u200E(\u200Ekg\u200E)\u200E\u200F", CustomFieldLogic.InSentence("Weight (kg)", AppLanguage.Arabic));
+        Assert.Equal("زمرة الدم", CustomFieldLogic.InSentence("زمرة الدم", AppLanguage.Arabic));
 
         var noChoices = CustomFieldLogic.Validate(CustomFieldEntity.Member, "Shift", "الوردية", CustomFieldKind.Choice, " \n ", "5", true, null);
         Assert.False(noChoices.IsValid);

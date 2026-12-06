@@ -107,10 +107,17 @@ public static class CustomFieldLogic
     public static string OptionsText(CustomFieldDto field, AppLanguage language)
     {
         ArgumentNullException.ThrowIfNull(field);
-        var labels = field.Options.Take(5).Select(o => OptionLabel(o, language)).ToList();
+        var labels = field.Options.Take(5).Select(o => InSentence(OptionLabel(o, language), language)).ToList();
         var text = string.Join(language == AppLanguage.Arabic ? "، " : ", ", labels);
         return field.Options.Count > 5 ? text + " …" : text;
     }
+
+    /// <summary>
+    /// A name without Arabic letters inside Arabic text ("A+", "Weight (kg)"): one left-to-right value, so it does not come
+    /// out as "+A" or "(Weight (kg". Other names and English text are returned unchanged.
+    /// </summary>
+    public static string InSentence(string name, AppLanguage language) =>
+        language == AppLanguage.Arabic && !BidiText.HasRtl(name) ? BidiText.Ltr(name) : name;
 
     /// <summary>The choices for the edit box, one per line: "English | Arabic" (one name when both are the same).</summary>
     public static string OptionsEditText(IReadOnlyList<CustomFieldOptionDto> options)
