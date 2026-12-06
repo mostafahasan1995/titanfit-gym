@@ -59,7 +59,7 @@ SetupLogging=yes
 ShowLanguageDialog=yes
 ; Never let Restart Manager close programs: it closes every program that has one of our files open, also one that only
 ; reads it (an antivirus, a backup or management agent; in CI the runner's own agent). close-apps.ps1 closes our own
-; apps before the files are replaced (PrepareToInstall) and waits for such readers.
+; apps before the files are replaced (PrepareToInstall) or removed (the uninstall) and waits for such readers.
 CloseApplications=no
 
 [Languages]
@@ -145,7 +145,7 @@ Source: "{#PayloadDir}\Gym.Cafeteria.exe"; DestDir: "{app}\Cafeteria"; Component
 Source: "{#PayloadDir}\Gym.Admin.exe"; DestDir: "{app}\Admin"; Components: admin; Flags: ignoreversion sharedfile uninsnosharedfileprompt
 Source: "scripts\station-config.ps1"; DestDir: "{app}\Setup"; Flags: ignoreversion sharedfile uninsnosharedfileprompt
 Source: "scripts\station-wipe.ps1"; DestDir: "{app}\Setup"; Flags: ignoreversion
-Source: "scripts\close-apps.ps1"; DestDir: "{tmp}"; Flags: dontcopy
+Source: "scripts\close-apps.ps1"; DestDir: "{app}\Setup"; Flags: ignoreversion sharedfile uninsnosharedfileprompt
 Source: "{#BrandDir}\titanfit.ico"; DestDir: "{app}\Setup"; Flags: ignoreversion sharedfile uninsnosharedfileprompt
 ; Microsoft Visual C++ v14 x64 runtime installer (signature checked in CI): only unpacked when it must run.
 Source: "{#PayloadDir}\vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: dontcopy
@@ -512,12 +512,20 @@ begin
   Result := StartUninstall;
 end;
 
-{ Uninstall with the data: station-wipe.ps1 closes the Reception and Cafeteria apps and deletes local\ and the station's
-  log before the apps are removed. station.json and the Server setup's files are kept. }
+{ Uninstall: first our running apps whose files are removed are closed (close-apps.ps1; the Admin app only when no other
+  setup on this PC keeps it). With the data: station-wipe.ps1 then deletes local\ and the station's log before the apps
+  are removed. station.json and the Server setup's files are kept. }
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-  if (CurUninstallStep = usUninstall) and UninstallWipeData then
-    UninstallWipeCode := RunPowerShellScript(ExpandConstant('{app}\Setup\station-wipe.ps1'), '')
+  if CurUninstallStep = usUninstall then
+  begin
+    if UninstallRemovesAdminApp('{F9725C28-3C15-4C8C-99BA-B5D5F7DE8F2C}') then
+      CloseOwnApps('Reception\Gym.Reception.exe,Cafeteria\Gym.Cafeteria.exe,Admin\Gym.Admin.exe')
+    else
+      CloseOwnApps('Reception\Gym.Reception.exe,Cafeteria\Gym.Cafeteria.exe');
+    if UninstallWipeData then
+      UninstallWipeCode := RunPowerShellScript(ExpandConstant('{app}\Setup\station-wipe.ps1'), '');
+  end
   else if CurUninstallStep = usDone then
     ShowUninstallResult;
 end;

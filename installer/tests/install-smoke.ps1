@@ -18,6 +18,9 @@
        runtime is at least the bundled one) and the runtime registered; the installed Reception (OpenCV, ZXing,
        QRCoder, sounds) and Cafeteria (receipt drawing, XPS print document) apps' --self-test. Then the Station setup
        again over it (upgrade) with the Cafeteria app running: the setup closes it (close-apps.ps1, only our own apps).
+    Our running apps are closed by the setups and uninstallers themselves (close-apps.ps1): the Server upgrade with the
+       attendance kiosk and the rate reminder running, the Station upgrade with the Cafeteria app, the Station uninstall
+       with the Cafeteria app (the server's Admin app keeps running), the Server uninstall with the kiosk.
     No setup uses Windows Restart Manager (CloseApplications=no): it closed every program that had one of the files open,
        in CI the runner's own agent right after a self-test, and the job was lost (docs/PLAN.md "Installers").
     station.json (steps 1, 2, 3, 6, 9, 11): the users signed in at the PC (Interactive) may modify it (an entry on the
@@ -26,8 +29,8 @@
        entry, a leftover station.json.tmp): the upgrades fix it. A temporary standard (non-admin) local user, signed in
        interactively, saves station.json in place like the apps (after the fresh Server setup and both upgrades), could
        not before the Server upgrade (the v0.5.0 bug), and still cannot read server.json; the user is deleted at the end.
-    4. Uninstall both: services, firewall rule, the reminder's logon start and program files are gone;
-       %ProgramData%\TitanFit is kept.
+    4. Uninstall both, each with one of its apps running (closed by the uninstaller): services, firewall rule, the
+       reminder's logon start and program files are gone; %ProgramData%\TitanFit is kept.
     5. Server setup once more (server only): the kept database is used again (same admin login works); no reminder start.
     6. Station setup again, in Arabic, on the kept station data.
     7. The Server uninstall dialog (English, driven through Win32 messages, screenshots in uninstall-dialog\): "Also
@@ -530,6 +533,28 @@ function Wait-Until([scriptblock]$Condition, [int]$Seconds = 30) {
     while (-not (& $Condition) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 250 }
 }
 
+# One of our installed apps, started like a user would, for a setup or an uninstaller to close: a window, or the rate
+# reminder (no window, it waits in the background).
+function Start-OwnApp([string]$Exe, [string[]]$Arguments, [string]$What) {
+    $process = if ($Arguments) { Start-Process -FilePath $Exe -ArgumentList $Arguments -PassThru } else { Start-Process -FilePath $Exe -PassThru }
+    if ($Arguments -contains '--rate-reminder') {
+        Start-Sleep -Seconds 5
+    } else {
+        Wait-Until { $process.Refresh(); $process.HasExited -or $process.MainWindowHandle -ne [IntPtr]::Zero } 60
+    }
+    Assert-True (-not $process.HasExited) "$What runs (process $($process.Id))"
+    return $process
+}
+
+# The close-apps.ps1 lines of a setup or uninstall log; the app's process was closed by it.
+function Assert-ClosedByCloseApps($Process, [string]$LogName, [string]$What) {
+    $lines = @(Get-Content (Join-Path $LogDir $LogName) | Where-Object { $_ -match 'close-apps: ' })
+    $lines | ForEach-Object { Write-Host "    $_" }
+    Wait-Until { $Process.HasExited } 10
+    Assert-True ($Process.HasExited -and @($lines | Where-Object { $_ -match "close-apps: closing .+ \(process $($Process.Id), " }).Count -eq 1) "$What closed by close-apps.ps1 ($LogName)"
+    return $lines
+}
+
 # The first visible window of an uninstaller process with one of these classes: TSetupForm (the uninstall dialog),
 # #32770 or TTaskDialogForm (a message box: Windows' own, or Inno Setup's when a style is active).
 function Wait-UninstallerWindow([string[]]$Classes, [IntPtr[]]$Except = @(), [int]$Seconds = 90) {
@@ -768,8 +793,16 @@ try {
     $configHash = (Get-FileHash $serverJson).Hash
     Set-OldStationJsonAcl
     Assert-StandardUserCannotSave 'v0.5.0 permissions, before the upgrade'
+    # With the Admin app's attendance kiosk and rate reminder running: the setup closes them before it replaces
+    # Gym.Admin.exe (the reminder: server-setup.ps1 -Action stop; the kiosk: close-apps.ps1).
+    $adminExe = "$appDir\Admin\Gym.Admin.exe"
+    $kiosk = Start-OwnApp $adminExe @('--attendance-kiosk') 'the attendance kiosk (Gym.Admin.exe --attendance-kiosk), before the upgrade,'
+    $reminder = Start-OwnApp $adminExe @('--rate-reminder') 'the rate reminder (Gym.Admin.exe --rate-reminder), before the upgrade,'
     $code = Invoke-Setup $serverSetup 'server-upgrade.log'
     Assert-True ($code -eq 0) 'upgrade exit code 0'
+    $closeLines = Assert-ClosedByCloseApps $kiosk 'server-upgrade.log' 'the attendance kiosk'
+    Assert-True (@($closeLines | Where-Object { $_ -match 'close-apps: ready to replace 2 file\(s\); closed 1 app\(s\)' }).Count -eq 1) 'close-apps.ps1 (server upgrade): the kiosk closed, then Gym.Api.exe and Gym.Admin.exe were free to replace'
+    Assert-True ($reminder.HasExited -and @(Get-Content (Join-Path $LogDir 'server-upgrade.log') | Where-Object { $_ -match "Stopping the exchange rate reminder \(process $($reminder.Id)\)" }).Count -eq 1) 'the rate reminder stopped by the upgrade (server-setup.ps1 -Action stop)'
     Assert-StationJsonAcl 'the existing file kept by the Server setup upgrade'
     Assert-StandardUserSaves 'after the Server setup upgrade'
     Assert-ServerRunning 'after upgrade'
@@ -857,27 +890,29 @@ try {
     # The Station setup again over the installed one (upgrade), on a station.json as v0.5.0 left it, with the Cafeteria
     # app running: the setup closes our app itself (close-apps.ps1) before it replaces its file; nothing else is closed.
     Set-OldStationJsonAcl
-    $cafeteria = Start-Process -FilePath "$appDir\Cafeteria\Gym.Cafeteria.exe" -PassThru
-    Wait-Until { $cafeteria.Refresh(); $cafeteria.HasExited -or $cafeteria.MainWindowHandle -ne [IntPtr]::Zero } 60
-    Assert-True (-not $cafeteria.HasExited) "the Cafeteria app runs before the upgrade (process $($cafeteria.Id))"
+    $cafeteria = Start-OwnApp "$appDir\Cafeteria\Gym.Cafeteria.exe" @() 'the Cafeteria app, before the upgrade,'
     $code = Invoke-Setup $stationSetup 'station-upgrade.log' @('/COMPONENTS="reception,cafeteria"', '/SERVERURL=http://gym-server:5080')
     Assert-True ($code -eq 0) 'station setup again (upgrade) exit code 0'
-    $closeLines = @(Get-Content (Join-Path $LogDir 'station-upgrade.log') | Where-Object { $_ -match 'close-apps: ' })
-    $closeLines | ForEach-Object { Write-Host "    $_" }
-    Assert-True ($cafeteria.HasExited -and @($closeLines | Where-Object { $_ -match "close-apps: closing .*Gym\.Cafeteria\.exe \(process $($cafeteria.Id)," }).Count -eq 1) 'the upgrade closed the running Cafeteria app (close-apps.ps1)'
-    Assert-True (@($closeLines | Where-Object { $_ -match 'close-apps: ready to replace 2 file\(s\); closed 1 app\(s\)' }).Count -eq 1) 'close-apps.ps1: only our app closed, then the files were free to replace'
+    $closeLines = Assert-ClosedByCloseApps $cafeteria 'station-upgrade.log' 'the Cafeteria app (station upgrade)'
+    Assert-True (@($closeLines | Where-Object { $_ -match 'close-apps: ready to replace 2 file\(s\); closed 1 app\(s\)' }).Count -eq 1) 'close-apps.ps1 (station upgrade): only our app closed, then the files were free to replace'
     Assert-True ((Get-Content -Raw $stationJson | ConvertFrom-Json).serverUrl -eq 'http://gym-server:5080') 'station.json still has the server address'
     Assert-StationJsonAcl 'the existing file, after the Station setup upgrade'
     Assert-StandardUserSaves 'after the Station setup upgrade'
 
     # 4. Uninstall ----------------------------------------------------------------------------------------------
-    Write-Step '4. Uninstall station and server (silent)'
+    Write-Step '4. Uninstall station and server (silent), each with one of its apps running'
+    $cafeteria = Start-OwnApp "$appDir\Cafeteria\Gym.Cafeteria.exe" @() 'the Cafeteria app, before the station uninstall,'
+    $kiosk = Start-OwnApp $adminExe @('--attendance-kiosk') 'the attendance kiosk, before the station uninstall,'
     Invoke-Uninstall $stationAppId 'station-uninstall.log'
-    Assert-True (-not (Test-Path "$appDir\Reception\Gym.Reception.exe")) 'Reception app removed'
+    $closeLines = Assert-ClosedByCloseApps $cafeteria 'station-uninstall.log' 'the Cafeteria app (station uninstall)'
+    Assert-True (-not $kiosk.HasExited -and @($closeLines | Where-Object { $_ -match 'Gym\.Admin\.exe' }).Count -eq 0) 'the station uninstall left the Admin app of the server setup running'
+    Assert-True (-not (Test-Path "$appDir\Reception\Gym.Reception.exe") -and -not (Test-Path "$appDir\Cafeteria\Gym.Cafeteria.exe")) 'Reception and Cafeteria apps removed'
     Assert-True (Test-Path "$appDir\Admin\Gym.Admin.exe") 'Admin app of the server setup still there'
     Assert-True ((Get-Content -Raw $stationJson | ConvertFrom-Json).serverUrl -eq 'http://gym-server:5080') 'station.json kept'
 
     Invoke-Uninstall $serverAppId 'server-uninstall.log'
+    $null = Assert-ClosedByCloseApps $kiosk 'server-uninstall.log' 'the attendance kiosk (server uninstall)'
+    Assert-True (-not (Test-Path $adminExe)) 'Admin app removed'
     Assert-ServicesGone
     Assert-True (-not (Get-NetFirewallRule -Name 'TitanFit-Server-TCP-5080' -ErrorAction SilentlyContinue)) 'firewall rule removed'
     Assert-True (-not (Get-NetFirewallRule -Name 'TitanFit-Server-UDP-5081' -ErrorAction SilentlyContinue)) 'discovery firewall rule removed'

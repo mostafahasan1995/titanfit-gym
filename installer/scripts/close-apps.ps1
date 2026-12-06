@@ -1,6 +1,8 @@
 <#
-    Run by the TitanFit setups before they replace the program files (Windows PowerShell 5.1, elevated; its lines go into
-    the setup log): closes the TitanFit apps that run from these files, then waits until each file can be replaced.
+    Run by the TitanFit setups before they replace the program files, and by their uninstallers before they remove them
+    (Windows PowerShell 5.1, elevated; its lines go into the setup log): closes the TitanFit apps that run from these
+    files (every instance, also the Admin app's kiosk and rate reminder, in any user's session), then waits until each
+    file can be replaced.
 
       -AppDir  the install folder (C:\Program Files\TitanFit)
       -Files   the program files the setup replaces, relative to -AppDir, comma-separated

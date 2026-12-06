@@ -31,14 +31,34 @@ begin
   Log(Format('PowerShell exit code: %d', [Result]));
 end;
 
-{ Before the files are replaced (PrepareToInstall): closes our own apps that run from these files and waits until other
-  programs that only read them (e.g. an antivirus scan) let go (close-apps.ps1, extracted to the temporary folder
-  first). Files: comma-separated, relative to the install folder. Restart Manager is never used (CloseApplications=no):
-  it would close those other programs too. A file still in use after 60 s is reported by Setup when it replaces it. }
+{ Before the files are replaced (PrepareToInstall) or removed (the uninstall): closes our own apps that run from these
+  files and waits until other programs that only read them (e.g. an antivirus scan) let go (close-apps.ps1: Setup
+  extracts it to the temporary folder first, the uninstaller runs the installed copy in Setup\). Files: comma-separated,
+  relative to the install folder. Restart Manager is never used (CloseApplications=no): it would close those other
+  programs too. A file still in use after 60 s is reported by Setup when it replaces it. }
 procedure CloseOwnApps(const Files: String);
+var
+  Script: String;
 begin
-  if RunPowerShellScript(ExpandConstant('{tmp}\close-apps.ps1'), '-AppDir "' + ExpandConstant('{app}') + '" -Files "' + Files + '"') <> 0 then
+  if IsUninstaller then
+    Script := ExpandConstant('{app}\Setup\close-apps.ps1')
+  else
+    Script := ExpandConstant('{tmp}\close-apps.ps1');
+  if RunPowerShellScript(Script, '-AppDir "' + ExpandConstant('{app}') + '" -Files "' + Files + '"') <> 0 then
     Log('Some program files are still in use by another program.');
+end;
+
+{ Uninstall: True unless the other TitanFit setup on this PC also installed the Admin app (Gym.Admin.exe is a shared file
+  of both setups: it stays, and so may its kiosk and reminder). OtherAppId: that setup's AppId. }
+function UninstallRemovesAdminApp(const OtherAppId: String): Boolean;
+var
+  Components: String;
+begin
+  if not RegQueryStringValue(HKLM64, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + OtherAppId + '_is1',
+    'Inno Setup: Selected Components', Components) then
+    Components := '';
+  Result := Pos(',admin,', ',' + Lowercase(Components) + ',') = 0;
+  Log(Format('The other TitanFit setup''s components on this PC: "%s"; the Admin app is closed: %d', [Components, Ord(Result)]));
 end;
 
 { A JSON string literal. Everything outside printable ASCII is sent as \uXXXX, so the body is plain ASCII. }
