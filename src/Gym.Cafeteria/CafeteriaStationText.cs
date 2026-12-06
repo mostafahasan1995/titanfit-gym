@@ -124,6 +124,8 @@ public static class CafeteriaStationText
 
     public static LocalText PaidBy { get; } = new("Paid by {0}: no cash to count.", "الدفع عبر {0}: لا نقد للعدّ.");
 
+    public static LocalText TotalBy { get; } = new("Total · {0}", "المجموع · {0}");
+
     public static LocalText SaleDetailMethod { get; } = new("Receipt {0} · {1} · {2}", "إيصال رقم {0} · {1} · {2}");
 
     public static LocalText ActionNotAllowed { get; } = new(

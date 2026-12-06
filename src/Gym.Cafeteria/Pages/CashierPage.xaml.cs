@@ -179,8 +179,14 @@ public partial class CashierPage : PageView
         CashLabelRow.Visibility = methods || Responsive.GetIsShort(CashLabelRow) ? Visibility.Collapsed : Visibility.Visible;
         if (!cash && MethodPicker.Selected is { } method)
         {
-            PaidByText.Text = CafeteriaStationText.PaidBy.Format(Context.Language, PaymentMethods.Name(method, Context.Language));
+            var name = PaymentMethods.Name(method, Context.Language);
+            PaidByText.Text = CafeteriaStationText.PaidBy.Format(Context.Language, name);
+            TotalLabel.Text = CafeteriaStationText.TotalBy.Format(Context.Language, name);
             CashInput.Text = "";
+        }
+        else
+        {
+            TotalLabel.Text = CafeteriaText.TotalCash.For(Context.Language);
         }
     }
 

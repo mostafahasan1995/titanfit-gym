@@ -31,7 +31,7 @@
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="20" />
-            <ColumnDefinition x:Name="KeypadColumn" Width="0.62*" MinWidth="300" MaxWidth="380" />
+            <ColumnDefinition x:Name="KeypadColumn" Width="0.55*" MinWidth="260" MaxWidth="380" />
         </Grid.ColumnDefinitions>
 
         <!-- The count, the start panel or the past counts -->
@@ -46,8 +46,9 @@
                     </StackPanel>
                     <!-- One group, so on a narrow window it moves to its own line as a whole. -->
                     <StackPanel Orientation="Horizontal">
-                        <Button x:Name="CancelCountButton" Style="{DynamicResource Button.Ghost}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Close}"
-                                Content="{ui:Loc {x:Static local:CafeteriaStationText.CancelCount}}" Click="OnCancelCountClick" />
+                        <!-- Cancel is rare: an icon with its name in the tool tip, so the bar stays on one line. -->
+                        <Button x:Name="CancelCountButton" Style="{DynamicResource Button.Icon}" Width="48" Height="48"
+                                ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Trash}" Click="OnCancelCountClick" />
                         <Button x:Name="ApplyButton" Style="{DynamicResource Button.Gold}" Margin="8,0,0,0" Padding="18,0" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Check}"
                                 Content="{ui:Loc {x:Static local:CafeteriaStationText.ApplyCount}}" Click="OnApplyClick" />
                     </StackPanel>

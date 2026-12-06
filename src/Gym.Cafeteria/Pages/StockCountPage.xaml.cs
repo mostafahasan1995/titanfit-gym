@@ -161,8 +161,8 @@ public partial class StockCountPage : PageView
         OfflineState.Visibility = offline ? Visibility.Visible : Visibility.Collapsed;
         var keypad = CountPanel.Visibility == Visibility.Visible;
         KeypadCard.Visibility = keypad ? Visibility.Visible : Visibility.Collapsed;
-        KeypadColumn.MinWidth = keypad ? 300 : 0;
-        KeypadColumn.Width = keypad ? new GridLength(0.62, GridUnitType.Star) : new GridLength(0);
+        KeypadColumn.MinWidth = keypad ? 260 : 0;
+        KeypadColumn.Width = keypad ? new GridLength(0.55, GridUnitType.Star) : new GridLength(0);
         StartOffline.Visibility = Context.Sync is { IsOnline: false } ? Visibility.Visible : Visibility.Collapsed;
 
         RenderHistory(language);
@@ -274,6 +274,10 @@ public partial class StockCountPage : PageView
             ToolTipService.SetShowOnDisabled(button, true);
             button.ToolTip = allowed ? null : CafeteriaStationText.ActionNotAllowed.For(Context.Language);
         }
+
+        // The icon-only Cancel says what it does.
+        CancelCountButton.ToolTip ??= CafeteriaStationText.CancelCount.For(Context.Language);
+        System.Windows.Automation.AutomationProperties.SetName(CancelCountButton, CafeteriaStationText.CancelCount.For(Context.Language));
 
         StartButton.IsEnabled = allowed && Context.Sync?.IsOnline != false;
         ApplyButton.Visibility = open && HistoryTab.IsChecked != true && !offline ? Visibility.Visible : Visibility.Collapsed;
