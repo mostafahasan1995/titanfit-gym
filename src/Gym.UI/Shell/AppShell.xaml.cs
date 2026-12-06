@@ -44,8 +44,17 @@ public partial class AppShell : UserControl
                 FitTitle();
             }
         };
-        navItems = app.Pages.Select((p, i) => new NavItem(i, p.Icon, StartsGroup(app.Pages, i))).ToList();
+        navItems = app.Pages.Select((p, i) => new NavItem(i, p.Icon)).ToList();
+        UpdateNavAccess();
         NavList.ItemsSource = navItems;
+
+        // H2: the sidebar shows only the pages the login may open, and follows a change of his permissions.
+        context.Session.AccessChanged += (_, _) => Dispatcher.InvokeAsync(OnAccessChanged);
+        if (app.CanOpenPage is not null)
+        {
+            context.Live.PermissionsChanged += _ => Dispatcher.InvokeAsync(ReloadAccessAsync);
+        }
+
         ThemeToggle.ThemeRequested += (_, theme) => ThemeRequested?.Invoke(this, theme);
         SoundButton.Visibility = app.HasSounds ? Visibility.Visible : Visibility.Collapsed;
         SoundButton.MuteRequested += (_, muted) => MuteRequested?.Invoke(this, muted);
@@ -60,38 +69,11 @@ public partial class AppShell : UserControl
             LiveBorder.MouseLeftButtonUp += (_, _) => ServerPickerRequested?.Invoke(this, EventArgs.Empty);
         }
 
-        // H2 stage 2: the sidebar shows only the pages this login may open, and follows a live change of his permissions
-        // (the page on screen then says it is not allowed any more).
-        if (app.Pages.Any(p => p.Permission is not null))
-        {
-            StationAccess.For(context).Changed += (_, _) => ApplyAccess();
-        }
-
-        ApplyAccess();
         ApplyLanguage();
     }
 
     /// <summary>The status chip was tapped (Reception, Cafeteria): open the server picker.</summary>
     internal event EventHandler? ServerPickerRequested;
-
-    /// <summary>The first sidebar page this login may open (the first page when none says).</summary>
-    public ShellPage FirstAllowedPage => App.Pages.FirstOrDefault(IsAllowed) ?? App.Pages[0];
-
-    /// <summary>A page without a permission is always shown; otherwise the login needs it (an administrator has all).</summary>
-    public bool IsAllowed(ShellPage page)
-    {
-        ArgumentNullException.ThrowIfNull(page);
-        return page.Permission is not { } name || Context.Session.Access.Allows(name);
-    }
-
-    /// <summary>Hides the sidebar pages the login may not open (H2 stage 2).</summary>
-    internal void ApplyAccess()
-    {
-        for (var i = 0; i < navItems.Count; i++)
-        {
-            navItems[i].Visibility = IsAllowed(App.Pages[i]) ? Visibility.Visible : Visibility.Collapsed;
-        }
-    }
 
     internal event EventHandler? LogoutRequested;
 
@@ -107,6 +89,9 @@ public partial class AppShell : UserControl
     public AppDefinition App { get; }
 
     public PageContext Context { get; }
+
+    /// <summary>The first sidebar page the login may open (the page shown after login).</summary>
+    internal ShellPage FirstPage => App.Pages.FirstOrDefault(CanOpen) ?? App.Pages[0];
 
     /// <summary>The page on screen (null before the first one, or while an extra page such as the control gallery is shown).</summary>
     public ShellPage? CurrentPage { get; private set; }
@@ -616,9 +601,53 @@ public partial class AppShell : UserControl
         shownCancellation = null;
     }
 
-    /// <summary>True for the first page of a sidebar group (its name is shown above it).</summary>
-    private static bool StartsGroup(IReadOnlyList<ShellPage> pages, int index) =>
-        pages[index].Group is { } group && (index == 0 || pages[index - 1].Group != group);
+    /// <summary>H2: whether the login may open the page (<see cref="AppDefinition.CanOpenPage"/>; every page without it).</summary>
+    private bool CanOpen(ShellPage page) => App.CanOpenPage?.Invoke(page.Id, Context.Session.Access) ?? true;
+
+    /// <summary>
+    /// Hides the pages the login may not open; a group's name shows above the first page of the group still shown.
+    /// </summary>
+    private void UpdateNavAccess()
+    {
+        ShellPage? previous = null;
+        for (var i = 0; i < navItems.Count; i++)
+        {
+            var page = App.Pages[i];
+            var visible = CanOpen(page);
+            navItems[i].Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            navItems[i].GroupVisibility = visible && page.Group is { } group && (previous is null || previous.Group != group)
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+            if (visible)
+            {
+                previous = page;
+            }
+        }
+    }
+
+    /// <summary>The permissions changed: the sidebar follows; a page no longer allowed makes way for the first allowed one.</summary>
+    private void OnAccessChanged()
+    {
+        UpdateNavAccess();
+        if (CurrentPage is { } page && !CanOpen(page))
+        {
+            _ = ShowPageAsync(FirstPage);
+        }
+    }
+
+    /// <summary>The live event PermissionsChanged: reads the login's permissions again (a failure keeps the old ones).</summary>
+    private async Task ReloadAccessAsync()
+    {
+        try
+        {
+            Context.Session.Access = await Context.Api.GetMyAccessAsync().ConfigureAwait(true);
+        }
+#pragma warning disable CA1031 // A failed reload keeps the sidebar as it is; the server still checks every call.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+        }
+    }
 
     /// <summary>A long sidebar scrolls: keeps the current page's item in view (with its group name).</summary>
     private void BringNavIntoView(int index)
@@ -747,11 +776,13 @@ public partial class AppShell : UserControl
     private void OnServerSettingsClick(object sender, RoutedEventArgs e) => ServerSettingsRequested?.Invoke(this, EventArgs.Empty);
 
     /// <summary>A sidebar entry.</summary>
-    internal sealed class NavItem(int index, Geometry icon, bool startsGroup = false) : INotifyPropertyChanged
+    internal sealed class NavItem(int index, Geometry icon) : INotifyPropertyChanged
     {
         private string label = "";
         private string groupLabel = "";
         private bool isActive;
+        private Visibility visibility = Visibility.Visible;
+        private Visibility groupVisibility = Visibility.Collapsed;
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -773,11 +804,21 @@ public partial class AppShell : UserControl
             }
         }
 
-        public Visibility GroupVisibility { get; } = startsGroup ? Visibility.Visible : Visibility.Collapsed;
+        /// <summary>Shown on the first page of a group (of the pages the login may open).</summary>
+        public Visibility GroupVisibility
+        {
+            get => groupVisibility;
+            set
+            {
+                if (groupVisibility != value)
+                {
+                    groupVisibility = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GroupVisibility)));
+                }
+            }
+        }
 
-        private Visibility visibility = Visibility.Visible;
-
-        /// <summary>Collapsed for a page the login may not open (H2).</summary>
+        /// <summary>H2: collapsed for a page the login may not open.</summary>
         public Visibility Visibility
         {
             get => visibility;

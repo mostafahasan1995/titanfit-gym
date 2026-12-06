@@ -2,6 +2,7 @@ using System.Windows;
 using Gym.Client.Sample;
 using Gym.Contracts;
 using Gym.Domain;
+using Gym.Reception.Logic;
 using Gym.Reception.Pages;
 using Gym.Reception.Views;
 using Gym.Infrastructure.Persistence;
@@ -31,27 +32,20 @@ internal static class ReceptionApp
 
         // Touch screen, check-in read from a distance: drawn larger on big screens than the other apps.
         ScaleReference = UiScale.TouchReference,
-        // H2 stage 2: the sidebar shows the pages the login's permissions allow (and follows a live change).
         Pages =
         [
-            new("check-in", UiIcons.Scan, ReceptionText.CheckIn, context => new CheckInPage(context)) { Permission = PermissionNames.CheckIn },
-            new("new-member", UiIcons.UserPlus, ReceptionText.NewMember, context => new NewMemberPage(context)) { Permission = PermissionNames.MembersCreate },
-            new("members", UiIcons.Users, ReceptionText.Members, context => new MembersPage(context))
-            {
-                Title = ReceptionText.MembersTitle,
-                Permission = PermissionNames.MembersView,
-            },
-            new("private-trainers", UiIcons.Dumbbell, ReceptionText.PrivateTrainers, context => new PrivateTrainersPage(context))
-            {
-                Permission = PermissionNames.PrivateTrainers,
-            },
+            new("check-in", UiIcons.Scan, ReceptionText.CheckIn, context => new CheckInPage(context)),
+            new("new-member", UiIcons.UserPlus, ReceptionText.NewMember, context => new NewMemberPage(context)),
+            new("members", UiIcons.Users, ReceptionText.Members, context => new MembersPage(context)) { Title = ReceptionText.MembersTitle },
+            new("private-trainers", UiIcons.Dumbbell, ReceptionText.PrivateTrainers, context => new PrivateTrainersPage(context)),
 
             // H1: the staff attendance kiosk (every employee clocks in and out here, the receptionist too).
-            new("staff-attendance", KioskIcons.Fingerprint, KioskText.Title, context => new StaffAttendancePage(context))
-            {
-                Permission = PermissionNames.StaffAttendance,
-            },
+            new("staff-attendance", KioskIcons.Fingerprint, KioskText.Title, context => new StaffAttendancePage(context)),
         ],
+
+        // H2 stage 2: the sidebar shows the pages the login's permissions allow (and follows a live change); a page that is
+        // not allowed any more also says so in its place.
+        CanOpenPage = (pageId, access) => ReceptionPermissions.ForPage(pageId) is not { } name || access.Allows(name),
 
         // H2: the sample receptionist may delete and restore members (the manager ticked it for her), so the screenshots
         // show Delete and Restore.

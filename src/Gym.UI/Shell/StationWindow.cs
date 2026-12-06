@@ -513,9 +513,7 @@ public sealed class StationWindow : Window
 
         await ExchangeRates.Current.RefreshAsync(api).ConfigureAwait(true);
         StartRateTimer();
-
-        // H2: the first page this login may open (the sidebar hides the others).
-        await shell.ShowPageAsync(shell.FirstAllowedPage).ConfigureAwait(true);
+        await shell.ShowPageAsync(shell.FirstPage).ConfigureAwait(true);
     }
 
     /// <summary>Reloads the exchange rate every few minutes (a rate from yesterday turns stale after midnight; a missed live event).</summary>

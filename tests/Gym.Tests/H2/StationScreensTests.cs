@@ -260,6 +260,22 @@ public sealed class StationScreensTests
         Assert.Equal("Old voucher", PaymentMethods.NameOf(4, all, AppLanguage.English));
     }
 
+    // The Cafeteria sidebar by permissions (H2)
+
+    [Fact]
+    public void The_cafeteria_pages_follow_the_cafeteria_permissions()
+    {
+        var cashier = new AccessDto(false, [PermissionNames.AppCafeteria, PermissionNames.CafeteriaSell, PermissionNames.CafeteriaStock]);
+
+        Assert.True(CafeteriaPermissions.CanOpen("cashier", cashier));
+        Assert.True(CafeteriaPermissions.CanOpen("receipts", cashier));
+        Assert.True(CafeteriaPermissions.CanOpen("stock", cashier));
+        Assert.False(CafeteriaPermissions.CanOpen("stock-count", cashier));
+        Assert.True(CafeteriaPermissions.CanOpen("stock-count", AccessDto.Administrator));
+        Assert.True(CafeteriaPermissions.CanOpen("controls", AccessDto.None));
+        Assert.Equal(PermissionNames.CafeteriaStockCount, CafeteriaPermissions.ForPage("stock-count"));
+    }
+
     // Stock count (H2)
 
     [Fact]

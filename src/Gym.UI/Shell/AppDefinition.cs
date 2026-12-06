@@ -133,6 +133,12 @@ public sealed class AppDefinition
     /// </summary>
     public Func<StationSettings, ILocalFirstApi>? OpenLocalFirst { get; init; }
 
+    /// <summary>
+    /// Optional (H2): whether the login may open a sidebar page, from the page id and the login's effective permissions.
+    /// The sidebar hides the others and follows <c>PermissionsChanged</c>; null shows every page.
+    /// </summary>
+    public Func<string, AccessDto, bool>? CanOpenPage { get; init; }
+
     /// <summary>"Reception": the prefix of the screenshot files.</summary>
     public string Id => App.ToString();
 }
@@ -157,12 +163,6 @@ public sealed record ShellPage(string Id, Geometry Icon, LocalText Label, Func<P
     /// the same group. Pages without a group come first, as before.
     /// </summary>
     public LocalText? Group { get; init; }
-
-    /// <summary>
-    /// H2 stage 2: the permission (<see cref="PermissionNames"/>) a login needs to see this page in the sidebar; null =
-    /// every login of the app. The sidebar follows a live change of the login's permissions.
-    /// </summary>
-    public string? Permission { get; init; }
 }
 
 /// <summary>

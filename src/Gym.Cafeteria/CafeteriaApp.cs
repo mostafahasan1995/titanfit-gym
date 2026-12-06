@@ -29,28 +29,19 @@ internal static class CafeteriaApp
 
         // Luxe design: the sale / error sounds and the Sound / Muted button in the header.
         HasSounds = true,
-        // H2 stage 2: the sidebar shows the pages the login's permissions allow (and follows a live change).
         Pages =
         [
-            new("cashier", UiIcons.Cart, CafeteriaText.Cashier, context => new CashierPage(context))
-            {
-                Title = CafeteriaText.CashierTitle,
-                Permission = PermissionNames.CafeteriaSell,
-            },
-            new("stock", UiIcons.Box, CafeteriaText.Stock, context => new StockPage(context)) { Permission = PermissionNames.CafeteriaStock },
+            new("cashier", UiIcons.Cart, CafeteriaText.Cashier, context => new CashierPage(context)) { Title = CafeteriaText.CashierTitle },
+            new("stock", UiIcons.Box, CafeteriaText.Stock, context => new StockPage(context)),
 
             // H2: the stock count (needs the server; selling goes on offline).
-            new("stock-count", UiIcons.Barcode, CafeteriaStationText.StockCount, context => new StockCountPage(context))
-            {
-                Permission = PermissionNames.CafeteriaStockCount,
-            },
-            new("shift-close", UiIcons.Clock, CafeteriaText.ShiftClose, context => new ShiftClosePage(context)) { Permission = PermissionNames.CafeteriaSell },
-            new("receipts", UiIcons.Receipt, CafeteriaText.Receipts, context => new ReceiptsPage(context))
-            {
-                Title = CafeteriaText.ReceiptsTitle,
-                Permission = PermissionNames.CafeteriaSell,
-            },
+            new("stock-count", UiIcons.Barcode, CafeteriaStationText.StockCount, context => new StockCountPage(context)),
+            new("shift-close", UiIcons.Clock, CafeteriaText.ShiftClose, context => new ShiftClosePage(context)),
+            new("receipts", UiIcons.Receipt, CafeteriaText.Receipts, context => new ReceiptsPage(context)) { Title = CafeteriaText.ReceiptsTitle },
         ],
+
+        // H2 stage 2: the sidebar shows the pages the login's permissions allow (and follows a live change).
+        CanOpenPage = CafeteriaPermissions.CanOpen,
 
         // H2: the sample cashier may count stock (the manager ticked it for him), so the screenshots show the stock count.
         SampleSetup = api => api.SetStaffPermissionsAsync(
