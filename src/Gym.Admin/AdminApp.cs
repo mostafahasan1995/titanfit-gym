@@ -43,6 +43,9 @@ internal static class AdminApp
 
             // H2 Setup: permissions, lists, custom fields (the "Setup" group).
             .. AdminH2.SetupPages,
+
+            // Documents & contracts (H3): templates, staff contracts, acceptances (the "Documents & contracts" group).
+            .. AdminDocuments.Pages,
         ],
 
         // H2: the sidebar shows only the pages the login may open (docs/PLAN.md "Dynamic staff, lists and network (H2)").
@@ -74,6 +77,9 @@ internal static class AdminApp
 
             // H2: permissions, lists, custom fields, pay rules, weekly report, deleted staff and members, the sidebar.
             .. AdminH2.SmokeStates,
+
+            // Documents & contracts (H3): the editor, history, print previews, contracts in every state, signing, acceptances.
+            .. AdminDocuments.SmokeStates,
 
             // From here on the sample's exchange rate changes (the banner stays for the shots after them).
             new("settings-rate-none", "settings", view => ((SettingsPage)view).ShowRateStateForSmokeAsync(ExchangeRateState.None)),

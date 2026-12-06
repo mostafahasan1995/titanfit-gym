@@ -34,6 +34,11 @@ internal static class AdminAccess
         ["permissions"] = [PermissionNames.Permissions],
         ["lists"] = [PermissionNames.Lists],
         ["custom-fields"] = [PermissionNames.Lists],
+
+        // H3: documents and contracts (AdminDocuments.Permissions).
+        [AdminDocuments.TemplatesId] = [PermissionNames.Documents],
+        [AdminDocuments.ContractsId] = [PermissionNames.DocumentsContracts],
+        [AdminDocuments.AcceptancesId] = [PermissionNames.Documents],
     };
 
     /// <summary>True when the login may open the page (a page without an entry: always).</summary>

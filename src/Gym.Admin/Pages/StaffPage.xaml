@@ -196,6 +196,11 @@
                                     Content="{ui:Loc {x:Static pages:StaffHrText.Fingerprints}}" Click="OnFingerprintsClick" />
                         </WrapPanel>
 
+                        <!-- H3: the person's contracts and the policies he acknowledged -->
+                        <Button Style="{DynamicResource Button.Secondary}" Padding="14,0" Margin="0,4,0,8" HorizontalAlignment="Left"
+                                ui:ThemeAssist.Icon="{x:Static pages:DocumentIcons.Contract}"
+                                Content="{ui:Loc {x:Static pages:DocumentsText.StaffButton}}" Click="OnDocumentsClick" />
+
                         <!-- Monthly ratings (club trainers) -->
                         <StackPanel x:Name="RatingsSection">
                             <Border Style="{DynamicResource Divider}" Margin="0,8,0,14" />

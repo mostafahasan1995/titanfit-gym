@@ -1497,6 +1497,27 @@ public partial class StaffPage : PageView
         }
     }
 
+    /// <summary>H3: the person's contracts and the policies he acknowledged (the contracts page opens from there).</summary>
+    private async void OnDocumentsClick(object sender, RoutedEventArgs e)
+    {
+        if (Selected is { } person)
+        {
+            await StaffDocuments.ShowAsync(this, Context, person).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>Smoke screenshots (H3): the documents window of the person with the most contracts.</summary>
+    internal async Task DocumentsForSmokeAsync()
+    {
+        var counts = (await Context.Api.GetStaffContractsAsync().ConfigureAwait(true)).GroupBy(c => c.StaffId).ToDictionary(g => g.Key, g => g.Count());
+        var most = counts.Count == 0 ? 0 : counts.Values.Max();
+        await SelectForSmokeAsync(e => counts.GetValueOrDefault(e.Staff.Id) == most && most > 0).ConfigureAwait(true);
+        if (Selected is { } person)
+        {
+            _ = StaffDocuments.ShowAsync(this, Context, person);
+        }
+    }
+
     /// <summary>A row of the staff list (Job: the position's name).</summary>
     public sealed record StaffRow(
         StaffDto Staff,
