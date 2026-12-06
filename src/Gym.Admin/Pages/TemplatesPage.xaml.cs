@@ -7,6 +7,7 @@ using Gym.Client;
 using Gym.Contracts;
 using Gym.Domain;
 using Gym.UI;
+using Gym.UI.Controls;
 using Gym.UI.Shell;
 
 namespace Gym.Admin.Pages;
