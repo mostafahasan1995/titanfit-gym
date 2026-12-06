@@ -1,0 +1,127 @@
+<!--
+    Documents & contracts > Acceptances (H3): who accepted which version of which template: members (the terms and the
+    privacy policy, recorded at Reception at registration or renewal) and staff (the company policy and the privacy
+    policy, recorded here or at Reception). Filters: members / staff, a template, older versions only (they may be asked
+    again), a name. The selected one with its signature and Print. "Record staff acknowledgement" records one from Admin.
+    Recorded, never required.
+-->
+<shell:PageView x:Class="Gym.Admin.Pages.AcceptancesPage" MinHeight="380"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Gym.UI;assembly=Gym.UI"
+                xmlns:shell="clr-namespace:Gym.UI.Shell;assembly=Gym.UI"
+                xmlns:controls="clr-namespace:Gym.UI.Controls;assembly=Gym.UI"
+                xmlns:pages="clr-namespace:Gym.Admin.Pages">
+    <DockPanel>
+        <!-- Filters and "Record staff acknowledgement" -->
+        <Border DockPanel.Dock="Top" Style="{DynamicResource Card}" Padding="12,8" Margin="0,0,0,12">
+            <StackPanel>
+                <controls:SplitRow Gap="12" RowGap="4">
+                    <WrapPanel>
+                        <Border Padding="4" CornerRadius="12" BorderThickness="1" Margin="0,0,10,6" Background="{DynamicResource Brush.Panel}"
+                                BorderBrush="{DynamicResource Brush.Line}">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="AllTab" Style="{DynamicResource Lang.Toggle}" GroupName="AcceptanceWho" MinWidth="70" IsChecked="True"
+                                             Content="{ui:Loc {x:Static pages:AcceptancesText.Everyone}}" Checked="OnFilterChanged" />
+                                <RadioButton x:Name="MembersTab" Style="{DynamicResource Lang.Toggle}" GroupName="AcceptanceWho" MinWidth="70" Margin="4,0,0,0"
+                                             Content="{ui:Loc {x:Static pages:AcceptancesText.Members}}" Checked="OnFilterChanged" />
+                                <RadioButton x:Name="StaffTab" Style="{DynamicResource Lang.Toggle}" GroupName="AcceptanceWho" MinWidth="70" Margin="4,0,0,0"
+                                             Content="{ui:Loc {x:Static pages:AcceptancesText.Staff}}" Checked="OnFilterChanged" />
+                            </StackPanel>
+                        </Border>
+                        <ComboBox x:Name="TemplateFilter" MinWidth="190" Margin="0,0,10,6" VerticalAlignment="Center" SelectionChanged="OnTemplateFilterChanged" />
+                        <CheckBox x:Name="OlderOnly" Margin="0,0,10,6" VerticalAlignment="Center" Content="{ui:Loc {x:Static pages:AcceptancesText.OlderOnly}}"
+                                  Checked="OnFilterChanged" Unchecked="OnFilterChanged" />
+                    </WrapPanel>
+                    <WrapPanel>
+                        <controls:SearchBox x:Name="Search" MinWidth="190" Margin="0,0,10,6" SearchChanged="OnSearchChanged" />
+                        <Button x:Name="RecordButton" Style="{DynamicResource Button.Primary}" Margin="0,0,0,6" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Plus}"
+                                Content="{ui:Loc {x:Static pages:AcceptancesText.RecordStaff}}" Click="OnRecordClick" />
+                    </WrapPanel>
+                </controls:SplitRow>
+                <TextBlock x:Name="SummaryText" Style="{DynamicResource Text.Caption}" Margin="4,2,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="380" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="0.58*" MinWidth="270" MaxWidth="400" />
+            </Grid.ColumnDefinitions>
+
+            <Border Style="{DynamicResource Card}" Padding="10,12,10,6">
+                <Grid>
+                    <DataGrid x:Name="AcceptanceGrid" RowHeight="56" SelectionChanged="OnSelectionChanged">
+                        <DataGrid.CellStyle>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                                <Setter Property="Padding" Value="8,0" />
+                            </Style>
+                        </DataGrid.CellStyle>
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:AcceptancesText.ColumnPerson}}" Width="1.3*" MinWidth="104">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Person}" Style="{DynamicResource Text.Strong}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Kind}" Style="{DynamicResource Text.Caption}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:AcceptancesText.ColumnDocument}}" Width="1.5*" MinWidth="120">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Document}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                            <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                <TextBlock Text="{Binding Version}" Style="{DynamicResource Text.Caption}" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                <TextBlock Text="{Binding Older}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource Brush.Warning}" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:AcceptancesText.ColumnWhen}}" Width="1.2*" MinWidth="104">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding When}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                            <TextBlock Text="{Binding Context}" Style="{DynamicResource Text.Caption}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:AcceptancesText.ColumnSignature}}" Width="0.6*" MinWidth="64">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding SignatureVisibility}">
+                                            <controls:Icon Data="{x:Static pages:DocumentIcons.Signature}" Size="18" Foreground="{DynamicResource Brush.Accent}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <controls:EmptyState x:Name="EmptyText" Visibility="Collapsed" VerticalAlignment="Center" Icon="{x:Static pages:DocumentIcons.Accepted}" />
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="2" Style="{DynamicResource Card}" Padding="18,16">
+                <Grid>
+                    <DockPanel x:Name="DetailView">
+                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                            <Button x:Name="PrintButton" Style="{DynamicResource Button.Secondary}" Padding="14,0" Margin="0,0,10,8"
+                                    ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Printer}" Content="{ui:Loc {x:Static pages:TemplatesText.PrintPdf}}" Click="OnPrintClick" />
+                        </WrapPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <StackPanel x:Name="DetailPanel" Margin="0,0,8,0" />
+                        </ScrollViewer>
+                    </DockPanel>
+                    <controls:EmptyState x:Name="NoSelection" Visibility="Collapsed" VerticalAlignment="Center" Icon="{x:Static pages:DocumentIcons.Accepted}" />
+                </Grid>
+            </Border>
+        </Grid>
+    </DockPanel>
+</shell:PageView>

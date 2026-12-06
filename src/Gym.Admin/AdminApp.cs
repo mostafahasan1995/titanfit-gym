@@ -39,6 +39,9 @@ internal static class AdminApp
 
             // Finance (H1, Admin only): penalties, bonuses and deductions, payroll, expenses, profit, permissions (the "Finance" group).
             .. AdminFinance.Pages,
+
+            // Documents & contracts (H3): templates, staff contracts, acceptances (the "Documents & contracts" group).
+            .. AdminDocuments.Pages,
         ],
 
         // Smoke screenshots only: the dialogs and the warning states, so CI shows them too.
@@ -64,6 +67,9 @@ internal static class AdminApp
 
             // Finance (H1): the finance pages' dialogs and states.
             .. AdminFinance.SmokeStates,
+
+            // Documents & contracts (H3): the editor, history, print previews, contracts in every state, signing, acceptances.
+            .. AdminDocuments.SmokeStates,
 
             // From here on the sample's exchange rate changes (the banner stays for the shots after them).
             new("settings-rate-none", "settings", view => ((SettingsPage)view).ShowRateStateForSmokeAsync(ExchangeRateState.None)),

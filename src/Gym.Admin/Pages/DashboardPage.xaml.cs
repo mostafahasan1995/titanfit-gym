@@ -194,7 +194,11 @@ public partial class DashboardPage : PageView
     public override async Task OnShownAsync(CancellationToken cancellationToken) =>
         await LoadAsync(animate: true, cancellationToken).ConfigureAwait(true);
 
-    public override void OnLanguageChanged() => Show(animate: false);
+    public override void OnLanguageChanged()
+    {
+        Show(animate: false);
+        ContractReminders.Render();
+    }
 
     /// <summary>The low-stock rows keep copies of theme brushes: draw them again (the charts follow by themselves).</summary>
     public override void OnThemeChanged() => Show(animate: false);
@@ -271,6 +275,8 @@ public partial class DashboardPage : PageView
         {
             staffDays = null; // an older server without attendance: the panel says nobody is in
         }
+
+        await ContractReminders.LoadAsync(Context, ct).ConfigureAwait(true); // H3: contracts to look at
 
         Show(animate);
     }

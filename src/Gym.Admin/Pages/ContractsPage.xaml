@@ -1,0 +1,146 @@
+<!--
+    Documents & contracts > Staff contracts (H3): every contract with its state (Draft, Signed, Active, Expiring,
+    Expired, Renewed, Terminated: a coloured pill with an icon and a label) and the days, filtered by state and by staff
+    member; the selected contract's details, its signatures and the employee's other contracts at the side, with the
+    actions of its state docked at the bottom: a draft is edited (dates, the values filled from the data, the manager's
+    own values, the text and extra clauses), signed (signature pads on the screen or "signed on paper") or deleted; a
+    signed contract is renewed (a new linked draft) or ended early; any contract prints on A4 or saves as PDF. An expiring
+    contract is a notice, never a block.
+-->
+<shell:PageView x:Class="Gym.Admin.Pages.ContractsPage" MinHeight="380"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Gym.UI;assembly=Gym.UI"
+                xmlns:shell="clr-namespace:Gym.UI.Shell;assembly=Gym.UI"
+                xmlns:controls="clr-namespace:Gym.UI.Controls;assembly=Gym.UI"
+                xmlns:pages="clr-namespace:Gym.Admin.Pages">
+    <DockPanel>
+        <!-- Filters: the state chips with their counts, a staff member, and New contract -->
+        <Border DockPanel.Dock="Top" Style="{DynamicResource Card}" Padding="10,8" Margin="0,0,0,12">
+            <controls:SplitRow Gap="12" RowGap="8">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False" VerticalAlignment="Center">
+                    <ItemsControl x:Name="StatusList" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton Style="{DynamicResource Lang.Toggle}" GroupName="ContractState" Padding="12,0" Margin="0,0,4,0"
+                                             IsChecked="{Binding IsSelected, Mode=OneWay}" Tag="{Binding}" Checked="OnStatusChecked">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                        <Border CornerRadius="9" Padding="7,0" Margin="6,0,0,0" MinWidth="20" Background="{DynamicResource Brush.Chip}"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Count}" FontSize="12" HorizontalAlignment="Center" />
+                                        </Border>
+                                    </StackPanel>
+                                </RadioButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <WrapPanel>
+                    <ComboBox x:Name="StaffFilter" MinWidth="200" Margin="0,0,10,0" VerticalAlignment="Center" SelectionChanged="OnStaffFilterChanged" />
+                    <Button x:Name="NewButton" Style="{DynamicResource Button.Primary}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Plus}"
+                            Content="{ui:Loc {x:Static pages:ContractsText.NewContract}}" Click="OnNewClick" />
+                </WrapPanel>
+            </controls:SplitRow>
+        </Border>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="360" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="0.72*" MinWidth="300" MaxWidth="470" />
+            </Grid.ColumnDefinitions>
+
+            <!-- The contracts -->
+            <Border Style="{DynamicResource Card}" Padding="10,12,10,6">
+                <Grid>
+                    <DataGrid x:Name="ContractGrid" RowHeight="58" SelectionChanged="OnSelectionChanged">
+                        <DataGrid.CellStyle>
+                            <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                                <Setter Property="Padding" Value="8,0" />
+                            </Style>
+                        </DataGrid.CellStyle>
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:ContractsText.ColumnContract}}" Width="0.9*" MinWidth="86">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Number}" Style="{DynamicResource Text.Strong}" FontSize="14" FlowDirection="LeftToRight"
+                                                       HorizontalAlignment="Left" />
+                                            <TextBlock Text="{Binding Language}" Style="{DynamicResource Text.Caption}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:FinanceText.ColumnStaff}}" Width="1.3*" MinWidth="110">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Staff}" Style="{DynamicResource Text.Strong}" FontSize="14" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Position}" Style="{DynamicResource Text.Caption}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:ContractsText.ColumnPeriod}}" Width="1.5*" MinWidth="120">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Period}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                            <TextBlock Text="{Binding Length}" Style="{DynamicResource Text.Caption}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:ContractsText.ColumnState}}" Width="1.4*" MinWidth="112">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <controls:StatusPill Tone="{Binding Tone}" Text="{Binding State}" HorizontalAlignment="Left" />
+                                            <TextBlock Text="{Binding Days}" Style="{DynamicResource Text.Caption}" FontSize="12" Margin="2,3,0,0" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <controls:EmptyState x:Name="EmptyText" Visibility="Collapsed" VerticalAlignment="Center" Icon="{x:Static pages:DocumentIcons.Contract}" />
+                </Grid>
+            </Border>
+
+            <!-- The selected contract -->
+            <Border Grid.Column="2" Style="{DynamicResource Card}" Padding="18,16">
+                <Grid>
+                    <DockPanel x:Name="DetailView">
+                        <WrapPanel x:Name="ActionBar" DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                            <Button x:Name="SignButton" Style="{DynamicResource Button.Primary}" Margin="0,0,10,8" ui:ThemeAssist.Icon="{x:Static pages:DocumentIcons.Signature}"
+                                    Content="{ui:Loc {x:Static pages:ContractsText.Sign}}" Click="OnSignClick" />
+                            <Button x:Name="RenewButton" Style="{DynamicResource Button.Primary}" Margin="0,0,10,8" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Renew}"
+                                    Content="{ui:Loc {x:Static pages:ContractsText.Renew}}" Click="OnRenewClick" />
+                            <Button x:Name="EditButton" Style="{DynamicResource Button.Secondary}" Margin="0,0,10,8" Padding="14,0"
+                                    Content="{ui:Loc {x:Static pages:ContractsText.EditDraft}}" Click="OnEditClick" />
+                            <Button x:Name="OpenRenewalButton" Style="{DynamicResource Button.Secondary}" Margin="0,0,10,8" Padding="14,0"
+                                    Content="{ui:Loc {x:Static pages:ContractsText.OpenRenewal}}" Click="OnOpenRenewalClick" />
+                            <Button x:Name="PrintButton" Style="{DynamicResource Button.Secondary}" Margin="0,0,10,8" Padding="14,0"
+                                    ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Printer}" Content="{ui:Loc {x:Static pages:TemplatesText.PrintPdf}}" Click="OnPrintClick" />
+                            <Button x:Name="TerminateButton" Style="{DynamicResource Button.Secondary}" Margin="0,0,10,8" Padding="14,0"
+                                    Foreground="{DynamicResource Brush.Bad}" Content="{ui:Loc {x:Static pages:ContractsText.Terminate}}" Click="OnTerminateClick" />
+                            <Button x:Name="DeleteButton" Style="{DynamicResource Button.Secondary}" Margin="0,0,10,8" Padding="14,0"
+                                    Foreground="{DynamicResource Brush.Bad}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Trash}"
+                                    Content="{ui:Loc {x:Static pages:ContractsText.DeleteDraft}}" Click="OnDeleteClick" />
+                        </WrapPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                            <StackPanel x:Name="DetailPanel" Margin="0,0,8,0" />
+                        </ScrollViewer>
+                    </DockPanel>
+                    <controls:EmptyState x:Name="NoSelection" Visibility="Collapsed" VerticalAlignment="Center" Icon="{x:Static pages:DocumentIcons.Contract}" />
+                </Grid>
+            </Border>
+        </Grid>
+    </DockPanel>
+</shell:PageView>
