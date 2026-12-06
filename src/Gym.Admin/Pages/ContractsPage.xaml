@@ -87,7 +87,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:ContractsText.ColumnPeriod}}" Width="1.5*" MinWidth="120">
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:ContractsText.ColumnPeriod}}" Width="1.2*" MinWidth="100">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel VerticalAlignment="Center">
@@ -97,7 +97,7 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:ContractsText.ColumnState}}" Width="1.4*" MinWidth="112">
+                            <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:ContractsText.ColumnState}}" Width="1.7*" MinWidth="136">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <StackPanel VerticalAlignment="Center">
