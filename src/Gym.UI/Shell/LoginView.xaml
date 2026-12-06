@@ -82,9 +82,16 @@
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
                             <controls:Icon x:Name="MessageIcon" Size="18" StrokeThickness="2.2" VerticalAlignment="Top" Margin="0,2,10,0" />
                             <TextBlock x:Name="MessageText" Grid.Column="1" TextWrapping="Wrap" FontSize="14"
                                        Foreground="{DynamicResource Brush.Text}" />
+                            <!-- H2 stage 2: "Choose a server" when the server was not found on the LAN. -->
+                            <Button x:Name="MessageAction" Grid.Row="1" Grid.Column="1" Style="{DynamicResource Button.Secondary}" HorizontalAlignment="Left"
+                                    Margin="0,10,0,0" Visibility="Collapsed" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Search}" Click="OnMessageActionClick" />
                         </Grid>
                     </Border>
 

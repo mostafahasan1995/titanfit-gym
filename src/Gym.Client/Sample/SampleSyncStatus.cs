@@ -49,6 +49,21 @@ public sealed class SampleSyncStatus : ISyncStatus
         Changed(nameof(OldestPendingAt));
     }
 
+    /// <summary>
+    /// The server stopped answering a moment ago (H2: a router restart): the station retries and looks for it on the LAN
+    /// by its id; the chip says "Reconnecting…". <paramref name="waiting"/> changes are saved on this PC.
+    /// </summary>
+    public void SimulateReconnecting(int waiting)
+    {
+        online = false;
+        pending = waiting;
+        LastSyncAt = DateTime.UtcNow.AddSeconds(-40);
+        OldestPendingAt = waiting > 0 ? DateTime.UtcNow.AddSeconds(-25) : null;
+        Changed(nameof(IsOnline));
+        Changed(nameof(PendingCount));
+        Changed(nameof(OldestPendingAt));
+    }
+
     /// <summary>Back online with nothing waiting and nothing to look at.</summary>
     public void SimulateOnline()
     {

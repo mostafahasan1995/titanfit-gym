@@ -36,6 +36,13 @@
                                 <TextBlock x:Name="ShiftCashier" Style="{DynamicResource Text.Body}" Foreground="{DynamicResource Brush.TextTertiary}" />
                             </StackPanel>
                             <TextBlock x:Name="ShiftWhen" Style="{DynamicResource Text.Caption}" Margin="0,2,0,0" HorizontalAlignment="Left" />
+                            <!-- H2: closed on a till without the server: when, and when it reached the server. -->
+                            <StackPanel x:Name="OfflineCloseRow" Orientation="Horizontal" Margin="0,6,0,0" Visibility="Collapsed">
+                                <controls:Icon Data="{x:Static ui:UiIcons.WifiOff}" Size="16" StrokeThickness="2" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Brush.Warning}" />
+                                <TextBlock x:Name="OfflineCloseText" Margin="6,0,0,0" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                                           TextWrapping="Wrap" Foreground="{DynamicResource Brush.Warning}" />
+                            </StackPanel>
                         </StackPanel>
                     </DockPanel>
 

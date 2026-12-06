@@ -71,7 +71,8 @@
                     <ItemsControl x:Name="NavList" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel>
+                                <!-- H2: a page the login may not open is hidden (ShellPage.Permission). -->
+                                <StackPanel Visibility="{Binding Visibility}">
                                     <!-- The group name above the first page of a group (e.g. "HR"). -->
                                     <TextBlock Style="{DynamicResource Text.Overline}" Margin="14,12,8,6" Text="{Binding GroupLabel}"
                                                Visibility="{Binding GroupVisibility}" TextWrapping="Wrap" TextTrimming="None" />
@@ -144,18 +145,22 @@
                                     <Ellipse x:Name="LiveDot" Width="9" Height="9" VerticalAlignment="Center" />
                                     <controls:Icon x:Name="LiveIcon" Size="18" StrokeThickness="2" VerticalAlignment="Center" Visibility="Collapsed" />
                                 </Grid>
-                                <TextBlock x:Name="LiveText" Margin="8,0,0,0" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
-                                           Foreground="{DynamicResource Brush.TextTertiary}">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
+                                <!-- The state and (stations, H2) a second line: the last sync or since when changes wait. -->
+                                <StackPanel x:Name="LiveLines" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <StackPanel.Style>
+                                        <Style TargetType="StackPanel">
                                             <Style.Triggers>
                                                 <Trigger Property="ui:Responsive.IsNarrow" Value="True">
                                                     <Setter Property="Visibility" Value="Collapsed" />
                                                 </Trigger>
                                             </Style.Triggers>
                                         </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
+                                    </StackPanel.Style>
+                                    <TextBlock x:Name="LiveText" FontSize="13" FontWeight="SemiBold" LineHeight="16" LineStackingStrategy="BlockLineHeight"
+                                               Foreground="{DynamicResource Brush.TextTertiary}" />
+                                    <TextBlock x:Name="LiveSubText" FontSize="11" LineHeight="14" LineStackingStrategy="BlockLineHeight" Visibility="Collapsed"
+                                               Foreground="{DynamicResource Brush.TextSecondary}" />
+                                </StackPanel>
                                 <TextBlock x:Name="LiveShortText" Margin="8,0,0,0" FontSize="13" FontWeight="Bold" VerticalAlignment="Center"
                                            Foreground="{DynamicResource Brush.TextTertiary}">
                                     <TextBlock.Style>

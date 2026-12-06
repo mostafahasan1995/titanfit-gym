@@ -10,6 +10,7 @@ using Gym.Reception.Hardware;
 using Gym.Reception.Logic;
 using Gym.UI;
 using Gym.UI.Controls;
+using Gym.UI.Station;
 
 namespace Gym.Reception.Views;
 
@@ -102,10 +103,11 @@ internal sealed class PeriodChoiceView : UserControl
     private readonly MoneyText total;
     private readonly TextBlock totalOther;
     private readonly CurrencyPicker currencyPicker;
+    private readonly PaymentMethodPicker methodPicker;
 
     public PeriodChoiceView(
         FrameworkElement person, LocalText choiceLabel, IReadOnlyList<PeriodChoice> choices, DateOnly? currentEnd, DateOnly today, int? preselectMonths,
-        Currency currency = Currency.Usd)
+        Currency currency = Currency.Usd, IReadOnlyList<PaymentMethodDto>? methods = null)
     {
         ArgumentNullException.ThrowIfNull(choices);
         this.choices = choices;
@@ -151,6 +153,15 @@ internal sealed class PeriodChoiceView : UserControl
         facts.Children.Add(end);
         root.Children.Add(facts);
 
+        // H2: how the member pays (cash, card, transfer, the manager's own methods); hidden when only cash exists.
+        methodPicker = new PaymentMethodPicker { Margin = new Thickness(0, 6, 0, 0) };
+        methodPicker.Show(methods ?? []);
+        var methodLabel = Parts.Text(PaymentMethodText.PaymentMethod.For(language), "Text.Label");
+        methodLabel.Margin = new Thickness(2, 16, 2, 0);
+        methodLabel.Visibility = methodPicker.Visibility;
+        root.Children.Add(methodLabel);
+        root.Children.Add(methodPicker);
+
         var divider = new Border();
         divider.SetResourceReference(StyleProperty, "Divider");
         divider.Margin = new Thickness(0, 16, 0, 12);
@@ -191,8 +202,11 @@ internal sealed class PeriodChoiceView : UserControl
     /// <summary>The currency the customer pays in (pounds only while a rate exists).</summary>
     public Currency Currency => currencyPicker.Currency;
 
-    /// <summary>The payment to send with the request: the currency and the rate shown.</summary>
-    public PaymentRequest Payment => ExchangeRates.Current.Payment(Currency);
+    /// <summary>The payment to send with the request: the currency and the rate shown, and the payment method (H2).</summary>
+    public PaymentRequest Payment => ExchangeRates.Current.Payment(Currency) with { PaymentMethodId = methodPicker.MethodId };
+
+    /// <summary>Smoke screenshots: another payment method than cash.</summary>
+    public void ChooseMethod(int index) => methodPicker.Choose(index);
 
     /// <summary>False (and a red line) when nothing is chosen.</summary>
     public bool Validate()

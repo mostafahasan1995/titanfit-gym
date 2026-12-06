@@ -17,6 +17,27 @@ public sealed record SoldItem(ProductSalesDto Item, AppLanguage Language, Gym.Do
     public decimal Total => Item.Total;
 }
 
+/// <summary>
+/// H2: a shift closed on a till without the server (the close went through the outbox): "Closed offline at 22:05 · synced
+/// at 07:58", or "… · waiting to sync" while this PC has not sent it yet. Null for a shift closed online or still open.
+/// </summary>
+public static class ShiftCloseInfo
+{
+    public static string? OfflineLine(ShiftDto shift, AppLanguage language)
+    {
+        ArgumentNullException.ThrowIfNull(shift);
+        if (!shift.ClosedOffline || shift.ClosedAt is not { } closed)
+        {
+            return null;
+        }
+
+        var text = shift.CloseSyncedAt is { } synced
+            ? CafeteriaStationText.ClosedOfflineSynced.Format(language, SyncChip.When(closed, language), SyncChip.When(synced, language))
+            : CafeteriaStationText.ClosedOfflineWaiting.Format(language, SyncChip.When(closed, language));
+        return BidiText.FixNumbers(text, language);
+    }
+}
+
 /// <summary>A shift in the "Past shifts" list, with its totals.</summary>
 public sealed record ShiftListItem(ShiftSummaryDto Summary, AppLanguage Language)
 {

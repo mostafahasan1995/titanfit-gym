@@ -47,7 +47,8 @@ public sealed record ReceiptLayout(AppLanguage Language, IReadOnlyList<ReceiptRo
 {
     public const string BrandName = "TITANFIT";
 
-    public static ReceiptLayout ForSale(ReceiptDto receipt, AppLanguage language)
+    /// <param name="paymentMethod">H2: the name of the payment method when it is not cash (else the cash line).</param>
+    public static ReceiptLayout ForSale(ReceiptDto receipt, AppLanguage language, string? paymentMethod = null)
     {
         ArgumentNullException.ThrowIfNull(receipt);
         var rows = new List<ReceiptRow>
@@ -93,7 +94,10 @@ public sealed record ReceiptLayout(AppLanguage Language, IReadOnlyList<ReceiptRo
             rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.ReceiptRate.For(language), RateText(used, language)));
         }
 
-        rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.ReceiptPayment.For(language), (paidInSyp ? CafeteriaText.CashSyp : CafeteriaText.CashUsd).For(language)));
+        rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.ReceiptPayment.For(language),
+            receipt.PaymentMethodId is not null && paymentMethod is { Length: > 0 } method
+                ? method
+                : (paidInSyp ? CafeteriaText.CashSyp : CafeteriaText.CashUsd).For(language)));
         if (receipt.CashReceived is { } cash)
         {
             rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.CashReceived.For(language), Money.Format(receipt.Currency, cash, language)));
@@ -122,6 +126,18 @@ public sealed record ReceiptLayout(AppLanguage Language, IReadOnlyList<ReceiptRo
             new(ReceiptRowKind.Info, CafeteriaText.ShiftOpened.For(language), DateText.DateAndTime(shift.OpenedAt, language)),
             new(ReceiptRowKind.Info, CafeteriaText.ShiftClosed.For(language),
                 shift.ClosedAt is { } closed ? DateText.DateAndTime(closed, language) : CafeteriaText.ShiftStillOpen.For(language)),
+        };
+
+        // H2: closed on a till without the server: when it reached the server (or that it still waits).
+        if (shift.ClosedOffline && shift.ClosedAt is not null)
+        {
+            rows.Add(new(ReceiptRowKind.Info, CafeteriaStationText.ReportClosedOffline.For(language), shift.CloseSyncedAt is { } synced
+                ? CafeteriaStationText.ReportSyncedAt.Format(language, DateText.DateAndTime(synced, language))
+                : CafeteriaStationText.ReportWaitingSync.For(language)));
+        }
+
+        rows.AddRange(
+        [
             new(ReceiptRowKind.Separator),
             new(ReceiptRowKind.Amount, CafeteriaText.SalesCount.For(language), Number(summary.SaleCount)),
             new(ReceiptRowKind.Total, CafeteriaText.SalesTotal.For(language), Money.Format(cash, summary.SalesTotal, language)),
@@ -129,7 +145,7 @@ public sealed record ReceiptLayout(AppLanguage Language, IReadOnlyList<ReceiptRo
             new(ReceiptRowKind.Amount, CafeteriaText.ExpectedCash.For(language), Money.Format(cash, summary.ExpectedCash, language)),
             new(ReceiptRowKind.Amount, CafeteriaText.CountedCash.For(language),
                 shift.ClosingCash is { } counted ? Money.Format(cash, counted, language) : CafeteriaText.NotCounted.For(language)),
-        };
+        ]);
 
         if (summary.CashDifference is { } difference)
         {

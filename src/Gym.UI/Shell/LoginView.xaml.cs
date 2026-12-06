@@ -13,6 +13,7 @@ public partial class LoginView : UserControl
 {
     private readonly StationWindow host;
     private Func<AppLanguage, string>? message;
+    private (LocalText Label, Func<Task> Run)? messageAction;
     private bool busy;
 
     internal LoginView(StationWindow host, LocalText? notice)
@@ -63,6 +64,11 @@ public partial class LoginView : UserControl
         {
             MessageText.Text = message(language);
         }
+
+        if (messageAction is { } action)
+        {
+            MessageAction.Content = action.Label.For(language);
+        }
     }
 
     /// <summary>Asks the server whether it still needs its first admin, and says so when it cannot be reached.</summary>
@@ -87,9 +93,40 @@ public partial class LoginView : UserControl
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or GymApiException)
         {
-            ShowMessage(l => CommonText.ServerUnreachable.For(l), MessageTone.Warning);
+            if (!host.FindsServerOnLan || host.IsSample)
+            {
+                ShowMessage(l => CommonText.ServerUnreachable.For(l), MessageTone.Warning);
+                return;
+            }
+
+            await FindServerAsync().ConfigureAwait(true);
         }
     }
+
+    /// <summary>
+    /// H2 stage 2 (Reception, Cafeteria): the server did not answer, so the LAN is searched. Found at a new address: the
+    /// window switches to it (a new login screen says so). Not found: a calm message (signing in and working offline go on)
+    /// with "Choose a server"; when this PC does not know its server's id yet and servers answered, the picker opens.
+    /// </summary>
+    private async Task FindServerAsync()
+    {
+        ShowMessage(l => NetworkText.LoginSearching.For(l), MessageTone.Info);
+        var (result, found) = await host.SearchServerAsync().ConfigureAwait(true);
+        if (result == ServerSearch.Moved || !ReferenceEquals(host.Login, this))
+        {
+            return;
+        }
+
+        ShowServerNotFound();
+        if (host.Settings.ServerId is null && found > 0)
+        {
+            await host.OpenServerPickerAsync(firstRun: false).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>"The server was not found on the network…" with "Choose a server" (also a smoke screenshot).</summary>
+    internal void ShowServerNotFound() =>
+        ShowMessage(l => NetworkText.LoginNotFound.For(l), MessageTone.Warning, (NetworkText.ChooseServer, new Func<Task>(() => host.OpenServerPickerAsync(firstRun: false))));
 
     /// <summary>Switches to the "create the first admin" form (Admin app on a fresh server).</summary>
     internal void ShowSetup()
@@ -132,10 +169,17 @@ public partial class LoginView : UserControl
         AutomationProperties.SetName(input, label.For(language));
     }
 
-    private void ShowMessage(Func<AppLanguage, string> text, MessageTone tone)
+    private void ShowMessage(Func<AppLanguage, string> text, MessageTone tone, (LocalText Label, Func<Task> Run)? action = null)
     {
         message = text;
+        messageAction = action;
         MessageText.Text = text(UiLanguage.Current);
+        MessageAction.Visibility = action is null ? Visibility.Collapsed : Visibility.Visible;
+        if (action is { } shown)
+        {
+            MessageAction.Content = shown.Label.For(UiLanguage.Current);
+        }
+
         var (background, border, icon, geometry) = tone switch
         {
             MessageTone.Error => ("Brush.BadSoft", "Brush.BadLine", "Brush.Bad", UiIcons.Alert),
@@ -152,7 +196,17 @@ public partial class LoginView : UserControl
     private void ClearMessage()
     {
         message = null;
+        messageAction = null;
+        MessageAction.Visibility = Visibility.Collapsed;
         MessageBorder.Visibility = Visibility.Collapsed;
+    }
+
+    private async void OnMessageActionClick(object sender, RoutedEventArgs e)
+    {
+        if (messageAction is { } action)
+        {
+            await action.Run().ConfigureAwait(true);
+        }
     }
 
     private async Task SubmitAsync()

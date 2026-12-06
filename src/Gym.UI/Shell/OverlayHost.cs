@@ -249,6 +249,18 @@ public sealed class OverlayHost : Grid, IShellUi
         }
     }
 
+    /// <summary>Closes the open dialogs (as cancelled) and keeps the toasts, e.g. to open another dialog in their place.</summary>
+    public void CloseDialogs()
+    {
+        foreach (var (_, result) in open.ToList())
+        {
+            result.TrySetResult(false);
+        }
+
+        open.Clear();
+        dialogs.Children.Clear();
+    }
+
     /// <summary>Closes every dialog (as cancelled), the toasts and the busy overlay, e.g. at logout.</summary>
     public void CloseAll()
     {

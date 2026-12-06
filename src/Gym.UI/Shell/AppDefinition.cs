@@ -157,6 +157,12 @@ public sealed record ShellPage(string Id, Geometry Icon, LocalText Label, Func<P
     /// the same group. Pages without a group come first, as before.
     /// </summary>
     public LocalText? Group { get; init; }
+
+    /// <summary>
+    /// H2 stage 2: the permission (<see cref="PermissionNames"/>) a login needs to see this page in the sidebar; null =
+    /// every login of the app. The sidebar follows a live change of the login's permissions.
+    /// </summary>
+    public string? Permission { get; init; }
 }
 
 /// <summary>

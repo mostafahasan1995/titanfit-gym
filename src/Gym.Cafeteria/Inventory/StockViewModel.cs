@@ -90,6 +90,7 @@ public sealed record MovementRow(StockMovementDto Movement, AppLanguage Language
     {
         StockMovementType.StockIn => CafeteriaText.MovementStockIn,
         StockMovementType.Sale => CafeteriaText.MovementSale,
+        StockMovementType.CountAdjustment => CafeteriaStationText.MovementCount,
         _ => CafeteriaText.MovementAdjustment,
     }).For(Language);
 

@@ -47,6 +47,9 @@ public sealed record CheckInCardModel(
     public string RepeatText { get; init; } = "";
 
     public bool IsRepeat => RepeatText.Length > 0;
+
+    /// <summary>H2: a deleted member (red "Member deleted", never let in); Restore for a login with <c>members.delete</c>.</summary>
+    public bool IsDeleted { get; init; }
 }
 
 /// <summary>Turns a check-in result into the card text (green / amber / red, docs/PLAN.md "Check-in").</summary>
@@ -101,8 +104,30 @@ public static class CheckInCard
             ? ReceptionText.StatusExpiredYesterday.For(language)
             : ReceptionText.StatusExpiredAgo.Format(language, ReceptionFormat.Days(daysOverdue, language, ArabicCase.Genitive)),
         CheckInResult.NoSubscription => ReceptionText.StatusNoSubscription.For(language),
+        CheckInResult.MemberDeleted => ReceptionStationText.StatusDeleted.For(language),
         _ => ReceptionText.StatusUnknownCode.For(language),
     };
+
+    /// <summary>
+    /// The line under a deleted member's headline: "Deleted on 30 Nov 2026 by Sara Mansour · duplicate record" (empty while
+    /// the details are not loaded). Numbers in reading order for Arabic.
+    /// </summary>
+    public static string DeletedText(DeletedInfoDto? deleted, AppLanguage language)
+    {
+        if (deleted is null)
+        {
+            return "";
+        }
+
+        var day = DateText.ShortDate(DateOnly.FromDateTime(deleted.At.ToLocalTime()), language);
+        var text = (deleted.By, deleted.Note) switch
+        {
+            ({ Length: > 0 } by, { Length: > 0 } note) => ReceptionStationText.DeletedLineNote.Format(language, day, by, note),
+            ({ Length: > 0 } by, _) => ReceptionStationText.DeletedLine.Format(language, day, by),
+            _ => ReceptionStationText.DeletedOn.Format(language, day),
+        };
+        return BidiText.FixNumbers(text, language);
+    }
 
     /// <summary>The same status line for a member's membership (members list, details), or "No subscription".</summary>
     public static string StatusText(SubscriptionStatusDto? membership, AppLanguage language) => membership switch
@@ -171,6 +196,16 @@ public static class CheckInCard
                 "",
                 ReceptionText.NoteNoSubscription.For(language),
                 true),
+
+            // H2: a deleted member is never let in (no renew on the card: restore him first).
+            CheckInResult.MemberDeleted => new CheckInCardModel(
+                CardTone.Bad,
+                ReceptionStationText.HeadlineDeleted.For(language),
+                status,
+                "—",
+                "",
+                ReceptionStationText.NoteDeleted.For(language),
+                false) { IsDeleted = true },
             _ => new CheckInCardModel(
                 CardTone.Bad,
                 ReceptionText.HeadlineUnknown.For(language),
@@ -204,6 +239,7 @@ public static class CheckInCard
         CheckInResult.ExpiringSoon => CommonText.StatusExpiring,
         CheckInResult.Expired => CommonText.StatusExpired,
         CheckInResult.NoSubscription => CommonText.StatusNone,
+        CheckInResult.MemberDeleted => ReceptionStationText.StatusDeleted,
         _ => ReceptionText.ShortUnknown,
     };
 }

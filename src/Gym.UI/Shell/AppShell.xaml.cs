@@ -54,9 +54,43 @@ public partial class AppShell : UserControl
         {
             // Raised by the sync engine on its own thread.
             PropertyChangedEventManager.AddHandler(sync, OnSyncChanged, string.Empty);
+
+            // H2 stage 2: the status chip opens the server picker (the server moved, another server).
+            LiveBorder.Cursor = System.Windows.Input.Cursors.Hand;
+            LiveBorder.MouseLeftButtonUp += (_, _) => ServerPickerRequested?.Invoke(this, EventArgs.Empty);
         }
 
+        // H2 stage 2: the sidebar shows only the pages this login may open, and follows a live change of his permissions
+        // (the page on screen then says it is not allowed any more).
+        if (app.Pages.Any(p => p.Permission is not null))
+        {
+            StationAccess.For(context).Changed += (_, _) => ApplyAccess();
+        }
+
+        ApplyAccess();
         ApplyLanguage();
+    }
+
+    /// <summary>The status chip was tapped (Reception, Cafeteria): open the server picker.</summary>
+    internal event EventHandler? ServerPickerRequested;
+
+    /// <summary>The first sidebar page this login may open (the first page when none says).</summary>
+    public ShellPage FirstAllowedPage => App.Pages.FirstOrDefault(IsAllowed) ?? App.Pages[0];
+
+    /// <summary>A page without a permission is always shown; otherwise the login needs it (an administrator has all).</summary>
+    public bool IsAllowed(ShellPage page)
+    {
+        ArgumentNullException.ThrowIfNull(page);
+        return page.Permission is not { } name || Context.Session.Access.Allows(name);
+    }
+
+    /// <summary>Hides the sidebar pages the login may not open (H2 stage 2).</summary>
+    internal void ApplyAccess()
+    {
+        for (var i = 0; i < navItems.Count; i++)
+        {
+            navItems[i].Visibility = IsAllowed(App.Pages[i]) ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     internal event EventHandler? LogoutRequested;
@@ -272,45 +306,62 @@ public partial class AppShell : UserControl
         }
 
         lastPending = pending;
-        string text;
-        if (!online)
+
+        // H2 stage 2: the state ("Reconnecting…" right after the server stopped answering, then "Offline · N waiting")
+        // and a second line with the last sync, or since when changes wait.
+        var state = SyncChip.StateOf(online, sync.IsSyncing, pending, sync.LastSyncAt, DateTime.UtcNow, DateTime.UtcNow < syncedUntil);
+        var chip = SyncChip.For(state, pending, sync.LastSyncAt, sync.OldestPendingAt, language);
+        switch (state)
         {
-            text = pending > 0 ? SyncText.OfflinePending.Format(language, pending) : SyncText.Offline.For(language);
-            SetChip(ChipLook.Warning, "Brush.Warning", UiIcons.WifiOff);
-        }
-        else if (pending > 0 || sync.IsSyncing)
-        {
-            text = pending > 0 ? SyncText.OnlinePending.Format(language, pending) : SyncText.Syncing.For(language);
-            SetChip(ChipLook.Tinted, "Brush.Accent", UiIcons.Sync);
-        }
-        else if (DateTime.UtcNow < syncedUntil)
-        {
-            text = SyncText.Synced.For(language);
-            SetChip(ChipLook.Good, "Brush.Good", UiIcons.Check);
-        }
-        else
-        {
-            text = SyncText.Online.For(language);
-            SetChip(ChipLook.Plain, "Brush.Good", null);
+            case SyncChipState.Offline:
+                SetChip(ChipLook.Warning, "Brush.Warning", UiIcons.WifiOff);
+                break;
+            case SyncChipState.Reconnecting:
+                SetChip(ChipLook.Tinted, "Brush.Accent", UiIcons.Sync);
+                break;
+            case SyncChipState.Sending:
+                SetChip(ChipLook.Tinted, "Brush.Accent", UiIcons.Sync);
+                break;
+            case SyncChipState.JustSynced:
+                SetChip(ChipLook.Good, "Brush.Good", UiIcons.Check);
+                break;
+            default:
+                SetChip(ChipLook.Plain, "Brush.Good", null);
+                break;
         }
 
-        LiveText.Text = BidiText.FixNumbers(text, language);
+        LiveText.Text = chip.Text;
+        LiveSubText.Text = chip.SubText;
+        LiveSubText.Visibility = Visibility.Visible;
         // Compact (narrow window): only the number of changes waiting next to the light.
         LiveShortText.Text = pending > 0 ? pending.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
         var lastSync = sync.LastSyncAt is { } at ? SyncText.LastSync.Format(language, DateText.DateAndTime(at, language)) : SyncText.NeverSynced.For(language);
-        LiveBorder.ToolTip = LiveText.Text + Environment.NewLine + BidiText.FixNumbers(lastSync, language);
+        LiveBorder.ToolTip = LiveText.Text + Environment.NewLine + BidiText.FixNumbers(lastSync, language)
+                             + Environment.NewLine + NetworkText.ChipTapHint.For(language);
         AutomationProperties.SetName(LiveBorder, SyncText.SyncStatus.For(language));
 
         var attention = sync.Attention.Count;
         SyncBanner.ToolTip = null;
         if (attention > 0)
         {
+            SyncBannerIcon.Data = UiIcons.Alert;
             SyncBannerText.Text = BidiText.FixNumbers(SyncText.AttentionBanner.Format(language, attention), language);
             SyncBanner.SetResourceReference(Border.BackgroundProperty, "Brush.BadSoft");
             SyncBanner.SetResourceReference(Border.BorderBrushProperty, "Brush.BadLine");
             SyncBannerIcon.SetResourceReference(Controls.Icon.ForegroundProperty, "Brush.Bad");
             AttentionButton.Content = SyncText.ShowList.For(language);
             AttentionButton.Visibility = Visibility.Visible;
+            SyncBanner.Visibility = Visibility.Visible;
+        }
+        else if (state == SyncChipState.Reconnecting)
+        {
+            // Calm: the PC retries and looks for the server on the LAN by its id; work goes on.
+            SyncBannerText.Text = NetworkText.ReconnectingBanner.For(language);
+            SyncBanner.SetResourceReference(Border.BackgroundProperty, "Brush.AccentSoft");
+            SyncBanner.SetResourceReference(Border.BorderBrushProperty, "Brush.AccentLine");
+            SyncBannerIcon.SetResourceReference(Controls.Icon.ForegroundProperty, "Brush.Accent");
+            SyncBannerIcon.Data = UiIcons.Sync;
+            AttentionButton.Visibility = Visibility.Collapsed;
             SyncBanner.Visibility = Visibility.Visible;
         }
         else if (!online)
@@ -321,6 +372,7 @@ public partial class AppShell : UserControl
             SyncBanner.SetResourceReference(Border.BackgroundProperty, "Brush.WarningSoft");
             SyncBanner.SetResourceReference(Border.BorderBrushProperty, "Brush.WarningLine");
             SyncBannerIcon.SetResourceReference(Controls.Icon.ForegroundProperty, "Brush.Warning");
+            SyncBannerIcon.Data = UiIcons.Alert;
             AttentionButton.Visibility = Visibility.Collapsed;
             SyncBanner.Visibility = Visibility.Visible;
         }
@@ -722,6 +774,22 @@ public partial class AppShell : UserControl
         }
 
         public Visibility GroupVisibility { get; } = startsGroup ? Visibility.Visible : Visibility.Collapsed;
+
+        private Visibility visibility = Visibility.Visible;
+
+        /// <summary>Collapsed for a page the login may not open (H2).</summary>
+        public Visibility Visibility
+        {
+            get => visibility;
+            set
+            {
+                if (visibility != value)
+                {
+                    visibility = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Visibility)));
+                }
+            }
+        }
 
         public string Label
         {

@@ -1,5 +1,6 @@
 using System.Net.Http;
 using Gym.Client;
+using Gym.Client.Discovery;
 using Gym.Client.Sample;
 using Gym.UI.Station;
 
@@ -16,6 +17,13 @@ public sealed class StationServices
 
     /// <summary>Calls <c>GET /health</c> on a server address (the "Test connection" button).</summary>
     public required Func<Uri, CancellationToken, Task<HealthResponse>> TestServerAsync { get; init; }
+
+    /// <summary>
+    /// Searches the LAN for TitanFit servers (H2 stage 2, the server picker and the login's search for a server that
+    /// moved): about 1.5 s. The smoke screenshots answer with <see cref="SampleNetwork.Servers"/>.
+    /// </summary>
+    public Func<CancellationToken, Task<IReadOnlyList<DiscoveredServer>>> DiscoverAsync { get; init; } =
+        ct => new LanDiscovery().DiscoverAsync(null, ct);
 
     /// <summary>The smoke screenshots: sample data, nothing saved, no hardware.</summary>
     public bool IsSample { get; init; }
@@ -72,6 +80,7 @@ public sealed class StationServices
             CreateApi = _ => api,
             CreateLive = _ => api.Live,
             TestServerAsync = (_, ct) => api.GetHealthAsync(ct),
+            DiscoverAsync = _ => Task.FromResult(SampleNetwork.Servers),
             IsSample = true,
         };
     }

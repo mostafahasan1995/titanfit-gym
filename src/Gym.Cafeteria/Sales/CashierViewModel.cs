@@ -197,6 +197,9 @@ public sealed class CashierViewModel : ObservableObject
         set => SetProperty(ref payCurrency, value);
     }
 
+    /// <summary>H2: the payment method chosen at checkout (null: cash).</summary>
+    public int? PaymentMethodId { get; set; }
+
     /// <summary>The currency really used: pounds need a rate.</summary>
     public Currency EffectiveCurrency => Rates.IsSypMode || (PayCurrency == Currency.Syp && Rates.HasRate) ? Currency.Syp : Currency.Usd;
 
@@ -345,7 +348,7 @@ public sealed class CashierViewModel : ObservableObject
         ReceiptDto receipt;
         try
         {
-            var payment = Rates.Payment(EffectiveCurrency);
+            var payment = Rates.Payment(EffectiveCurrency) with { PaymentMethodId = PaymentMethodId };
             receipt = await api.CreateSaleAsync(new CreateSaleRequest(station(), Cart.ToSaleLines(), cashReceived, payment), ct).ConfigureAwait(true);
         }
         catch (GymApiException ex) when (ex.Code == "insufficient_stock")

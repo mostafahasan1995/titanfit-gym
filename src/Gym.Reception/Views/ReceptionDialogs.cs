@@ -7,6 +7,7 @@ using Gym.Domain;
 using Gym.Reception.Logic;
 using Gym.UI;
 using Gym.UI.Shell;
+using Gym.UI.Station;
 
 namespace Gym.Reception.Views;
 
@@ -40,13 +41,14 @@ internal static class ReceptionDialogs
         ArgumentNullException.ThrowIfNull(member);
         var language = context.Language;
         var plans = await context.Api.GetPlansAsync().ConfigureAwait(true);
+        var methods = await OfferedMethodsAsync(context).ConfigureAwait(true);
         var choices = plans.Select(p => new PeriodChoice(p.Months, p.Price, p.Id)).ToList();
         var person = Parts.Person(
             member.FullName,
             Parts.IdLine(member.MemberNoText, member.Phone, language),
             photo,
             CurrentLine(member.Membership, language));
-        var view = new PeriodChoiceView(person, ReceptionText.Duration, choices, member.Membership?.EndDate, Today, preselectMonths: 1, currency: currency);
+        var view = new PeriodChoiceView(person, ReceptionText.Duration, choices, member.Membership?.EndDate, Today, preselectMonths: 1, currency: currency, methods: methods);
         SubscriptionDto? renewed = null;
         await context.Ui.ShowDialogAsync(new DialogRequest
         {
@@ -70,9 +72,44 @@ internal static class ReceptionDialogs
         if (renewed is not null)
         {
             context.Ui.Toast(BidiText.FixNumbers(ReceptionText.RenewedUntil.Format(context.Language, DateText.ShortDate(renewed.EndDate, context.Language)), context.Language));
+
+            // H3: the terms step when the member has not accepted the current version (never required: Skip).
+            var status = await TermsStatusAsync(context, member.Id).ConfigureAwait(true);
+            if (TermsStatus.AskAtRenewal(status))
+            {
+                await TermsDialogs.AcceptAsync(context, member, AcceptanceContext.Renewal, status).ConfigureAwait(true);
+            }
         }
 
         return renewed;
+    }
+
+    /// <summary>The payment methods this PC offers (its copy, also offline); only cash when they cannot be read.</summary>
+    public static async Task<IReadOnlyList<PaymentMethodDto>> OfferedMethodsAsync(PageContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        try
+        {
+            return PaymentMethods.Offered(await context.Api.GetPaymentMethodsAsync().ConfigureAwait(true));
+        }
+        catch (Exception ex) when (ex is GymApiException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>A member's status with the membership terms, or null when it cannot be read.</summary>
+    public static async Task<AcceptanceStatusDto?> TermsStatusAsync(PageContext context, Guid memberId)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        try
+        {
+            return TermsStatus.Terms(await context.Api.GetAcceptanceStatusAsync(memberId: memberId).ConfigureAwait(true));
+        }
+        catch (Exception ex) when (ex is GymApiException or System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Buy or renew the private training service (months × the monthly fee). The new period, or null.</summary>
@@ -84,9 +121,10 @@ internal static class ReceptionDialogs
         var language = context.Language;
         var settings = await context.Api.GetSettingsAsync().ConfigureAwait(true);
         var fee = settings.PrivateTrainingMonthlyFee;
+        var methods = await OfferedMethodsAsync(context).ConfigureAwait(true);
         var choices = PrivateServiceMonths.Select(m => new PeriodChoice(m, PrivateTrainingRules.CalculatePrice(m, fee), null)).ToList();
         var person = Parts.Person(name, Parts.IdLine(memberNoText, phone, language), photo, ServiceLine(service, language));
-        var view = new PeriodChoiceView(person, ReceptionText.PrivateServiceDuration, choices, service?.EndDate, Today, preselectMonths: 1, currency: currency);
+        var view = new PeriodChoiceView(person, ReceptionText.PrivateServiceDuration, choices, service?.EndDate, Today, preselectMonths: 1, currency: currency, methods: methods);
         SubscriptionDto? paid = null;
         await context.Ui.ShowDialogAsync(new DialogRequest
         {

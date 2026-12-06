@@ -23,7 +23,10 @@ public partial class ShiftClosePage : PageView
     {
         InitializeComponent();
         printer = CafeteriaApp.PrinterFor(context);
-        model = new ShiftViewModel(context.Api, () => Context.StationName, context.Session.IsAdmin ? null : context.Session.Staff.Id, context.Language);
+        // H2: every cashier's shifts with cafeteria.all-sales (an administrator has it), otherwise his own.
+        var allSales = context.Session.Access.Allows(PermissionNames.CafeteriaAllSales);
+        model = new ShiftViewModel(context.Api, () => Context.StationName, allSales ? null : context.Session.Staff.Id, context.Language);
+        StationAccess.For(context).Changed += (_, _) => UpdateCloseState();
         HistoryList.ItemsSource = model.History;
         model.PropertyChanged += (_, e) =>
         {
@@ -69,7 +72,11 @@ public partial class ShiftClosePage : PageView
         var language = Context.Language;
         if (Context.Sync is not { } sync || sync.CanCloseShift)
         {
-            CloseButton.IsEnabled = true;
+            // H2: closing needs cafeteria.shift-close (off with the reason otherwise).
+            var allowed = StationAccess.For(Context).Allows(PermissionNames.CafeteriaShiftClose);
+            CloseButton.IsEnabled = allowed;
+            ToolTipService.SetShowOnDisabled(CloseButton, true);
+            CloseButton.ToolTip = allowed ? null : CafeteriaStationText.ActionNotAllowed.For(language);
             CloseBlockedText.Visibility = Visibility.Collapsed;
             CountedField.Visibility = Visibility.Visible;
             NoteField.Visibility = Visibility.Visible;
@@ -119,6 +126,10 @@ public partial class ShiftClosePage : PageView
                 ? CafeteriaText.OpenedClosed.Format(language, DateText.DateAndTime(shift.OpenedAt, language), DateText.Time(closed))
                 : CafeteriaText.OpenedAt.Format(language, DateText.DateAndTime(shift.OpenedAt, language)),
             language);
+        var offlineLine = ShiftCloseInfo.OfflineLine(shift, language);
+        OfflineCloseText.Text = offlineLine ?? "";
+        OfflineCloseRow.Visibility = offlineLine is null ? Visibility.Collapsed : Visibility.Visible;
+
         // The shift's figures are in its cash currency (a past shift keeps the currency it was recorded in).
         var cash = shift.CashCurrency;
         SalesCountText.Text = NumberText.Format(shown.SaleCount);
@@ -300,6 +311,24 @@ public partial class ShiftClosePage : PageView
     }
 
     private async void OnPrintClick(object sender, RoutedEventArgs e) => await ShowReportAsync().ConfigureAwait(true);
+
+    /// <summary>
+    /// Smoke screenshots (H2): yesterday's shift, closed on a till without the server; its close reached the server this
+    /// morning. <paramref name="report"/>: its shift (Z) report too.
+    /// </summary>
+    internal async Task ShowClosedOfflineSampleAsync(bool report)
+    {
+        var yesterday = DateOnly.FromDateTime(DateTime.Today.AddDays(-1));
+        var shifts = await Context.Api.GetShiftsAsync(yesterday, yesterday).ConfigureAwait(true);
+        if (shifts.FirstOrDefault(s => s.ClosedOffline) is { } shift)
+        {
+            await model.ShowAsync(shift.Id).ConfigureAwait(true);
+            if (report)
+            {
+                _ = ShowReportAsync();
+            }
+        }
+    }
 
     /// <summary>Smoke screenshot "shift-report": opens the report preview (the screenshot closes it).</summary>
     internal Task OpenReportForScreenshot()

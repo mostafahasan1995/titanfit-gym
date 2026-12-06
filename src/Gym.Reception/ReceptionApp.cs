@@ -31,16 +31,32 @@ internal static class ReceptionApp
 
         // Touch screen, check-in read from a distance: drawn larger on big screens than the other apps.
         ScaleReference = UiScale.TouchReference,
+        // H2 stage 2: the sidebar shows the pages the login's permissions allow (and follows a live change).
         Pages =
         [
-            new("check-in", UiIcons.Scan, ReceptionText.CheckIn, context => new CheckInPage(context)),
-            new("new-member", UiIcons.UserPlus, ReceptionText.NewMember, context => new NewMemberPage(context)),
-            new("members", UiIcons.Users, ReceptionText.Members, context => new MembersPage(context)) { Title = ReceptionText.MembersTitle },
-            new("private-trainers", UiIcons.Dumbbell, ReceptionText.PrivateTrainers, context => new PrivateTrainersPage(context)),
+            new("check-in", UiIcons.Scan, ReceptionText.CheckIn, context => new CheckInPage(context)) { Permission = PermissionNames.CheckIn },
+            new("new-member", UiIcons.UserPlus, ReceptionText.NewMember, context => new NewMemberPage(context)) { Permission = PermissionNames.MembersCreate },
+            new("members", UiIcons.Users, ReceptionText.Members, context => new MembersPage(context))
+            {
+                Title = ReceptionText.MembersTitle,
+                Permission = PermissionNames.MembersView,
+            },
+            new("private-trainers", UiIcons.Dumbbell, ReceptionText.PrivateTrainers, context => new PrivateTrainersPage(context))
+            {
+                Permission = PermissionNames.PrivateTrainers,
+            },
 
             // H1: the staff attendance kiosk (every employee clocks in and out here, the receptionist too).
-            new("staff-attendance", KioskIcons.Fingerprint, KioskText.Title, context => new StaffAttendancePage(context)),
+            new("staff-attendance", KioskIcons.Fingerprint, KioskText.Title, context => new StaffAttendancePage(context))
+            {
+                Permission = PermissionNames.StaffAttendance,
+            },
         ],
+
+        // H2: the sample receptionist may delete and restore members (the manager ticked it for her), so the screenshots
+        // show Delete and Restore.
+        SampleSetup = api => api.SetStaffPermissionsAsync(
+            2, new SetStaffPermissionsRequest([new PermissionOverrideDto(PermissionNames.MembersDelete, true)])),
         SmokeStates =
         [
             new("check-in-expiring", "check-in", view => ((CheckInPage)view).ShowSampleAsync(SubscriptionStatus.ExpiringSoon)),
@@ -66,6 +82,16 @@ internal static class ReceptionApp
             new("staff-attendance-unknown", "staff-attendance", view => ((StaffAttendancePage)view).ShowSampleAsync(KioskSampleState.UnknownCard)),
             new("staff-attendance-inactive", "staff-attendance", view => ((StaffAttendancePage)view).ShowSampleAsync(KioskSampleState.Inactive)),
             new("members-fingerprint", "members", view => ((MembersPage)view).ShowFingerprintSampleAsync()),
+
+            // H2 / H3 stage 2: a deleted member at the door (red card, Restore), the Deleted filter and the delete dialog,
+            // the manager's own fields, the payment method, the membership terms step (ticked, signed) at registration and
+            // at a renewal.
+            new("check-in-deleted", "check-in", view => ((CheckInPage)view).ShowDeletedSampleAsync()),
+            new("members-deleted", "members", view => ((MembersPage)view).ShowDeletedSampleAsync()),
+            new("members-delete", "members", view => ((MembersPage)view).ShowDeleteSampleAsync()),
+            new("members-fields", "members", view => ((MembersPage)view).ShowFieldsSampleAsync()),
+            new("members-renew-terms", "members", view => ((MembersPage)view).ShowRenewTermsSampleAsync()),
+            new("new-member-terms", "new-member", view => ((NewMemberPage)view).ShowTermsSampleAsync()),
 
             // The exchange rate states: the chip in the header turns amber (an older rate) or goes away (no rate). The
             // station apps show no warning banner (owner, 2026-12-01); the Admin app and the 11:00 reminder do.

@@ -24,6 +24,13 @@
             </StackPanel>
         </Grid>
 
+        <!-- H2 stage 2 (Reception, Cafeteria): look for the gym's server on the LAN (the server picker). -->
+        <StackPanel x:Name="FindPanel" Margin="0,14,0,0" Visibility="Collapsed">
+            <Button x:Name="FindButton" Style="{DynamicResource Button.Ghost}" HorizontalAlignment="Left"
+                    ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Search}" Click="OnFindClick" />
+            <TextBlock x:Name="FindHint" Style="{DynamicResource Text.Caption}" Margin="2,4,2,0" TextWrapping="Wrap" />
+        </StackPanel>
+
         <controls:FormField x:Name="StationField" Margin="0,20,0,0">
             <TextBox x:Name="StationBox" MaxLength="{x:Static station:StationSettings.StationNameMaxLength}" />
         </controls:FormField>

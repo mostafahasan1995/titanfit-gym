@@ -43,6 +43,9 @@
                                  Content="{ui:Loc {x:Static ui:CommonText.StatusExpiring}}" Checked="OnFilterChecked" />
                     <RadioButton x:Name="FilterExpired" Style="{DynamicResource Lang.Toggle}" GroupName="MemberFilter" Margin="4,0,0,0"
                                  Content="{ui:Loc {x:Static ui:CommonText.StatusExpired}}" Checked="OnFilterChecked" />
+                    <!-- H2: the deleted members (hidden from the other lists), with Restore. -->
+                    <RadioButton x:Name="FilterDeleted" Style="{DynamicResource Lang.Toggle}" GroupName="MemberFilter" Margin="4,0,0,0"
+                                 Content="{ui:Loc {x:Static local:ReceptionStationText.FilterDeleted}}" Checked="OnFilterChecked" />
                 </WrapPanel>
 
                 <Grid x:Name="ScanPanel" DockPanel.Dock="Top" Height="230" Margin="0,12,0,0" Visibility="Collapsed">
@@ -69,7 +72,10 @@
                                                    FlowDirection="{Binding NameDirection}" HorizontalAlignment="Left" />
                                         <TextBlock Text="{Binding IdLine}" Style="{DynamicResource Text.Caption}" Margin="0,2,0,0" />
                                     </StackPanel>
-                                    <controls:StatusPill Grid.Column="4" Status="{Binding Status}" FontSize="12" />
+                                    <Grid Grid.Column="4">
+                                        <controls:StatusPill Status="{Binding Status}" FontSize="12" Visibility="{Binding StatusVisibility}" />
+                                        <controls:StatusPill Tone="Bad" Text="{Binding DeletedLabel}" FontSize="12" Visibility="{Binding DeletedVisibility}" />
+                                    </Grid>
                                 </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -109,11 +115,29 @@
                                            Foreground="{DynamicResource Brush.Text}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left" />
                                 <TextBlock x:Name="DetailIdLine" Style="{DynamicResource Text.Caption}" FontSize="14" Margin="0,4,0,0" />
                                 <WrapPanel Margin="0,10,0,0">
+                                    <controls:StatusPill x:Name="DeletedPill" Tone="Bad" Margin="0,0,8,6" Visibility="Collapsed"
+                                                         Text="{ui:Loc {x:Static local:ReceptionStationText.StatusDeleted}}" />
                                     <controls:StatusPill x:Name="DetailPill" Margin="0,0,8,6" />
                                     <controls:StatusPill x:Name="TypePill" Tone="Gold" Margin="0,0,8,6" />
                                     <TextBlock x:Name="DetailStatus" Style="{DynamicResource Text.Caption}" FontSize="14" VerticalAlignment="Center" Margin="0,0,0,6" />
                                 </WrapPanel>
-                                <WrapPanel Margin="0,8,0,0">
+                                <!-- H2: a deleted member: when, by whom, the note, and Restore (members.delete). -->
+                                <Border x:Name="DeletedBanner" Margin="0,8,0,0" Padding="14,10" CornerRadius="14" BorderThickness="1" Visibility="Collapsed"
+                                        Background="{DynamicResource Brush.BadSoft}" BorderBrush="{DynamicResource Brush.BadLine}">
+                                    <DockPanel>
+                                        <Button x:Name="RestoreButton" DockPanel.Dock="Right" Margin="12,0,0,0" Padding="14,0" FontSize="14" VerticalAlignment="Center"
+                                                ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Renew}" Click="OnRestoreClick"
+                                                Content="{ui:Loc {x:Static local:ReceptionStationText.Restore}}" />
+                                        <controls:Icon DockPanel.Dock="Left" Data="{x:Static ui:UiIcons.Trash}" Size="20" VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource Brush.Bad}" />
+                                        <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock x:Name="DeletedText" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Brush.Bad}" />
+                                            <TextBlock Style="{DynamicResource Text.Caption}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                       Text="{ui:Loc {x:Static local:ReceptionStationText.DeletedActionsOff}}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <WrapPanel x:Name="ActionsPanel" Margin="0,8,0,0">
                                     <Button x:Name="RenewButton" Style="{DynamicResource Button.Gold}" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnRenewClick"
                                             ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Renew}" Content="{ui:Loc {x:Static local:ReceptionText.Renew}}" />
                                     <Button x:Name="QrButton" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnQrClick" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Qr}"
@@ -125,13 +149,28 @@
                                     <!-- H1: the member's fingerprint (enrol with the reader; an admin may remove one). -->
                                     <Button x:Name="EnrollFingerButton" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnEnrollFingerClick"
                                             ui:ThemeAssist.Icon="{x:Static att:KioskIcons.Fingerprint}" Content="{ui:Loc {x:Static local:ReceptionHrText.Enroll}}" />
-                                    <Button x:Name="FingerprintsButton" Margin="0,0,0,8" Padding="14,0" FontSize="14" Click="OnFingerprintsClick" Visibility="Collapsed"
+                                    <Button x:Name="FingerprintsButton" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnFingerprintsClick" Visibility="Collapsed"
                                             ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Trash}" Content="{ui:Loc {x:Static local:ReceptionHrText.ManageFingerprints}}" />
+                                    <!-- H2: the manager's own member fields; H3: the membership terms; H2: delete (soft). -->
+                                    <Button x:Name="FieldsButton" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnFieldsClick" Visibility="Collapsed"
+                                            ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Settings}" Content="{ui:Loc {x:Static local:ReceptionStationText.EditDetails}}" />
+                                    <Button x:Name="TermsButton" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnTermsClick"
+                                            ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Receipt}" Content="{ui:Loc {x:Static local:ReceptionStationText.TermsButton}}" />
+                                    <Button x:Name="DeleteButton" Style="{DynamicResource Button.Ghost}" Margin="0,0,0,8" Padding="12,0" FontSize="14" Click="OnDeleteClick"
+                                            Foreground="{DynamicResource Brush.Bad}" Visibility="Collapsed"
+                                            ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Trash}" Content="{ui:Loc {x:Static local:ReceptionStationText.DeleteMember}}" />
                                 </WrapPanel>
                                 <DockPanel x:Name="FingerprintRow" Margin="0,2,0,0">
                                     <controls:Icon DockPanel.Dock="Left" Data="{x:Static att:KioskIcons.Fingerprint}" Size="18" VerticalAlignment="Top"
                                                    Foreground="{DynamicResource Brush.Accent}" />
                                     <TextBlock x:Name="FingerprintText" Margin="8,0,0,0" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Brush.TextTertiary}" />
+                                </DockPanel>
+                                <!-- H3: where the member stands with the membership terms (a notice only). -->
+                                <DockPanel x:Name="TermsRow" Margin="0,4,0,0">
+                                    <controls:Icon x:Name="TermsIcon" DockPanel.Dock="Left" Data="{x:Static ui:UiIcons.Receipt}" Size="18" VerticalAlignment="Top"
+                                                   Foreground="{DynamicResource Brush.Accent}" />
+                                    <TextBlock x:Name="TermsText" Margin="8,0,0,0" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"
                                                Foreground="{DynamicResource Brush.TextTertiary}" />
                                 </DockPanel>
                                 <!-- H1: what the manager does not allow reception (those buttons are off). -->

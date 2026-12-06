@@ -1,0 +1,274 @@
+<!--
+    Stock count (H2): start a count (a snapshot of the system quantities, needs the server), enter the counted quantities
+    with a fast keypad (on the screen or the keyboard; a scanned barcode picks the item), see the differences in quantity
+    and value live, apply them with a note (stock movements "count adjustment"), and the past counts.
+    Logic: Inventory/StockCountSheet.cs. Strings: CafeteriaStationText.cs.
+-->
+<shell:PageView x:Class="Gym.Cafeteria.Pages.StockCountPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Gym.UI;assembly=Gym.UI"
+                xmlns:shell="clr-namespace:Gym.UI.Shell;assembly=Gym.UI"
+                xmlns:controls="clr-namespace:Gym.UI.Controls;assembly=Gym.UI"
+                xmlns:local="clr-namespace:Gym.Cafeteria">
+    <shell:PageView.Resources>
+        <Style x:Key="Key.Button" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Margin" Value="4" />
+            <Setter Property="Height" Value="54" />
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Focusable" Value="False" />
+            <Style.Triggers>
+                <Trigger Property="ui:Responsive.IsShort" Value="True">
+                    <Setter Property="Height" Value="46" />
+                    <Setter Property="FontSize" Value="19" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </shell:PageView.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="20" />
+            <ColumnDefinition x:Name="KeypadColumn" Width="0.62*" MinWidth="300" MaxWidth="380" />
+        </Grid.ColumnDefinitions>
+
+        <!-- The count, the start panel or the past counts -->
+        <Border Grid.Column="0" Style="{DynamicResource Card}">
+            <DockPanel>
+                <controls:SplitRow DockPanel.Dock="Top">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="CurrentTab" Style="{DynamicResource Lang.Toggle}" GroupName="CountTab" IsChecked="True"
+                                     Content="{ui:Loc {x:Static local:CafeteriaStationText.CurrentCount}}" Checked="OnTabChecked" />
+                        <RadioButton x:Name="HistoryTab" Style="{DynamicResource Lang.Toggle}" GroupName="CountTab" Margin="4,0,0,0"
+                                     Content="{ui:Loc {x:Static local:CafeteriaStationText.PastCounts}}" Checked="OnTabChecked" />
+                    </StackPanel>
+                    <Button x:Name="CancelCountButton" Style="{DynamicResource Button.Ghost}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Close}"
+                            Content="{ui:Loc {x:Static local:CafeteriaStationText.CancelCount}}" Click="OnCancelCountClick" />
+                    <Button x:Name="ApplyButton" Style="{DynamicResource Button.Gold}" Padding="18,0" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Check}"
+                            Content="{ui:Loc {x:Static local:CafeteriaStationText.ApplyCount}}" Click="OnApplyClick" />
+                </controls:SplitRow>
+
+                <Grid Margin="0,14,0,0">
+                    <!-- The open count -->
+                    <DockPanel x:Name="CountPanel" Visibility="Collapsed">
+                        <Grid DockPanel.Dock="Top">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="ProgressText" Style="{DynamicResource Text.H2}" FontSize="20" />
+                                <TextBlock x:Name="StartedText" Style="{DynamicResource Text.Caption}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                <TextBlock Style="{DynamicResource Text.Overline}" HorizontalAlignment="Right"
+                                           Text="{ui:Loc {x:Static local:CafeteriaStationText.TotalDifference}}" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,2,0,0">
+                                    <TextBlock x:Name="TotalQuantityText" FontSize="18" FontWeight="Bold" FlowDirection="LeftToRight" VerticalAlignment="Center" />
+                                    <controls:MoneyText x:Name="TotalValueText" FontSize="18" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+
+                        <controls:SplitRow DockPanel.Dock="Top" Margin="0,12,0,0">
+                            <controls:SearchBox x:Name="Search" MinWidth="200" SearchChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown"
+                                                ui:ThemeAssist.Placeholder="{ui:Loc {x:Static local:CafeteriaStationText.ScanOrSearch}}" />
+                            <RadioButton x:Name="FilterAll" Style="{DynamicResource Lang.Toggle}" GroupName="CountFilter" IsChecked="True"
+                                         Content="{ui:Loc {x:Static local:CafeteriaStationText.FilterAll}}" Checked="OnFilterChecked" />
+                            <RadioButton x:Name="FilterNotCounted" Style="{DynamicResource Lang.Toggle}" GroupName="CountFilter"
+                                         Content="{ui:Loc {x:Static local:CafeteriaStationText.FilterNotCounted}}" Checked="OnFilterChecked" />
+                            <RadioButton x:Name="FilterDifferences" Style="{DynamicResource Lang.Toggle}" GroupName="CountFilter"
+                                         Content="{ui:Loc {x:Static local:CafeteriaStationText.FilterDifferences}}" Checked="OnFilterChecked" />
+                        </controls:SplitRow>
+
+                        <Grid Margin="0,10,0,0">
+                            <DataGrid x:Name="LinesGrid" SelectionMode="Single" SelectionChanged="OnLineSelected">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static local:CafeteriaText.Item}}" Width="2.4*" MinWidth="120">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                               FlowDirection="{Binding NameDirection}" HorizontalAlignment="Left" />
+                                                    <TextBlock Text="{Binding Category}" FontSize="12" Foreground="{DynamicResource Brush.TextSecondary}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static local:CafeteriaStationText.ColumnSystem}}" Width="0.8*" MinWidth="58">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding SystemText}" FontSize="15" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                                           FlowDirection="LeftToRight" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static local:CafeteriaStationText.ColumnCounted}}" Width="0.85*" MinWidth="62">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding CountedText}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                                           FlowDirection="LeftToRight" Foreground="{DynamicResource Brush.Text}" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static local:CafeteriaStationText.ColumnDifference}}" Width="0.95*" MinWidth="72">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Grid VerticalAlignment="Center" HorizontalAlignment="Left">
+                                                    <controls:StatusPill Tone="{Binding DifferenceTone}" Text="{Binding DifferenceText}" FontSize="12"
+                                                                         Visibility="{Binding DifferenceVisibility}" />
+                                                    <TextBlock Text="—" FontSize="15" Foreground="{DynamicResource Brush.TextSecondary}"
+                                                               Visibility="{Binding NotCountedVisibility}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="{ui:Loc {x:Static local:CafeteriaStationText.ColumnValue}}" Width="1.1*" MinWidth="82">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <controls:MoneyText Amount="{Binding Value}" Currency="{Binding Currency}" FontSize="14" FontWeight="SemiBold"
+                                                                    VerticalAlignment="Center" HorizontalAlignment="Left" Visibility="{Binding DifferenceVisibility}" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <controls:EmptyState x:Name="NoLines" Visibility="Collapsed" Icon="{x:Static ui:UiIcons.Search}"
+                                                 Title="{ui:Loc {x:Static ui:CommonText.NoResults}}"
+                                                 Text="{ui:Loc {x:Static ui:CommonText.NoResultsText}}" />
+                        </Grid>
+                    </DockPanel>
+
+                    <!-- No open count: start one -->
+                    <ScrollViewer x:Name="StartPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                  Focusable="False">
+                        <StackPanel MaxWidth="520" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12">
+                            <Border Width="64" Height="64" CornerRadius="20" HorizontalAlignment="Center" BorderThickness="1"
+                                    Background="{DynamicResource Brush.AccentSoft}" BorderBrush="{DynamicResource Brush.AccentLine}">
+                                <controls:Icon Data="{x:Static ui:UiIcons.Box}" Size="30" StrokeThickness="2" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Brush.Accent}" />
+                            </Border>
+                            <TextBlock Style="{DynamicResource Text.H2}" Margin="0,14,0,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                                       Text="{ui:Loc {x:Static local:CafeteriaStationText.StartTitle}}" />
+                            <TextBlock Style="{DynamicResource Text.Body}" Margin="0,6,0,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                                       Text="{ui:Loc {x:Static local:CafeteriaStationText.StartText}}" />
+                            <controls:FormField Margin="0,18,0,0" Label="{ui:Loc {x:Static local:CafeteriaText.Category}}">
+                                <ComboBox x:Name="StartCategory" />
+                            </controls:FormField>
+                            <controls:FormField Margin="0,12,0,0" Label="{ui:Loc {x:Static local:CafeteriaStationText.NoteOptional}}">
+                                <TextBox x:Name="StartNote" MaxLength="200" />
+                            </controls:FormField>
+                            <TextBlock x:Name="StartOffline" Margin="2,12,2,0" FontSize="13" TextWrapping="Wrap" Visibility="Collapsed"
+                                       Foreground="{DynamicResource Brush.Warning}" Text="{ui:Loc {x:Static local:CafeteriaStationText.NeedsServer}}" />
+                            <Button x:Name="StartButton" Style="{DynamicResource Button.Primary}" Margin="0,16,0,0" Height="52" HorizontalAlignment="Stretch"
+                                    ui:Responsive.ScrollsWithContent="True" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Box}" Click="OnStartClick"
+                                    Content="{ui:Loc {x:Static local:CafeteriaStationText.StartCount}}" />
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Past counts -->
+                    <Grid x:Name="HistoryPanel" Visibility="Collapsed">
+                        <DataGrid x:Name="HistoryGrid">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="{ui:Loc {x:Static local:CafeteriaText.ReceiptDate}}" Width="1.6*" MinWidth="110">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding When}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding By}" FontSize="12" Foreground="{DynamicResource Brush.TextSecondary}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="{ui:Loc {x:Static local:CafeteriaText.Status}}" Width="1*" MinWidth="86">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <controls:StatusPill Tone="{Binding StatusTone}" Text="{Binding StatusText}" FontSize="12" VerticalAlignment="Center"
+                                                                 HorizontalAlignment="Left" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="{ui:Loc {x:Static local:CafeteriaStationText.FilterDifferences}}" Width="1.7*" MinWidth="110">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Lines}" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Note}" FontSize="12" Foreground="{DynamicResource Brush.TextSecondary}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="{ui:Loc {x:Static local:CafeteriaStationText.ColumnValue}}" Width="1.1*" MinWidth="86">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <controls:MoneyText Amount="{Binding Value}" Currency="{Binding Currency}" FontSize="14" FontWeight="SemiBold"
+                                                                VerticalAlignment="Center" HorizontalAlignment="Left" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <controls:EmptyState x:Name="NoHistory" Visibility="Collapsed" Icon="{x:Static ui:UiIcons.Box}"
+                                             Title="{ui:Loc {x:Static local:CafeteriaStationText.NoCounts}}"
+                                             Text="{ui:Loc {x:Static local:CafeteriaStationText.NoCountsText}}" />
+                    </Grid>
+
+                    <!-- The server cannot be reached: counting needs it -->
+                    <controls:EmptyState x:Name="OfflineState" Visibility="Collapsed" Icon="{x:Static ui:UiIcons.WifiOff}"
+                                         Title="{ui:Loc {x:Static local:CafeteriaStationText.OfflineTitle}}"
+                                         Text="{ui:Loc {x:Static local:CafeteriaStationText.NeedsServer}}" />
+                </Grid>
+            </DockPanel>
+        </Border>
+
+        <!-- The keypad: the chosen item, the quantity typed, the live difference, Save and next -->
+        <Border x:Name="KeypadCard" Grid.Column="2" Style="{DynamicResource Card}" Padding="18" Visibility="Collapsed">
+            <DockPanel>
+                <Button x:Name="SaveNextButton" DockPanel.Dock="Bottom" Style="{DynamicResource Button.Primary}" Margin="0,12,0,0" Height="54" FontSize="16"
+                        ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Check}" Click="OnSaveNextClick"
+                        Content="{ui:Loc {x:Static local:CafeteriaStationText.SaveNext}}" />
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <StackPanel>
+                        <TextBlock Style="{DynamicResource Text.Overline}" Text="{ui:Loc {x:Static local:CafeteriaStationText.CountThisItem}}" />
+                        <TextBlock x:Name="ItemName" Style="{DynamicResource Text.H2}" FontSize="20" Margin="0,4,0,0" TextWrapping="Wrap" HorizontalAlignment="Left" />
+                        <TextBlock x:Name="ItemDetail" Style="{DynamicResource Text.Caption}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                        <TextBlock x:Name="ItemSystem" Style="{DynamicResource Text.Body}" Margin="0,6,0,0" Foreground="{DynamicResource Brush.TextTertiary}" />
+
+                        <Border Style="{DynamicResource Card.Inset}" Margin="0,12,0,0" Padding="16,8">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,0,0">
+                                    <TextBlock x:Name="LiveDifference" FontSize="20" FontWeight="Bold" FlowDirection="LeftToRight" HorizontalAlignment="Right" />
+                                    <controls:MoneyText x:Name="LiveValue" FontSize="13" HorizontalAlignment="Right" />
+                                </StackPanel>
+                                <TextBlock x:Name="EntryText" FontFamily="{DynamicResource Font.Heading}" FontSize="40" FontWeight="Light" FlowDirection="LeftToRight"
+                                           HorizontalAlignment="Left" VerticalAlignment="Center" Foreground="{DynamicResource Brush.Text}" />
+                            </DockPanel>
+                        </Border>
+
+                        <UniformGrid x:Name="Keypad" Columns="3" Margin="-4,8,-4,0" FlowDirection="LeftToRight">
+                            <Button Style="{StaticResource Key.Button}" Content="1" Tag="1" Click="OnKeyClick" />
+                            <Button Style="{StaticResource Key.Button}" Content="2" Tag="2" Click="OnKeyClick" />
+                            <Button Style="{StaticResource Key.Button}" Content="3" Tag="3" Click="OnKeyClick" />
+                            <Button Style="{StaticResource Key.Button}" Content="4" Tag="4" Click="OnKeyClick" />
+                            <Button Style="{StaticResource Key.Button}" Content="5" Tag="5" Click="OnKeyClick" />
+                            <Button Style="{StaticResource Key.Button}" Content="6" Tag="6" Click="OnKeyClick" />
+                            <Button Style="{StaticResource Key.Button}" Content="7" Tag="7" Click="OnKeyClick" />
+                            <Button Style="{StaticResource Key.Button}" Content="8" Tag="8" Click="OnKeyClick" />
+                            <Button Style="{StaticResource Key.Button}" Content="9" Tag="9" Click="OnKeyClick" />
+                            <Button Style="{StaticResource Key.Button}" Content="C" Tag="clear" Click="OnKeyClick" />
+                            <Button Style="{StaticResource Key.Button}" Content="0" Tag="0" Click="OnKeyClick" />
+                            <Button Style="{StaticResource Key.Button}" Content="⌫" Tag="back" Click="OnKeyClick" />
+                        </UniformGrid>
+
+                        <Button x:Name="NotCountedButton" Style="{DynamicResource Button.Ghost}" Margin="0,8,0,0" HorizontalAlignment="Left"
+                                ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Minus}" Click="OnNotCountedClick"
+                                Content="{ui:Loc {x:Static local:CafeteriaStationText.MarkNotCounted}}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</shell:PageView>

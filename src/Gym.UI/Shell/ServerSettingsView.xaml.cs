@@ -14,8 +14,10 @@ public partial class ServerSettingsView : UserControl
     private readonly StationServices services;
     private readonly StationSettings current;
     private readonly string defaultStationName;
+    private readonly Func<Task>? findServer;
 
-    internal ServerSettingsView(StationServices services, StationSettings current, string defaultStationName)
+    /// <param name="findServer">Opens the server picker instead of this dialog (Reception and Cafeteria); null hides the button.</param>
+    internal ServerSettingsView(StationServices services, StationSettings current, string defaultStationName, Func<Task>? findServer = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(current);
@@ -23,6 +25,8 @@ public partial class ServerSettingsView : UserControl
         this.services = services;
         this.current = current;
         this.defaultStationName = defaultStationName;
+        this.findServer = findServer;
+        FindPanel.Visibility = findServer is null ? Visibility.Collapsed : Visibility.Visible;
         ServerBox.Text = current.ServerUrl;
         StationBox.TextChanged += (_, _) => FollowTextDirection(StationBox);
         StationBox.Text = string.IsNullOrWhiteSpace(current.StationName) ? defaultStationName : current.StationName;
@@ -42,6 +46,8 @@ public partial class ServerSettingsView : UserControl
         StationField.Label = CommonText.StationName.For(language);
         StationField.Hint = CommonText.StationNameHint.For(language);
         TestButton.Content = CommonText.TestConnection.For(language);
+        FindButton.Content = NetworkText.FindServer.For(language);
+        FindHint.Text = NetworkText.FindServerHint.For(language);
         ReduceMotionBox.Content = CommonText.ReduceMotion.For(language);
         MotionField.Hint = CommonText.ReduceMotionHint.For(language);
         FileText.Text = CommonText.SettingsFile.Format(language, services.Store.FilePath);
@@ -97,6 +103,14 @@ public partial class ServerSettingsView : UserControl
         else
         {
             box.FlowDirection = FlowDirection.LeftToRight;
+        }
+    }
+
+    private async void OnFindClick(object sender, RoutedEventArgs e)
+    {
+        if (findServer is not null)
+        {
+            await findServer().ConfigureAwait(true);
         }
     }
 
