@@ -64,6 +64,9 @@ public sealed class PaymentMethodPicker : UserControl
     /// <summary>A drop-down instead of the chips (the Cafeteria's order panel).</summary>
     public bool UseDropDown { get; set; }
 
+    /// <summary>A lower drop-down than the usual 48 px (a row with little room); NaN keeps the style's.</summary>
+    public double DropDownHeight { get; set; } = double.NaN;
+
     /// <summary>The methods offered.</summary>
     public IReadOnlyList<PaymentMethodDto> Methods => methods;
 
@@ -126,6 +129,13 @@ public sealed class PaymentMethodPicker : UserControl
         if (UseDropDown)
         {
             var box = new ComboBox { MinWidth = 140 };
+            if (!double.IsNaN(DropDownHeight))
+            {
+                box.MinHeight = DropDownHeight;
+                box.Height = DropDownHeight;
+                box.FontSize = 14;
+            }
+
             AutomationProperties.SetName(box, PaymentMethodText.PaymentMethod.For(language));
             foreach (var method in methods)
             {

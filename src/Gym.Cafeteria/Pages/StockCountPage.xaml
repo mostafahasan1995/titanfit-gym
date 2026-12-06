@@ -44,10 +44,13 @@
                         <RadioButton x:Name="HistoryTab" Style="{DynamicResource Lang.Toggle}" GroupName="CountTab" Margin="4,0,0,0"
                                      Content="{ui:Loc {x:Static local:CafeteriaStationText.PastCounts}}" Checked="OnTabChecked" />
                     </StackPanel>
-                    <Button x:Name="CancelCountButton" Style="{DynamicResource Button.Ghost}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Close}"
-                            Content="{ui:Loc {x:Static local:CafeteriaStationText.CancelCount}}" Click="OnCancelCountClick" />
-                    <Button x:Name="ApplyButton" Style="{DynamicResource Button.Gold}" Padding="18,0" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Check}"
-                            Content="{ui:Loc {x:Static local:CafeteriaStationText.ApplyCount}}" Click="OnApplyClick" />
+                    <!-- One group, so on a narrow window it moves to its own line as a whole. -->
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="CancelCountButton" Style="{DynamicResource Button.Ghost}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Close}"
+                                Content="{ui:Loc {x:Static local:CafeteriaStationText.CancelCount}}" Click="OnCancelCountClick" />
+                        <Button x:Name="ApplyButton" Style="{DynamicResource Button.Gold}" Margin="8,0,0,0" Padding="18,0" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Check}"
+                                Content="{ui:Loc {x:Static local:CafeteriaStationText.ApplyCount}}" Click="OnApplyClick" />
+                    </StackPanel>
                 </controls:SplitRow>
 
                 <Grid Margin="0,14,0,0">
@@ -60,7 +63,8 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock x:Name="ProgressText" Style="{DynamicResource Text.H2}" FontSize="20" />
-                                <TextBlock x:Name="StartedText" Style="{DynamicResource Text.Caption}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                <TextBlock x:Name="StartedText" Style="{DynamicResource Text.Caption}" Margin="0,2,0,0" TextWrapping="Wrap"
+                                           ui:Responsive.CollapseWhenVeryShort="True" />
                             </StackPanel>
                             <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right">
                                 <TextBlock Style="{DynamicResource Text.Overline}" HorizontalAlignment="Right"
@@ -73,14 +77,17 @@
                         </Grid>
 
                         <controls:SplitRow DockPanel.Dock="Top" Margin="0,12,0,0">
-                            <controls:SearchBox x:Name="Search" MinWidth="200" SearchChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown"
+                            <controls:SearchBox x:Name="Search" MinWidth="180" SearchChanged="OnSearchChanged" PreviewKeyDown="OnSearchKeyDown"
                                                 ui:ThemeAssist.Placeholder="{ui:Loc {x:Static local:CafeteriaStationText.ScanOrSearch}}" />
-                            <RadioButton x:Name="FilterAll" Style="{DynamicResource Lang.Toggle}" GroupName="CountFilter" IsChecked="True"
-                                         Content="{ui:Loc {x:Static local:CafeteriaStationText.FilterAll}}" Checked="OnFilterChecked" />
-                            <RadioButton x:Name="FilterNotCounted" Style="{DynamicResource Lang.Toggle}" GroupName="CountFilter"
-                                         Content="{ui:Loc {x:Static local:CafeteriaStationText.FilterNotCounted}}" Checked="OnFilterChecked" />
-                            <RadioButton x:Name="FilterDifferences" Style="{DynamicResource Lang.Toggle}" GroupName="CountFilter"
-                                         Content="{ui:Loc {x:Static local:CafeteriaStationText.FilterDifferences}}" Checked="OnFilterChecked" />
+                            <!-- One group: on a narrow window the filters share one line under the search. -->
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="FilterAll" Style="{DynamicResource Lang.Toggle}" GroupName="CountFilter" IsChecked="True"
+                                             Content="{ui:Loc {x:Static local:CafeteriaStationText.FilterAll}}" Checked="OnFilterChecked" />
+                                <RadioButton x:Name="FilterNotCounted" Style="{DynamicResource Lang.Toggle}" GroupName="CountFilter" Margin="4,0,0,0"
+                                             Content="{ui:Loc {x:Static local:CafeteriaStationText.FilterNotCounted}}" Checked="OnFilterChecked" />
+                                <RadioButton x:Name="FilterDifferences" Style="{DynamicResource Lang.Toggle}" GroupName="CountFilter" Margin="4,0,0,0"
+                                             Content="{ui:Loc {x:Static local:CafeteriaStationText.FilterDifferences}}" Checked="OnFilterChecked" />
+                            </StackPanel>
                         </controls:SplitRow>
 
                         <Grid Margin="0,10,0,0">

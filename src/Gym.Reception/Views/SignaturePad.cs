@@ -20,7 +20,7 @@ internal sealed class SignaturePad : UserControl
     {
         canvas = new InkCanvas
         {
-            Height = 140,
+            Height = 124,
             FlowDirection = FlowDirection.LeftToRight,
             Background = SignatureImage.Paper,
             DefaultDrawingAttributes = SignatureImage.PenAttributes(),
@@ -35,7 +35,7 @@ internal sealed class SignaturePad : UserControl
             Height = 1.5,
             Background = SignatureImage.Line,
             VerticalAlignment = VerticalAlignment.Bottom,
-            Margin = new Thickness(28, 0, 28, 34),
+            Margin = new Thickness(28, 0, 28, 28),
             IsHitTestVisible = false,
         };
         var mark = new TextBlock
@@ -45,7 +45,7 @@ internal sealed class SignaturePad : UserControl
             Foreground = SignatureImage.Line,
             VerticalAlignment = VerticalAlignment.Bottom,
             HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(12, 0, 0, 34),
+            Margin = new Thickness(12, 0, 0, 28),
             IsHitTestVisible = false,
         };
         var surface = new Grid { FlowDirection = FlowDirection.LeftToRight };

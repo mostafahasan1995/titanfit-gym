@@ -152,7 +152,14 @@ public partial class CashierPage : PageView
     /// <summary>Smoke screenshots (H2): the sample cart paid by card (no cash to count).</summary>
     internal Task PayByCardForScreenshotAsync()
     {
+        StartNewOrder();
+        if (model.Cart.IsEmpty)
+        {
+            FillSampleCart();
+        }
+
         MethodPicker.Choose(1);
+        UpdateOrder();
         return Task.CompletedTask;
     }
 
@@ -165,6 +172,11 @@ public partial class CashierPage : PageView
         var cash = MethodPicker.IsCash;
         CashPanel.Visibility = cash ? Visibility.Visible : Visibility.Collapsed;
         PaidByText.Visibility = cash ? Visibility.Collapsed : Visibility.Visible;
+
+        // With methods to choose, the method row carries the "Cash received" label (the old label row is not needed).
+        var methods = MethodPicker.Visibility == Visibility.Visible;
+        MethodCashLabel.Visibility = cash ? Visibility.Visible : Visibility.Hidden;
+        CashLabelRow.Visibility = methods || Responsive.GetIsShort(CashLabelRow) ? Visibility.Collapsed : Visibility.Visible;
         if (!cash && MethodPicker.Selected is { } method)
         {
             PaidByText.Text = CafeteriaStationText.PaidBy.Format(Context.Language, PaymentMethods.Name(method, Context.Language));

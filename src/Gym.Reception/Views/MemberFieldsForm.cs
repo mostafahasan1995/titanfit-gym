@@ -45,7 +45,9 @@ public sealed class MemberFieldsForm : UserControl
                 combo.Items.Add(new ComboBoxItem { Content = "—", Tag = null });
                 foreach (var option in field.Options)
                 {
-                    combo.Items.Add(new ComboBoxItem { Content = MemberFields.OptionLabel(option, language), Tag = option.Key });
+                    // "O+" stays "O+" in the Arabic layout.
+                    var text = MemberFields.OptionLabel(option, language);
+                    combo.Items.Add(new ComboBoxItem { Content = BidiText.HasRtl(text) ? text : BidiText.Ltr(text), Tag = option.Key });
                 }
 
                 combo.SelectedItem = combo.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag is string key && key == value) ?? combo.Items[0];
@@ -65,7 +67,10 @@ public sealed class MemberFieldsForm : UserControl
                 }
                 else if (field.Kind == CustomFieldKind.Text)
                 {
+                    // A phone number or a Latin text stays left to right; Arabic text right to left.
                     box.MaxLength = MemberFields.TextMaxLength;
+                    box.TextChanged += (_, _) => FollowTextDirection(box);
+                    FollowTextDirection(box);
                 }
 
                 input = box;
@@ -121,6 +126,18 @@ public sealed class MemberFieldsForm : UserControl
             {
                 combo.SelectedIndex = 0;
             }
+        }
+    }
+
+    private static void FollowTextDirection(TextBox box)
+    {
+        if (box.Text.Length == 0 || BidiText.HasRtl(box.Text))
+        {
+            box.ClearValue(FlowDirectionProperty);
+        }
+        else
+        {
+            box.FlowDirection = FlowDirection.LeftToRight;
         }
     }
 

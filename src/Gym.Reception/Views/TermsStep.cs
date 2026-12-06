@@ -187,7 +187,7 @@ internal sealed class TermsStepView : UserControl
         var paperScroll = new ScrollViewer
         {
             Content = paperBody,
-            MaxHeight = 230,
+            MaxHeight = 190,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Focusable = false,

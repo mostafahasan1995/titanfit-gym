@@ -115,6 +115,7 @@ public sealed class ServerPickerView : UserControl
     private readonly TextBlock testText;
     private readonly TextBlock errorText;
     private int version;
+    private bool searching;
 
     internal ServerPickerView(StationServices services, StationSettings current)
     {
@@ -214,6 +215,7 @@ public sealed class ServerPickerView : UserControl
     public async Task SearchAsync()
     {
         var mine = ++version;
+        searching = true;
         ShowSearching();
         IReadOnlyList<DiscoveredServer> found;
         try
@@ -230,6 +232,7 @@ public sealed class ServerPickerView : UserControl
             return;
         }
 
+        searching = false;
         searchButton.IsEnabled = true;
         Choices = ServerChoices.From(found, current.ServerId, services.Store.Exists || services.IsSample ? current.ServerUri : null);
         Fill();
@@ -241,6 +244,10 @@ public sealed class ServerPickerView : UserControl
         var language = UiLanguage.Current;
         manualPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         manualToggle.Content = (show ? NetworkText.BackToList : NetworkText.TypeAddress).For(language);
+
+        // Typing the address: the list makes room for it (it comes back with "Back to the list").
+        list.Visibility = !show && Choices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        empty.Visibility = !show && Choices.Count == 0 && !searching ? Visibility.Visible : Visibility.Collapsed;
         if (address is not null)
         {
             addressBox.Text = address;
@@ -318,6 +325,7 @@ public sealed class ServerPickerView : UserControl
     {
         var language = UiLanguage.Current;
         searchButton.IsEnabled = false;
+        empty.Visibility = Visibility.Collapsed;
         statusText.Text = NetworkText.Searching.For(language);
         statusIcon.Data = UiIcons.Sync;
         statusIcon.SetResourceReference(Controls.Icon.ForegroundProperty, "Brush.Accent");
@@ -336,8 +344,8 @@ public sealed class ServerPickerView : UserControl
             list.Items.Add(new ListBoxItem { Content = Row(choice, language), Tag = choice, Padding = new Thickness(12, 10, 12, 10) });
         }
 
-        list.Visibility = Choices.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        empty.Visibility = Choices.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        list.Visibility = Choices.Count == 0 || IsManual ? Visibility.Collapsed : Visibility.Visible;
+        empty.Visibility = Choices.Count == 0 && !IsManual ? Visibility.Visible : Visibility.Collapsed;
         list.SelectedIndex = Choices.Count == 0 ? -1 : 0;
     }
 
@@ -360,13 +368,13 @@ public sealed class ServerPickerView : UserControl
 
         var lines = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(lines, 2);
-        var machine = new TextBlock { Text = choice.Machine.Length > 0 ? choice.Machine : choice.Url.Host, FontSize = 16, FontWeight = FontWeights.Bold };
+        var machine = new TextBlock { Text = choice.Machine.Length > 0 ? choice.Machine : choice.Url.Host, FontSize = 16, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Left };
         machine.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Text");
         BidiText.SetText(machine, machine.Text);
         lines.Children.Add(machine);
         if (choice.GymName.Length > 0 && choice.GymName != choice.Machine)
         {
-            var gym = new TextBlock { Margin = new Thickness(0, 1, 0, 0) };
+            var gym = new TextBlock { Margin = new Thickness(0, 1, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
             gym.SetResourceReference(StyleProperty, "Text.Body");
             BidiText.SetText(gym, choice.GymName);
             lines.Children.Add(gym);

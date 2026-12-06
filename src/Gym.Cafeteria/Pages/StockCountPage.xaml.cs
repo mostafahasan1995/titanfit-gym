@@ -635,7 +635,7 @@ public partial class StockCountPage : PageView
 
         public string CountedText { get; } = line.CountedQuantity is { } counted ? NumberText.Format(counted) : "—";
 
-        public string DifferenceText { get; } = StockCountSheet.DifferenceText(line.Difference);
+        public string DifferenceText { get; } = BidiText.Ltr(StockCountSheet.DifferenceText(line.Difference));
 
         public PillTone DifferenceTone { get; } = StockCountSheet.DifferenceTone(line.Difference);
 
