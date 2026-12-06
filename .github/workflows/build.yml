@@ -381,8 +381,28 @@ jobs:
           name: titanfit-installers
           path: artifacts/installers
 
+      # A watchdog (smoke-watchdog.ps1) ends a hang after 18 minutes with hang-diagnostics.txt, so the step ends and the
+      # logs are uploaded well before the job timeout (a job timeout uploads nothing).
       - name: Install, upgrade, uninstall, reinstall
-        run: ./installer/tests/install-smoke.ps1 -InstallersDir artifacts/installers -LogDir artifacts/install-logs
+        timeout-minutes: 22
+        run: |
+          $logs = Join-Path $PWD 'artifacts/install-logs'
+          New-Item -ItemType Directory -Force -Path $logs | Out-Null
+          $watchdog = Start-Process pwsh -WindowStyle Hidden -PassThru -ArgumentList @('-NoProfile', '-File',
+              (Join-Path $PWD 'installer/tests/smoke-watchdog.ps1'), '-WatchPid', $PID, '-LogDir', "`"$logs`"", '-Minutes', '18')
+          try {
+              ./installer/tests/install-smoke.ps1 -InstallersDir artifacts/installers -LogDir $logs
+          } finally {
+              Stop-Process -Id $watchdog.Id -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Show the hang diagnostics
+        if: always()
+        run: |
+          foreach ($name in 'hang-diagnostics.txt', 'heartbeat.txt') {
+              $file = Join-Path 'artifacts/install-logs' $name
+              if (Test-Path (Join-Path 'artifacts/install-logs' 'hang-diagnostics.txt')) { Write-Host "===== $name"; Get-Content $file -ErrorAction SilentlyContinue }
+          }
 
       - name: Upload install logs
         if: always()
