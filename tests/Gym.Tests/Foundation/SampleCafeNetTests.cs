@@ -65,7 +65,9 @@ public sealed class SampleCafeNetTests
         var applied = await api.ApplyStockCountAsync(open.Id, new ApplyStockCountRequest("Shelf recount"));
         Assert.Equal(StockCountStatus.Applied, applied.Status);
         Assert.Equal(stockBefore + 3, (await api.GetProductAsync(line.ProductId)).Stock);
-        var movement = (await api.GetStockMovementsAsync(line.ProductId)).First(m => m.Type == StockMovementType.CountAdjustment && m.At > open.StartedAt);
+        // Found by its note, not by time: the open count is seeded at 09:00 today, which is still ahead before 09:00.
+        var movement = (await api.GetStockMovementsAsync(line.ProductId))
+            .First(m => m.Type == StockMovementType.CountAdjustment && m.Note?.Contains("Shelf recount", StringComparison.Ordinal) == true);
         Assert.Equal((StockMovementType.CountAdjustment, 3), (movement.Type, movement.Quantity));
         Assert.Contains("Shelf recount", movement.Note, StringComparison.Ordinal);
 
