@@ -304,7 +304,8 @@ public sealed class DocumentFlowTests(ApiFactory fx) : IClassFixture<ApiFactory>
         await AssertForbiddenAsync(() => reception.UpdateDocumentSettingsAsync(new DocumentSettingsDto(null, "X")));
         await AssertForbiddenAsync(() => reception.GetStaffContractsAsync());
         await AssertForbiddenAsync(() => reception.GetContractRemindersAsync());
-        await AssertForbiddenAsync(() => reception.PrintDocumentAsync(contract.Id, new DocumentPrintOptions(StaffId: (await admin.GetMeAsync()).Id)));
+        var adminId = (await admin.GetMeAsync()).Id;
+        await AssertForbiddenAsync(() => reception.PrintDocumentAsync(contract.Id, new DocumentPrintOptions(StaffId: adminId)));
         await AssertForbiddenAsync(() => cashier.PrintDocumentAsync(privacy.Id));
         await AssertForbiddenAsync(() => cashier.GetAcceptancesAsync());
 

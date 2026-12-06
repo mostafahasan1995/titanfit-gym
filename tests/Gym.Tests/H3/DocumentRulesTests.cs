@@ -28,7 +28,7 @@ public sealed class DocumentRulesTests
         var values = new Dictionary<string, string?> { ["staff.name"] = "Sara", ["gym.address"] = null };
         Assert.Equal("Sara / " + DocumentText.Blank + " / {{unknown.key}}", DocumentText.Resolve("{{staff.name}} / {{ gym.address }} / {{unknown.key}}", values));
         Assert.Equal(["staff.name", "gym.address", "unknown.key"], DocumentText.KeysIn("{{staff.name}} {{ gym.address }} {{staff.name}} {{unknown.key}}"));
-        Assert.Equal("", DocumentText.Resolve(null, values));
+        Assert.Equal("", DocumentText.Resolve((string?)null, values));
         Assert.Equal("no placeholders {single} {{ }}", DocumentText.Resolve("no placeholders {single} {{ }}", values));
     }
 
