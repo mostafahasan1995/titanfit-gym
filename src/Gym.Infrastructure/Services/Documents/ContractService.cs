@@ -55,7 +55,7 @@ public sealed class ContractService(GymDbContext db, GymClock clock)
                 ContractRules.ProbationEnd(h.StartDate, h.ProbationMonths), StatusOf(h, heads, today, settings.ContractNoticeDays), ContractRules.DaysLeft(Facts(h, heads), today),
                 h.SignMethod, h.SignedOn, h.HasEmployeeSignature, h.HasManagerSignature, h.SignedById is { } by ? names.GetValueOrDefault(by) : null, h.SignedAt,
                 h.TerminatedOn, h.TerminationNote, h.PreviousContractId, renewal?.Id, renewal is null ? null : StatusOf(renewal, heads, today, settings.ContractNoticeDays),
-                h.Note, names.GetValueOrDefault(h.CreatedById) ?? "", h.UpdatedById is { } up ? names.GetValueOrDefault(up) : null, h.UpdatedAt);
+                h.Note, names.GetValueOrDefault(h.CreatedById) ?? "", h.CreatedAt, h.UpdatedById is { } up ? names.GetValueOrDefault(up) : null, h.UpdatedAt);
         });
         return list
             .Where(c => status is null || c.Status == status)

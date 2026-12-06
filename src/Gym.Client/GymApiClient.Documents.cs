@@ -93,7 +93,7 @@ public sealed partial class GymApiClient
     private static string Contract(int id) => FormattableString.Invariant($"api/staff-contracts/{id}");
 
     private static string PrintQuery(DocumentPrintOptions o, DocumentExportFormat? format) =>
-        Query(("format", format), ("lang", o.Language), ("memberId", o.MemberId), ("staffId", o.StaffId), ("versionId", o.VersionId), ("acceptanceId", o.AcceptanceId), ("logo", format is null ? o.Logo : null));
+        Query(("format", format), ("lang", o.Language), ("memberId", o.MemberId), ("staffId", o.StaffId), ("versionId", o.VersionId), ("acceptanceId", o.AcceptanceId), ("logo", format is null ? (object)o.Logo : null));
 
     private async Task<byte[]?> BytesOrNullAsync(string url, CancellationToken ct)
     {
