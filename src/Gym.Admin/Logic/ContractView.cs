@@ -26,6 +26,12 @@ public static class ContractView
         ContractStatus.Expired, ContractStatus.Renewed, ContractStatus.Terminated,
     ];
 
+    /// <summary>
+    /// The contract number inside a sentence: in Arabic one left-to-right value (<see cref="BidiText.Ltr"/>), so
+    /// "C-12475" does not come out as "12475-C".
+    /// </summary>
+    public static string NumberText(string number, AppLanguage language) => language == AppLanguage.Arabic ? BidiText.Ltr(number) : number;
+
     public static PillTone Tone(ContractStatus status) => status switch
     {
         ContractStatus.Signed => PillTone.Info,

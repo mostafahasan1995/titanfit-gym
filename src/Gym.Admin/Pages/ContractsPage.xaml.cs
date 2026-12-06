@@ -333,12 +333,12 @@ public partial class ContractsPage : PageView
         // The renewal chain.
         if (c.PreviousContractId is { } previousId && contracts.FirstOrDefault(p => p.Id == previousId) is { } previous)
         {
-            DetailPanel.Children.Add(Link(ContractsText.RenewalOf.Format(language, previous.Number), previous.Id));
+            DetailPanel.Children.Add(Link(ContractsText.RenewalOf.Format(language, ContractView.NumberText(previous.Number, language)), previous.Id));
         }
 
         if (c.RenewalId is { } renewalId && contracts.FirstOrDefault(r => r.Id == renewalId) is { } renewal)
         {
-            DetailPanel.Children.Add(Link(ContractsText.RenewedBy.Format(language, renewal.Number, ContractView.Name(renewal.Status).For(language)), renewal.Id));
+            DetailPanel.Children.Add(Link(ContractsText.RenewedBy.Format(language, ContractView.NumberText(renewal.Number, language), ContractView.Name(renewal.Status).For(language)), renewal.Id));
         }
 
         // The signatures drawn on the screen (filled in by ShowSignaturesAsync).
@@ -364,7 +364,7 @@ public partial class ContractsPage : PageView
             line.Children.Add(pill);
             var open = new Button
             {
-                Content = other.Number + " · " + ContractView.Period(other, language),
+                Content = ContractView.NumberText(other.Number, language) + " · " + ContractView.Period(other, language),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 HorizontalContentAlignment = HorizontalAlignment.Left,
                 FontWeight = other.Id == c.Id ? FontWeights.Bold : FontWeights.Normal,
@@ -575,7 +575,7 @@ public partial class ContractsPage : PageView
         var language = Context.Language;
         var ok = await Context.Ui.ConfirmAsync(
             ContractsText.DeleteTitle,
-            FinanceUi.Both(l => ContractsText.DeleteMessage.Format(l, c.Number, c.StaffName)),
+            FinanceUi.Both(l => ContractsText.DeleteMessage.Format(l, ContractView.NumberText(c.Number, l), c.StaffName)),
             ContractsText.DeleteDraft,
             danger: true).ConfigureAwait(true);
         if (!ok)
@@ -586,7 +586,7 @@ public partial class ContractsPage : PageView
         try
         {
             await Context.Api.DeleteStaffContractAsync(c.Id).ConfigureAwait(true);
-            Context.Ui.Toast(ContractsText.Deleted.Format(language, c.Number));
+            Context.Ui.Toast(ContractsText.Deleted.Format(language, ContractView.NumberText(c.Number, language)));
             selectedId = null;
         }
         catch (GymApiException ex)
@@ -613,7 +613,7 @@ public partial class ContractsPage : PageView
         {
             Note = c.IsSigned ? null : ContractsText.PrintDraftNote.For(Context.Language),
         };
-        await preview.ShowAsync(FinanceUi.Both(l => PrintText.PrintTitle.Format(l, ContractsText.ContractTitle.Format(l, c.Number, c.StaffName)))).ConfigureAwait(true);
+        await preview.ShowAsync(FinanceUi.Both(l => PrintText.PrintTitle.Format(l, ContractsText.ContractTitle.Format(l, ContractView.NumberText(c.Number, l), c.StaffName)))).ConfigureAwait(true);
     }
 
     // Events

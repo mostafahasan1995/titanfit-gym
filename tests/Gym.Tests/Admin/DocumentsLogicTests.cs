@@ -246,6 +246,14 @@ public sealed class DocumentsLogicTests
     }
 
     [Fact]
+    public void A_contract_number_stays_left_to_right_inside_an_Arabic_sentence()
+    {
+        Assert.Equal("C-12475", ContractView.NumberText("C-12475", AppLanguage.English));
+        Assert.Equal("\u200EC\u200E-\u200E12475\u200F", ContractView.NumberText("C-12475", AppLanguage.Arabic));
+        Assert.Contains("\u200EC\u200E-\u200E12475\u200F", ContractsText.SignTitle.Format(AppLanguage.Arabic, ContractView.NumberText("C-12475", AppLanguage.Arabic), "x"));
+    }
+
+    [Fact]
     public async Task A_new_contract_starts_after_the_last_one_or_today_with_probation()
     {
         var api = new SampleGymApi(Today);

@@ -55,7 +55,7 @@ internal static class ContractDialogs
             var last = his.OrderByDescending(c => c.EndDate).FirstOrDefault();
             history.Text = last is null
                 ? ContractsText.FirstContract.For(language)
-                : ContractsText.LastContract.Format(language, last.Number, ContractView.Name(last.Status).For(language), DateText.ShortDate(last.EndDate, language));
+                : ContractsText.LastContract.Format(language, ContractView.NumberText(last.Number, language), ContractView.Name(last.Status).For(language), DateText.ShortDate(last.EndDate, language));
         }
 
         void ShowEnds()
@@ -97,7 +97,7 @@ internal static class ContractDialogs
                     var detail = await context.Api.CreateStaffContractAsync(new CreateStaffContractRequest(
                         Forms.Selected<int>(who.Box), startDay, monthCount, trialMonths, Forms.Selected<DocumentLanguage>(lang.Box), FormChecks.Optional(note.Box.Text))).ConfigureAwait(true);
                     created = detail.Contract.Id;
-                    context.Ui.Toast(ContractsText.Created.Format(language, detail.Contract.Number));
+                    context.Ui.Toast(ContractsText.Created.Format(language, ContractView.NumberText(detail.Contract.Number, language)));
                     return true;
                 }
                 catch (GymApiException ex)
@@ -222,7 +222,7 @@ internal static class ContractDialogs
 
         return await context.Ui.ShowDialogAsync(new DialogRequest
         {
-            Title = FinanceUi.Both(l => ContractsText.EditTitle.Format(l, c.Number, c.StaffName)),
+            Title = FinanceUi.Both(l => ContractsText.EditTitle.Format(l, ContractView.NumberText(c.Number, l), c.StaffName)),
             Message = ContractsText.EditMessage,
             Content = content,
             PrimaryText = ContractsText.SaveDraft,
@@ -261,7 +261,7 @@ internal static class ContractDialogs
                     return false;
                 }
 
-                context.Ui.Toast(ContractsText.DraftSaved.Format(language, c.Number));
+                context.Ui.Toast(ContractsText.DraftSaved.Format(language, ContractView.NumberText(c.Number, language)));
                 return true;
             },
         }).ConfigureAwait(true);
@@ -308,7 +308,7 @@ internal static class ContractDialogs
 
         return await context.Ui.ShowDialogAsync(new DialogRequest
         {
-            Title = FinanceUi.Both(l => ContractsText.SignTitle.Format(l, c.Number, c.StaffName)),
+            Title = FinanceUi.Both(l => ContractsText.SignTitle.Format(l, ContractView.NumberText(c.Number, l), c.StaffName)),
             Message = FinanceUi.Both(l => ContractsText.SignMessage.Format(
                 l, DateText.ShortDate(c.StartDate, l), DateText.ShortDate(c.EndDate, l), AdminText.Months(c.Months, l))),
             Content = content,
@@ -347,7 +347,7 @@ internal static class ContractDialogs
                     return false;
                 }
 
-                context.Ui.Toast(ContractsText.Signed.Format(language, c.Number));
+                context.Ui.Toast(ContractsText.Signed.Format(language, ContractView.NumberText(c.Number, language)));
                 return true;
             },
         }).ConfigureAwait(true);
@@ -373,7 +373,7 @@ internal static class ContractDialogs
         int? renewal = null;
         await context.Ui.ShowDialogAsync(new DialogRequest
         {
-            Title = FinanceUi.Both(l => ContractsText.RenewTitle.Format(l, c.Number, c.StaffName)),
+            Title = FinanceUi.Both(l => ContractsText.RenewTitle.Format(l, ContractView.NumberText(c.Number, l), c.StaffName)),
             Message = ContractsText.RenewMessage,
             Content = Forms.Stack(Forms.Columns(start.Field, months.Field, probation.Field), ends, note.Field),
             PrimaryText = ContractsText.CreateRenewal,
@@ -394,7 +394,7 @@ internal static class ContractDialogs
                     var detail = await context.Api.RenewStaffContractAsync(
                         c.Id, new RenewStaffContractRequest(FinanceUi.SelectedDay(start.Box), monthCount, trialMonths, FormChecks.Optional(note.Box.Text))).ConfigureAwait(true);
                     renewal = detail.Contract.Id;
-                    context.Ui.Toast(ContractsText.RenewalCreated.Format(language, detail.Contract.Number));
+                    context.Ui.Toast(ContractsText.RenewalCreated.Format(language, ContractView.NumberText(detail.Contract.Number, language)));
                     return true;
                 }
                 catch (GymApiException ex)
@@ -415,7 +415,7 @@ internal static class ContractDialogs
         var note = Forms.Text(ContractsText.FieldReason, hint: TemplatesText.Optional, maxLength: StaffContract.NoteMaxLength);
         return await context.Ui.ShowDialogAsync(new DialogRequest
         {
-            Title = FinanceUi.Both(l => ContractsText.TerminateTitle.Format(l, c.Number, c.StaffName)),
+            Title = FinanceUi.Both(l => ContractsText.TerminateTitle.Format(l, ContractView.NumberText(c.Number, l), c.StaffName)),
             Message = ContractsText.TerminateMessage,
             Content = Forms.Stack(day.Field, note.Field),
             PrimaryText = ContractsText.Terminate,
@@ -440,7 +440,7 @@ internal static class ContractDialogs
                     return false;
                 }
 
-                context.Ui.Toast(ContractsText.Terminated.Format(language, c.Number));
+                context.Ui.Toast(ContractsText.Terminated.Format(language, ContractView.NumberText(c.Number, language)));
                 return true;
             },
         }).ConfigureAwait(true);

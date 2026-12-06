@@ -57,7 +57,7 @@ internal static class StaffDocuments
             line.Children.Add(pill);
             var open = new Button
             {
-                Content = c.Number + " · " + ContractView.Period(c, language) + " · " + ContractView.Days(c, today, language),
+                Content = ContractView.NumberText(c.Number, language) + " · " + ContractView.Period(c, language) + " · " + ContractView.Days(c, today, language),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 HorizontalContentAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(0, 0, 8, 0),
@@ -199,7 +199,7 @@ public sealed class ContractReminderCard : Border
             var when = r.Status == ContractStatus.Expired
                 ? ContractsText.EndedAgo.Format(language, AdminText.Days(Math.Max(1, -r.DaysLeft), language))
                 : r.DaysLeft <= 0 ? ContractsText.EndsToday.For(language) : ContractsText.EndsIn.Format(language, AdminText.Days(r.DaysLeft, language));
-            var text = r.StaffName + " · " + r.Number + " · " + when + (r.RenewalId is not null ? " · " + ContractsText.RenewalDraftReady.For(language) : "");
+            var text = r.StaffName + " · " + ContractView.NumberText(r.Number, language) + " · " + when + (r.RenewalId is not null ? " · " + ContractsText.RenewalDraftReady.For(language) : "");
             chips.Children.Add(new StatusPill
             {
                 Tone = r.Status == ContractStatus.Expired ? PillTone.Bad : PillTone.Warning,
