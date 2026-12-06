@@ -223,7 +223,7 @@ public static class TemplatesText
 
     public static LocalText SettingNoticeDaysHint { get; } = new(
         "A contract shows as Expiring this many days before its end (a notice only, 0 to 365).",
-        "يظهر العقد كقارب على الانتهاء قبل نهايته بهذا العدد من الأيام (تنبيه فقط، من 0 إلى 365).");
+        "يظهر العقد «ينتهي قريبًا» قبل نهايته بهذا العدد من الأيام (تنبيه فقط، من 0 إلى 365).");
 
     public static LocalText SettingsSaved { get; } = new("Document settings saved.", "حُفظت إعدادات الوثائق.");
 }
@@ -293,7 +293,7 @@ public static class ContractsText
 
     public static LocalText StatusActive { get; } = new("Active", "ساري");
 
-    public static LocalText StatusExpiring { get; } = new("Expiring", "قارب على الانتهاء");
+    public static LocalText StatusExpiring { get; } = new("Expiring", "ينتهي قريبًا"); // short: it fits the state column at 1366x768
 
     public static LocalText StatusExpired { get; } = new("Expired", "منتهٍ");
 
