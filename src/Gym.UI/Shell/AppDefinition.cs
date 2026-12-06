@@ -133,6 +133,12 @@ public sealed class AppDefinition
     /// </summary>
     public Func<StationSettings, ILocalFirstApi>? OpenLocalFirst { get; init; }
 
+    /// <summary>
+    /// Optional (H2): whether the login may open a sidebar page, from the page id and the login's effective permissions.
+    /// The sidebar hides the others and follows <c>PermissionsChanged</c>; null shows every page.
+    /// </summary>
+    public Func<string, AccessDto, bool>? CanOpenPage { get; init; }
+
     /// <summary>"Reception": the prefix of the screenshot files.</summary>
     public string Id => App.ToString();
 }

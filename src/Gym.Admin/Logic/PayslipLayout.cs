@@ -81,6 +81,12 @@ public static class PayslipLayout
             earnings.Add(new(PayslipText.Bonuses.For(language), "", Amount(line.Bonuses), PayslipRowKind.Earning));
         }
 
+        // H2: each recurring pay rule is its own line (allowances here, deductions below), with its percent of the base.
+        foreach (var item in (line.Items ?? []).Where(i => i.Kind == PayItemKind.Allowance))
+        {
+            earnings.Add(new(HrFormat.Name(item.NameEn, item.NameAr, language), RuleDetail(item, language), Amount(item.Amount), PayslipRowKind.Earning));
+        }
+
         var deductions = new List<PayslipRow>();
         if (line.Deductions != 0m)
         {
@@ -102,6 +108,11 @@ public static class PayslipLayout
         {
             deductions.Add(new(
                 PayslipText.UnpaidLeave.For(language), PayrollSheet.DaysText(line.UnpaidLeaveDays, language), Amount(line.UnpaidLeaveDeduction), PayslipRowKind.Deduction));
+        }
+
+        foreach (var item in (line.Items ?? []).Where(i => i.Kind == PayItemKind.Deduction))
+        {
+            deductions.Add(new(HrFormat.Name(item.NameEn, item.NameAr, language), RuleDetail(item, language), Amount(item.Amount), PayslipRowKind.Deduction));
         }
 
         string? netSyp = null;
@@ -188,6 +199,15 @@ public static class PayslipLayout
         }
 
         return items.OrderBy(i => i.Date).Select(i => i.Detail).ToList();
+    }
+
+    /// <summary>"7 % of the base salary · recurring" or "recurring" (a pay rule's line on the payslip).</summary>
+    public static string RuleDetail(PayrollItemDto item, AppLanguage language)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item.Percent is { } percent
+            ? PayrollH2Text.RuleDetailPercent.Format(language, PayRuleLogic.PercentText(percent))
+            : PayrollH2Text.RuleDetail.For(language);
     }
 
     /// <summary>A file-friendly name for the print job: "Payslip 2026-11 Rana".</summary>

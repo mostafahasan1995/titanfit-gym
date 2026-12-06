@@ -19,11 +19,25 @@ public sealed class UserSession(LoginResponse login)
     /// <summary>A full administrator (role Admin, every login of the Administrator position; H2).</summary>
     public bool IsAdmin => Staff.Role == StaffRole.Admin;
 
+    private AccessDto access = login.Access ?? (login.Staff.Role == StaffRole.Admin ? AccessDto.Administrator : AccessDto.None);
+
     /// <summary>
     /// The login's effective permissions (H2: the position's set ± his overrides). From the login; a page reloads them with
-    /// <c>Context.Api.GetMyAccessAsync</c> after the live event <c>PermissionsChanged</c> and sets them here.
+    /// <c>Context.Api.GetMyAccessAsync</c> after the live event <c>PermissionsChanged</c> and sets them here. Setting them
+    /// raises <see cref="AccessChanged"/> (the sidebar hides the pages the login may not open).
     /// </summary>
-    public AccessDto Access { get; set; } = login.Access ?? (login.Staff.Role == StaffRole.Admin ? AccessDto.Administrator : AccessDto.None);
+    public AccessDto Access
+    {
+        get => access;
+        set
+        {
+            access = value ?? AccessDto.None;
+            AccessChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>The effective permissions were set again (after a change on the server).</summary>
+    public event EventHandler? AccessChanged;
 }
 
 /// <summary>Everything a page needs. Passed to <see cref="ShellPage.Create"/>; one per login.</summary>

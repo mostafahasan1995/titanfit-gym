@@ -124,10 +124,31 @@ public static class MembersText
         "التجديد والصور ورموز QR وربط المتدربين تتم من برنامج الاستقبال.");
 }
 
-/// <summary>Members: search, filters, details, payments and check-ins; edit the member's data.</summary>
+/// <summary>The H2 strings of the Members page: the Deleted filter, Restore, the custom fields.</summary>
+public static class MembersH2Text
+{
+    public static LocalText Deleted { get; } = new("Deleted", "المحذوفون");
+
+    public static LocalText DeletedTitle { get; } = new("Deleted member", "مشترك محذوف");
+
+    public static LocalText DeletedOn { get; } = new(
+        "Deleted on {0} by {1}. Hidden from searches and refused at check-in; the history stays in the reports.",
+        "حُذف في {0} بواسطة {1}. مخفي من البحث ويُرفض عند الدخول؛ ويبقى سجله في التقارير.");
+
+    public static LocalText DeletedNote { get; } = new("Note: {0}", "ملاحظة: {0}");
+
+    public static LocalText Restore { get; } = new("Restore", "استعادة");
+
+    public static LocalText Restored { get; } = new(
+        "Restored. The member shows in searches and can check in again.", "تمت الاستعادة. يظهر المشترك في البحث ويستطيع الدخول من جديد.");
+}
+
+/// <summary>Members: search, filters, details, payments and check-ins; edit the member's data (H2: deleted members, custom fields).</summary>
 public partial class MembersPage : PageView
 {
     private const int PageSize = 20;
+
+    private IReadOnlyList<CustomFieldDto> fieldDefinitions = [];
 
     private readonly Dictionary<Guid, ImageSource?> photos = [];
     private PagedResult<MemberSummary>? result;
@@ -144,7 +165,14 @@ public partial class MembersPage : PageView
         ready = true;
     }
 
-    public override async Task OnShownAsync(CancellationToken cancellationToken) => await LoadListAsync(cancellationToken).ConfigureAwait(true);
+    public override async Task OnShownAsync(CancellationToken cancellationToken)
+    {
+        fieldDefinitions = await Context.Api.GetCustomFieldsAsync(CustomFieldEntity.Member, includeInactive: false, ct: cancellationToken).ConfigureAwait(true);
+        await LoadListAsync(cancellationToken).ConfigureAwait(true);
+    }
+
+    /// <summary>H2: the Deleted filter is on (the deleted members, newest number first).</summary>
+    private bool DeletedFilter => DeletedButton.IsChecked == true;
 
     public override void OnLanguageChanged()
     {
@@ -178,9 +206,12 @@ public partial class MembersPage : PageView
     private async Task LoadListAsync(CancellationToken ct)
     {
         var query = SearchBox.Text.Trim();
-        result = await Context.Api.SearchMembersAsync(
-            query.Length == 0 ? null : query, StatusFilter, TypeBox.SelectedItem is Choice { Value: MemberType type } ? type : null, page, PageSize, ct)
-            .ConfigureAwait(true);
+        TypeBox.IsEnabled = !DeletedFilter;
+        result = DeletedFilter
+            ? await Context.Api.SearchDeletedMembersAsync(query.Length == 0 ? null : query, page, PageSize, ct).ConfigureAwait(true)
+            : await Context.Api.SearchMembersAsync(
+                query.Length == 0 ? null : query, StatusFilter, TypeBox.SelectedItem is Choice { Value: MemberType type } ? type : null, page, PageSize, ct)
+                .ConfigureAwait(true);
         await LoadPhotosAsync(result.Items, ct).ConfigureAwait(true);
 
         // Keep the chosen member when he is still in the list, else the first one.
@@ -332,6 +363,29 @@ public partial class MembersPage : PageView
             facts.Add(Fact.Data(MembersText.Notes.For(language), m.Notes));
         }
 
+        // H2: the custom fields that have a value.
+        foreach (var (field, value) in CustomFieldLogic.Shown(fieldDefinitions, m.Fields, language))
+        {
+            facts.Add(field.Kind == CustomFieldKind.Number ? Fact.Ltr(CustomFieldLogic.Label(field, language), value) : Fact.Data(CustomFieldLogic.Label(field, language), value));
+        }
+
+        // H2: a deleted member: the red banner with Restore (members.delete); no Edit.
+        if (m.Deleted is { } info)
+        {
+            DeletedBanner.Visibility = Visibility.Visible;
+            DeletedText.Text = BidiText.FixNumbers(
+                MembersH2Text.DeletedOn.Format(language, DateText.DateAndTime(info.At, language), info.By ?? AdminText.Dash.For(language)), language);
+            DeletedNoteText.Text = string.IsNullOrWhiteSpace(info.Note) ? "" : MembersH2Text.DeletedNote.Format(language, info.Note);
+            DeletedNoteText.Visibility = string.IsNullOrWhiteSpace(info.Note) ? Visibility.Collapsed : Visibility.Visible;
+            RestoreButton.Visibility = Context.Session.Access.Allows(PermissionNames.MembersDelete) ? Visibility.Visible : Visibility.Collapsed;
+        }
+        else
+        {
+            DeletedBanner.Visibility = Visibility.Collapsed;
+        }
+
+        EditButton.Visibility = m.Deleted is null ? Visibility.Visible : Visibility.Collapsed;
+
         DetailFacts.ItemsSource = facts;
 
         TrainerSection.Visibility = m.Type == MemberType.PrivateTrainer ? Visibility.Visible : Visibility.Collapsed;
@@ -388,6 +442,62 @@ public partial class MembersPage : PageView
 
     /// <summary>Smoke screenshots: the edit dialog of the chosen member (not awaited: the dialog stays open).</summary>
     internal void EditForSmoke() => _ = EditAsync();
+
+    /// <summary>Smoke screenshots (H2): the Deleted filter with the deleted member and Restore.</summary>
+    internal async Task ShowDeletedForSmokeAsync()
+    {
+        ready = false;
+        DeletedButton.IsChecked = true;
+        ready = true;
+        page = 1;
+        await LoadListAsync(CancellationToken.None).ConfigureAwait(true);
+    }
+
+    /// <summary>Smoke screenshots (H2): a member with custom field values, the details and the edit form.</summary>
+    internal async Task EditFieldsForSmokeAsync()
+    {
+        await ShowFieldsForSmokeAsync().ConfigureAwait(true);
+        _ = EditAsync();
+    }
+
+    /// <summary>Smoke screenshots (H2): the details of a member with custom field values.</summary>
+    internal async Task ShowFieldsForSmokeAsync()
+    {
+        ready = false;
+        AllButton.IsChecked = true;
+        ready = true;
+        page = 1;
+        await LoadListAsync(CancellationToken.None).ConfigureAwait(true);
+        foreach (var item in result?.Items ?? [])
+        {
+            var member = await Context.Api.GetMemberAsync(item.Id).ConfigureAwait(true);
+            if (CustomFieldLogic.Shown(fieldDefinitions, member.Fields, Context.Language).Count >= 2)
+            {
+                await LoadDetailAsync(item.Id, CancellationToken.None).ConfigureAwait(true);
+                ShowList();
+                return;
+            }
+        }
+    }
+
+    /// <summary>H2: brings a deleted member back (searches, check-in) and shows him in the full list.</summary>
+    private async Task RestoreAsync()
+    {
+        if (detail?.Member is not { Deleted: not null } member)
+        {
+            return;
+        }
+
+        await Context.Api.RestoreMemberAsync(member.Id).ConfigureAwait(true);
+        Context.Ui.Toast(MembersH2Text.Restored);
+        ready = false;
+        AllButton.IsChecked = true;
+        ready = true;
+        page = 1;
+        detail = null;
+        selectedId = member.Id;
+        await LoadListAsync(CancellationToken.None).ConfigureAwait(true);
+    }
 
     /// <summary>Smoke screenshots: the change log of the chosen member.</summary>
     internal void ChangeLogForSmoke() => _ = ShowChangeLogAsync();
@@ -479,14 +589,28 @@ public partial class MembersPage : PageView
             [new Choice(MemberType.Regular, MembersText.RegularMember.For(language)), new Choice(MemberType.PrivateTrainer, MembersText.PrivateTrainer.For(language))],
             m.Type);
         var notes = Forms.MultiLine(MembersText.Notes, m.Notes, maxLength: 500);
-        var content = Forms.Stack(
+
+        // H2: the members' custom fields (always optional).
+        var fieldInputs = CustomFieldInputs.Create(fieldDefinitions, m.Fields, language);
+        var parts = new List<UIElement>
+        {
             Forms.Columns(first.Field, father.Field),
             Forms.Columns(last.Field, mother.Field),
             Forms.Columns(birthDate.Field, birthPlace.Field),
             Forms.Columns(nationalNo.Field, phone.Field),
             type.Field,
             notes.Field,
-            Forms.Note(MembersText.EditNote.For(language)));
+        };
+        if (!fieldInputs.IsEmpty)
+        {
+            var section = new TextBlock { Text = CustomFieldsText.Section.For(language), Margin = new Thickness(0, 6, 0, 0) };
+            section.SetResourceReference(StyleProperty, "Text.Overline");
+            parts.Add(section);
+            parts.AddRange(fieldInputs.Rows());
+        }
+
+        parts.Add(Forms.Note(MembersText.EditNote.For(language)));
+        var content = Forms.Stack([.. parts]);
 
         await Context.Ui.ShowDialogAsync(new DialogRequest
         {
@@ -500,7 +624,8 @@ public partial class MembersPage : PageView
                 var (lastName, lastError) = FormChecks.Required(last.Box.Text);
                 first.Field.Error = firstError?.For(language);
                 last.Field.Error = lastError?.For(language);
-                if (firstName is null || lastName is null)
+                var fields = fieldInputs.Read(language);
+                if (firstName is null || lastName is null || fields is null)
                 {
                     return false;
                 }
@@ -515,14 +640,15 @@ public partial class MembersPage : PageView
                     FormChecks.Optional(nationalNo.Box.Text),
                     FormChecks.Optional(phone.Box.Text),
                     FormChecks.Optional(notes.Box.Text),
-                    Forms.Selected<MemberType>(type.Box));
+                    Forms.Selected<MemberType>(type.Box),
+                    Fields: fields.Count > 0 ? fields : null);
                 try
                 {
                     await Context.Api.UpdateMemberAsync(m.Id, request).ConfigureAwait(true);
                 }
                 catch (GymApiException ex)
                 {
-                    Context.Ui.Toast(AdminErrors.Describe(ex, language), ToastKind.Error);
+                    Context.Ui.Toast(H2Errors.Describe(ex, language), ToastKind.Error);
                     return false;
                 }
 
@@ -593,6 +719,8 @@ public partial class MembersPage : PageView
     }
 
     private async void OnEditClick(object sender, RoutedEventArgs e) => await RunAsync(EditAsync).ConfigureAwait(true);
+
+    private async void OnRestoreClick(object sender, RoutedEventArgs e) => await RunAsync(RestoreAsync).ConfigureAwait(true);
 
     /// <summary>A row of the members list.</summary>
     public sealed record MemberRow(

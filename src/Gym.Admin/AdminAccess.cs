@@ -1,0 +1,47 @@
+using Gym.Contracts;
+
+namespace Gym.Admin;
+
+/// <summary>
+/// H2 (docs/PLAN.md "Dynamic staff, lists and network (H2)"): which permission opens each Admin page. The sidebar shows a
+/// page when the login has any of its names (a full administrator has them all); a page not listed here is always shown.
+/// The server checks every call as well, so this only keeps the sidebar to what the login can use.
+/// </summary>
+internal static class AdminAccess
+{
+    public static IReadOnlyDictionary<string, IReadOnlyList<string>> PagePermissions { get; } = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+    {
+        ["dashboard"] = [PermissionNames.Dashboard],
+        ["members"] = [PermissionNames.MembersView],
+        ["plans"] = [PermissionNames.Plans],
+        ["cafeteria-items"] = [PermissionNames.CafeteriaItems],
+        ["settings"] = [PermissionNames.Settings, PermissionNames.ExchangeRate],
+        ["reports"] = [PermissionNames.Reports],
+        ["backups"] = [PermissionNames.Backups],
+        ["staff"] = [PermissionNames.Staff, PermissionNames.StaffDelete],
+        ["positions"] = [PermissionNames.Positions, PermissionNames.FinancePay],
+        ["schedule"] = [PermissionNames.Schedule],
+        ["attendance"] = [PermissionNames.Attendance],
+        ["overtime"] = [PermissionNames.Overtime],
+        ["leave"] = [PermissionNames.Leave],
+        ["penalties"] = [PermissionNames.FinancePenalties],
+        ["pay-adjustments"] = [PermissionNames.FinanceAdjustments],
+        ["payroll"] = [PermissionNames.FinancePayroll],
+        ["expenses"] = [PermissionNames.FinanceExpenses],
+        ["profit"] = [PermissionNames.FinanceProfit],
+        ["pay-rules"] = [PermissionNames.FinancePay],
+        ["weekly-report"] = [PermissionNames.ReportsWeekly],
+        ["permissions"] = [PermissionNames.Permissions],
+        ["lists"] = [PermissionNames.Lists],
+        ["custom-fields"] = [PermissionNames.Lists],
+    };
+
+    /// <summary>True when the login may open the page (a page without an entry: always).</summary>
+    public static bool CanOpen(string pageId, AccessDto access)
+    {
+        ArgumentNullException.ThrowIfNull(access);
+        return access.IsAdministrator
+            || !PagePermissions.TryGetValue(pageId, out var names)
+            || names.Any(access.Allows);
+    }
+}

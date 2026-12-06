@@ -37,9 +37,16 @@ internal static class AdminApp
             // HR (H1): staff, positions and shifts, schedule, attendance, overtime, leave (the "HR" group of the sidebar).
             .. AdminHr.Pages,
 
-            // Finance (H1, Admin only): penalties, bonuses and deductions, payroll, expenses, profit, permissions (the "Finance" group).
+            // Finance (H1): penalties, bonuses and deductions, payroll, expenses, profit (the "Finance" group); H2: pay rules, weekly report.
             .. AdminFinance.Pages,
+            .. AdminH2.FinancePages,
+
+            // H2 Setup: permissions, lists, custom fields (the "Setup" group).
+            .. AdminH2.SetupPages,
         ],
+
+        // H2: the sidebar shows only the pages the login may open (docs/PLAN.md "Dynamic staff, lists and network (H2)").
+        CanOpenPage = AdminAccess.CanOpen,
 
         // Smoke screenshots only: the dialogs and the warning states, so CI shows them too.
         SmokeStates =
@@ -65,6 +72,9 @@ internal static class AdminApp
             // Finance (H1): the finance pages' dialogs and states.
             .. AdminFinance.SmokeStates,
 
+            // H2: permissions, lists, custom fields, pay rules, weekly report, deleted staff and members, the sidebar.
+            .. AdminH2.SmokeStates,
+
             // From here on the sample's exchange rate changes (the banner stays for the shots after them).
             new("settings-rate-none", "settings", view => ((SettingsPage)view).ShowRateStateForSmokeAsync(ExchangeRateState.None)),
             new("settings-rate-stale", "settings", view => ((SettingsPage)view).ShowRateStateForSmokeAsync(ExchangeRateState.Stale)),
@@ -81,6 +91,7 @@ internal static class AdminApp
             new("reports-sales-syp", "reports", view => ((ReportsPage)view).ShowForSmokeAsync(sales: true)),
             .. AdminHr.SypStates,
             .. AdminFinance.SypStates,
+            .. AdminH2.SypStates,
             new("settings-switch-usd", "settings", view => ((SettingsPage)view).OpenSwitchForSmokeAsync(Currency.Usd, "11600")),
             new("settings-usd-again", "settings", view => ((SettingsPage)view).SwitchForSmokeAsync(Currency.Usd)),
         ],

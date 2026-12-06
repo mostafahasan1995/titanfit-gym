@@ -1,8 +1,9 @@
 <!--
-    Permissions (H1): what the Reception role may do (check-in, members, renewals, QR codes, private trainers, staff
-    attendance), each a switch with a one-line explanation. Everything is allowed until the manager switches it off.
-    Finance (salaries, deductions, bonuses, payroll, expenses, profit) is Admin only and is not on the list: it can never
-    be granted. Save is docked under the list and always visible.
+    Permissions (H2, replaces the H1 Reception-role page): on the left the positions (or the staff), on the right the
+    whole permission catalog in its groups (opening the apps, reception, cafeteria, admin, HR, finance, documents), each
+    with a one-line explanation. A position: a switch per permission; the Administrator position is "everything, always"
+    (read only). A staff member: per permission follow his position, allow or deny, with the effective result under it.
+    Save and Undo are docked under the list and always visible.
 -->
 <shell:PageView x:Class="Gym.Admin.Pages.PermissionsPage"
                 xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -51,6 +52,10 @@
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
                             </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Cursor" Value="Arrow" />
+                                <Setter TargetName="Track" Property="Opacity" Value="0.6" />
+                            </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -60,92 +65,75 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="0.42*" MinWidth="230" MaxWidth="330" />
             <ColumnDefinition Width="20" />
-            <ColumnDefinition Width="0.7*" MinWidth="250" MaxWidth="380" />
+            <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- The Reception role's switches; Save docked at the bottom. -->
-        <Border Style="{DynamicResource Card}" Padding="20,18">
+        <!-- Positions or staff -->
+        <Border Style="{DynamicResource Card}" Padding="12,14,12,10">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Top" Margin="2,0,2,12">
-                    <TextBlock Style="{DynamicResource Text.H2}" Text="{ui:Loc {x:Static pages:PermissionsText.Title}}" />
-                    <TextBlock Style="{DynamicResource Text.Caption}" Margin="0,4,0,0" TextWrapping="Wrap" TextTrimming="None"
-                               Text="{ui:Loc {x:Static pages:PermissionsText.Hint}}" />
-                </StackPanel>
-                <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                    <Button x:Name="SaveButton" DockPanel.Dock="Right" Style="{DynamicResource Button.Primary}" MinWidth="140"
-                            ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Check}" Content="{ui:Loc {x:Static ui:CommonText.Save}}" Click="OnSaveClick" />
-                    <TextBlock x:Name="StatusText" Style="{DynamicResource Text.Caption}" VerticalAlignment="Center" Margin="0,0,12,0"
-                               TextWrapping="Wrap" TextTrimming="None" Foreground="{DynamicResource Brush.Warning}" />
-                </DockPanel>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-                    <ItemsControl x:Name="SwitchList" Focusable="False">
-                        <ItemsControl.ItemTemplate>
+                <Border DockPanel.Dock="Top" HorizontalAlignment="Left" Padding="4" CornerRadius="12" Margin="4,0,4,8" BorderThickness="1"
+                        Background="{DynamicResource Brush.Panel2}" BorderBrush="{DynamicResource Brush.Line}">
+                    <WrapPanel>
+                        <RadioButton x:Name="PositionsTab" Style="{DynamicResource Lang.Toggle}" GroupName="PermissionMode" IsChecked="True"
+                                     Content="{ui:Loc {x:Static pages:PermissionsText.TabPositions}}" Checked="OnModeChecked" />
+                        <RadioButton x:Name="StaffTab" Style="{DynamicResource Lang.Toggle}" GroupName="PermissionMode" Margin="4,0,0,0"
+                                     Content="{ui:Loc {x:Static pages:PermissionsText.TabStaff}}" Checked="OnModeChecked" />
+                    </WrapPanel>
+                </Border>
+                <TextBlock x:Name="ModeHint" DockPanel.Dock="Top" Style="{DynamicResource Text.Caption}" Margin="6,0,6,8"
+                           TextWrapping="Wrap" TextTrimming="None" />
+                <Grid>
+                    <ListBox x:Name="ChoiceList" SelectionChanged="OnChoiceChanged">
+                        <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <CheckBox Style="{StaticResource PermissionSwitch}" Margin="0,0,0,8" IsChecked="{Binding IsAllowed, Mode=TwoWay}"
-                                          Click="OnSwitchClick">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Title}" Style="{DynamicResource Text.Strong}" FontSize="15" TextWrapping="Wrap" TextTrimming="None" />
-                                        <TextBlock Text="{Binding Explanation}" Style="{DynamicResource Text.Caption}" Margin="0,2,0,0"
-                                                   TextWrapping="Wrap" TextTrimming="None" />
-                                    </StackPanel>
-                                </CheckBox>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" Style="{DynamicResource Text.Strong}" FontSize="14" TextWrapping="Wrap" TextTrimming="None" />
+                                    <TextBlock Text="{Binding Caption}" Style="{DynamicResource Text.Caption}" FontSize="12" Margin="0,2,0,0"
+                                               TextWrapping="Wrap" TextTrimming="None" />
+                                </StackPanel>
                             </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock x:Name="ListEmpty" Style="{DynamicResource Text.Caption}" Margin="6" TextWrapping="Wrap" Visibility="Collapsed"
+                               Text="{ui:Loc {x:Static pages:PermissionsText.NoStaff}}" />
+                </Grid>
             </DockPanel>
         </Border>
 
-        <!-- Finance is Admin only (fixed note), and the state of the list. -->
-        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <StackPanel>
-                <Border Style="{DynamicResource Card}" Padding="22">
-                    <StackPanel>
-                        <DockPanel>
-                            <Border DockPanel.Dock="Left" Width="40" Height="40" CornerRadius="12" Background="{DynamicResource Brush.GoldSoft}"
-                                    VerticalAlignment="Top">
-                                <controls:Icon Data="{x:Static ui:UiIcons.Lock}" Size="20" Foreground="{DynamicResource Brush.Gold}"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                            <TextBlock Style="{DynamicResource Text.H2}" Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="None"
-                                       Text="{ui:Loc {x:Static pages:PermissionsText.FinanceTitle}}" />
-                        </DockPanel>
-                        <TextBlock Style="{DynamicResource Text.Body}" Margin="0,14,0,0" TextWrapping="Wrap" TextTrimming="None"
-                                   Foreground="{DynamicResource Brush.TextTertiary}" Text="{ui:Loc {x:Static pages:PermissionsText.FinanceNote}}" />
-                        <ItemsControl x:Name="AreaList" Margin="0,12,0,0" Focusable="False">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border CornerRadius="999" Padding="10,4" Margin="0,0,6,6" BorderThickness="1"
-                                            Background="{DynamicResource Brush.GoldSoft}" BorderBrush="{DynamicResource Brush.GoldLine}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <controls:Icon Data="{x:Static ui:UiIcons.Lock}" Size="13" Margin="0,0,5,0" VerticalAlignment="Center"
-                                                           Foreground="{DynamicResource Brush.Gold}" />
-                                            <TextBlock Text="{Binding}" FontSize="12" FontFamily="{DynamicResource Font.Body}" VerticalAlignment="Center"
-                                                       Foreground="{DynamicResource Brush.Gold}" />
-                                        </StackPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+        <!-- The chosen position or person: the catalog in groups; Save docked at the bottom. -->
+        <Border Grid.Column="2" Style="{DynamicResource Card}" Padding="20,16,14,14">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,6,10">
+                    <Border DockPanel.Dock="Left" Width="44" Height="44" CornerRadius="13" Background="{DynamicResource Brush.AccentSoft}" VerticalAlignment="Top">
+                        <controls:Icon x:Name="DetailIcon" Data="{x:Static ui:UiIcons.Lock}" Size="22" Foreground="{DynamicResource Brush.Accent}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="DetailTitle" Style="{DynamicResource Text.H2}" TextWrapping="Wrap" TextTrimming="None" HorizontalAlignment="Left" />
+                        <TextBlock x:Name="DetailCaption" Style="{DynamicResource Text.Caption}" Margin="0,2,0,0" TextWrapping="Wrap" TextTrimming="None" />
                     </StackPanel>
+                </DockPanel>
+                <Border x:Name="NoteBox" DockPanel.Dock="Top" Style="{DynamicResource Card.Inset}" Padding="12,10" Margin="0,0,6,10" Visibility="Collapsed">
+                    <DockPanel>
+                        <controls:Icon DockPanel.Dock="Left" Data="{x:Static ui:UiIcons.Star}" Size="18" Foreground="{DynamicResource Brush.Accent}"
+                                       VerticalAlignment="Top" Margin="0,1,10,0" />
+                        <TextBlock x:Name="NoteText" Style="{DynamicResource Text.Body}" FontSize="14" TextWrapping="Wrap" TextTrimming="None"
+                                   Foreground="{DynamicResource Brush.TextTertiary}" />
+                    </DockPanel>
                 </Border>
-                <Border Style="{DynamicResource Card}" Padding="22" Margin="0,16,0,0">
-                    <StackPanel>
-                        <TextBlock Style="{DynamicResource Text.Overline}" Text="{ui:Loc {x:Static pages:PermissionsText.Title}}" />
-                        <TextBlock x:Name="CountText" Style="{DynamicResource Text.Number}" FontSize="22" Margin="0,6,0,0" TextWrapping="Wrap" />
-                        <TextBlock x:Name="LastChangeText" Style="{DynamicResource Text.Caption}" Margin="0,6,0,0" TextWrapping="Wrap" TextTrimming="None" />
-                        <TextBlock Style="{DynamicResource Text.Caption}" Margin="0,10,0,0" TextWrapping="Wrap" TextTrimming="None"
-                                   Text="{ui:Loc {x:Static pages:PermissionsText.OtherRoles}}" />
-                    </StackPanel>
-                </Border>
-            </StackPanel>
-        </ScrollViewer>
+                <controls:SplitRow DockPanel.Dock="Bottom" Gap="12" Margin="0,10,6,0">
+                    <TextBlock x:Name="StatusText" Style="{DynamicResource Text.Caption}" VerticalAlignment="Center" TextWrapping="Wrap" TextTrimming="None" />
+                    <Button x:Name="UndoButton" Style="{DynamicResource Button.Secondary}" Content="{ui:Loc {x:Static pages:SettingsText.Undo}}"
+                            Click="OnUndoClick" />
+                    <Button x:Name="SaveButton" Style="{DynamicResource Button.Primary}" MinWidth="130" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Check}"
+                            Content="{ui:Loc {x:Static ui:CommonText.Save}}" Click="OnSaveClick" />
+                </controls:SplitRow>
+                <ScrollViewer x:Name="MatrixScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <StackPanel x:Name="MatrixPanel" Margin="0,0,6,0" />
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
     </Grid>
 </shell:PageView>

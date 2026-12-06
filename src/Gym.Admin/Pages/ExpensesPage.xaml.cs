@@ -12,9 +12,21 @@ using Gym.UI.Shell;
 
 namespace Gym.Admin.Pages;
 
-/// <summary>Finance > Expenses (H1): list with period and category filters, totals per category, add / edit / delete, categories.</summary>
+/// <summary>The H2 strings of the Expenses page: the payment method.</summary>
+public static class ExpensesH2Text
+{
+    public static LocalText Method { get; } = new("Paid by", "طريقة الدفع");
+
+    public static LocalText DateAndMethod { get; } = new("{0} · {1}", "{0} · {1}");
+}
+
+/// <summary>
+/// Finance > Expenses (H1): list with period and category filters, totals per category, add / edit / delete, categories.
+/// H2: how each expense was paid (the payment methods of Lists; none means cash).
+/// </summary>
 public partial class ExpensesPage : PageView
 {
+    private IReadOnlyList<PaymentMethodDto> methods = [];
     private ExpensePreset preset = ExpensePreset.ThisMonth;
     private int? categoryId;
     private IReadOnlyList<ExpenseCategoryDto> categories = [];
@@ -34,6 +46,7 @@ public partial class ExpensesPage : PageView
     public override async Task OnShownAsync(CancellationToken cancellationToken)
     {
         categories = await Context.Api.GetExpenseCategoriesAsync(includeInactive: true, ct: cancellationToken).ConfigureAwait(true);
+        methods = await Context.Api.GetPaymentMethodsAsync(includeInactive: true, ct: cancellationToken).ConfigureAwait(true);
         FillCategories();
         if (preset != ExpensePreset.Custom)
         {
@@ -64,6 +77,9 @@ public partial class ExpensesPage : PageView
 
     /// <summary>Smoke screenshots: the add form, filled in (in the input currency).</summary>
     internal void AddForSmoke() => _ = EditAsync(null, fill: true);
+
+    /// <summary>Smoke screenshots (H2): the add form, filled in, paid by card.</summary>
+    internal void AddWithMethodForSmoke() => _ = EditAsync(null, fill: true, method: methods.FirstOrDefault(m => m.Code == PaymentMethodCodes.Card)?.Id);
 
     /// <summary>Smoke screenshots: this month, every category, and the add form filled in (prices in pounds after the switch).</summary>
     internal async Task AddAfterResetForSmokeAsync()
@@ -152,7 +168,9 @@ public partial class ExpensesPage : PageView
         CountText.Text = ExpenseTotals.CountText(expenses.Count, language);
         var rows = expenses.Select(x => new ExpenseRow(
                 x,
-                DateText.ShortDate(x.Date, language),
+                ListsLogic.MethodOf(methods, x.PaymentMethodId) is { } paidBy
+                    ? ExpensesH2Text.DateAndMethod.Format(language, DateText.ShortDate(x.Date, language), HrFormat.Name(paidBy.NameEn, paidBy.NameAr, language))
+                    : DateText.ShortDate(x.Date, language),
                 ExpenseTotals.CategoryName(x, language),
                 Money.Format(x.Currency, x.Amount, language),
                 x.Note ?? "",
@@ -178,7 +196,7 @@ public partial class ExpensesPage : PageView
     }
 
     /// <summary>Adds (<paramref name="expense"/> null) or edits an expense: day, category, amount in the input currency, note.</summary>
-    private async Task EditAsync(ExpenseDto? expense, bool fill = false)
+    private async Task EditAsync(ExpenseDto? expense, bool fill = false, int? method = null)
     {
         var language = Context.Language;
         var currency = ExchangeRates.Current.InputCurrency;
@@ -191,13 +209,19 @@ public partial class ExpensesPage : PageView
         var date = Forms.Date(AdminText.Date, expense?.Date ?? FinanceUi.Today);
         var amount = AmountInput.Create(value: expense is not null && expense.Currency == currency ? expense.Amount : null);
         var note = Forms.Text(FinanceText.NoteOptional, expense?.Note, maxLength: 300);
+
+        // H2: how it was paid (cash when none was picked).
+        var paidBy = Forms.Pick(
+            ExpensesH2Text.Method,
+            ListsLogic.PickerMethods(methods, expense?.PaymentMethodId).Select(m => new Choice(m.Id, HrFormat.Name(m.NameEn, m.NameAr, language))),
+            method ?? expense?.PaymentMethodId ?? ListsLogic.MethodOf(methods, null)?.Id);
         if (fill)
         {
             amount.Box.Text = currency == Currency.Syp ? "450000" : "45";
             note.Box.Text = language == AppLanguage.Arabic ? "تصليح باب غرفة الملابس" : "Locker room door repair";
         }
 
-        var parts = new List<UIElement> { Forms.Columns(category.Field, date.Field), amount.Field, note.Field };
+        var parts = new List<UIElement> { Forms.Columns(category.Field, date.Field), Forms.Columns(amount.Field, paidBy.Field), note.Field };
         if (expense is not null && expense.Currency != currency)
         {
             parts.Insert(1, FinanceUi.Caption(Money.Format(expense.Currency, expense.Amount, language), "Brush.Warning"));
@@ -210,7 +234,8 @@ public partial class ExpensesPage : PageView
             PrimaryText = CommonText.Save,
             OnPrimary = async () =>
             {
-                var result = FinanceForms.Expense(FinanceUi.SelectedId(category.Box), FinanceUi.SelectedDay(date.Box), amount.Box.Text, note.Box.Text, currency);
+                var result = FinanceForms.Expense(
+                    FinanceUi.SelectedId(category.Box), FinanceUi.SelectedDay(date.Box), amount.Box.Text, note.Box.Text, currency, FinanceUi.SelectedId(paidBy.Box));
                 category.Field.Error = result.CategoryError?.For(language);
                 date.Field.Error = result.DateError?.For(language);
                 amount.Field.Error = result.AmountError?.For(language);
@@ -227,7 +252,7 @@ public partial class ExpensesPage : PageView
                 }
                 catch (GymApiException ex)
                 {
-                    Context.Ui.Toast(FinanceForms.Describe(ex, language), ToastKind.Error);
+                    Context.Ui.Toast(H2Errors.Describe(ex, language), ToastKind.Error);
                     return false;
                 }
 
