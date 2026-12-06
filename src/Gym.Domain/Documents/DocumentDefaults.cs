@@ -43,7 +43,8 @@ public static partial class DocumentDefaults
         return new DocumentTemplate { Code = d.Code, Audience = d.Audience, NameEn = d.NameEn, NameAr = d.NameAr, SortOrder = d.SortOrder };
     }
 
-    private static DocumentSection S(string title, string body) => new(title, body.Trim());
+    /// <summary>A section of the ready text (line ends as "\n" whatever the checkout's line ends are).</summary>
+    private static DocumentSection S(string title, string body) => new(title, body.Replace("\r\n", "\n", StringComparison.Ordinal).Trim());
 }
 
 /// <summary>One template's ready text and description.</summary>
