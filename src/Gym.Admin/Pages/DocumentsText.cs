@@ -583,7 +583,7 @@ public static class AcceptancesText
 
     public static LocalText AllDocuments { get; } = new("All documents", "كل الوثائق");
 
-    public static LocalText RecordStaff { get; } = new("Record staff acknowledgement", "تسجيل إقرار موظف");
+    public static LocalText RecordStaff { get; } = new("Staff acknowledgement", "إقرار موظف");
 
     public static LocalText ColumnPerson { get; } = new("Person", "الشخص");
 

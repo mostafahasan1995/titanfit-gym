@@ -73,6 +73,17 @@ public partial class ContractsPage : PageView
         }
     }
 
+    /// <summary>Smoke screenshots: the draft with an extra clause and an own value (not the renewal draft).</summary>
+    internal async Task ShowDraftForSmokeAsync()
+    {
+        await ShowForSmokeAsync(ContractStatus.Draft).ConfigureAwait(true);
+        if (contracts.FirstOrDefault(c => c.Status == ContractStatus.Draft && c.PreviousContractId is null) is { } draft)
+        {
+            selectedId = draft.Id;
+            Render();
+        }
+    }
+
     internal async Task NewForSmokeAsync()
     {
         await ShowForSmokeAsync(null).ConfigureAwait(true);
@@ -81,20 +92,20 @@ public partial class ContractsPage : PageView
 
     internal async Task EditForSmokeAsync(int tab)
     {
-        await ShowForSmokeAsync(ContractStatus.Draft).ConfigureAwait(true);
+        await ShowDraftForSmokeAsync().ConfigureAwait(true);
         _ = EditAsync(tab);
     }
 
     internal async Task SignForSmokeAsync(bool onPaper)
     {
-        await ShowForSmokeAsync(ContractStatus.Draft).ConfigureAwait(true);
+        await ShowDraftForSmokeAsync().ConfigureAwait(true);
         _ = SignAsync(onPaper ? ContractSignMethod.Paper : ContractSignMethod.OnScreen, drawForSmoke: !onPaper);
     }
 
     /// <summary>Smoke screenshots: the draft signed on the screen (the text frozen), shown in the list.</summary>
     internal async Task SignedForSmokeAsync()
     {
-        await ShowForSmokeAsync(ContractStatus.Draft).ConfigureAwait(true);
+        await ShowDraftForSmokeAsync().ConfigureAwait(true);
         if (Selected is { } draft)
         {
             await Context.Api.SignStaffContractAsync(
@@ -119,14 +130,22 @@ public partial class ContractsPage : PageView
 
     internal async Task DeleteForSmokeAsync()
     {
-        await ShowForSmokeAsync(ContractStatus.Draft).ConfigureAwait(true);
+        await ShowDraftForSmokeAsync().ConfigureAwait(true);
         _ = DeleteAsync();
     }
 
     /// <summary>Smoke screenshots: the A4 preview of a contract (an active one with its screen signatures, or a draft).</summary>
     internal async Task PrintForSmokeAsync(ContractStatus status)
     {
-        await ShowForSmokeAsync(status).ConfigureAwait(true);
+        if (status == ContractStatus.Draft)
+        {
+            await ShowDraftForSmokeAsync().ConfigureAwait(true);
+        }
+        else
+        {
+            await ShowForSmokeAsync(status).ConfigureAwait(true);
+        }
+
         _ = PrintAsync();
     }
 

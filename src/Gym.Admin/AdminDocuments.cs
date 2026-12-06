@@ -61,7 +61,7 @@ internal static class AdminDocuments
         new("contracts-signed-later", ContractsId, view => ((ContractsPage)view).ShowForSmokeAsync(ContractStatus.Signed)),
         new("contracts-renewed", ContractsId, view => ((ContractsPage)view).ShowForSmokeAsync(ContractStatus.Renewed)),
         new("contracts-terminated", ContractsId, view => ((ContractsPage)view).ShowForSmokeAsync(ContractStatus.Terminated)),
-        new("contracts-draft", ContractsId, view => ((ContractsPage)view).ShowForSmokeAsync(ContractStatus.Draft)),
+        new("contracts-draft", ContractsId, view => ((ContractsPage)view).ShowDraftForSmokeAsync()),
         new("contracts-staff", ContractsId, view => ((ContractsPage)view).ShowStaffHistoryForSmokeAsync()),
         new("contracts-new", ContractsId, view => ((ContractsPage)view).NewForSmokeAsync()),
         new("contracts-edit", ContractsId, view => ((ContractsPage)view).EditForSmokeAsync(0)),

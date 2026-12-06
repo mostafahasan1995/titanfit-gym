@@ -75,15 +75,17 @@
                         </Border>
                     </WrapPanel>
 
-                    <!-- Docked: Print / PDF, and Discard / Save while editing -->
-                    <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                        <Button x:Name="SaveButton" DockPanel.Dock="Right" Style="{DynamicResource Button.Primary}" Margin="10,0,0,0"
-                                ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Check}" Content="{ui:Loc {x:Static pages:TemplatesText.Save}}" Click="OnSaveClick" />
-                        <Button x:Name="DiscardButton" DockPanel.Dock="Right" Style="{DynamicResource Button.Secondary}" Margin="10,0,0,0" Padding="14,0"
-                                Content="{ui:Loc {x:Static pages:TemplatesText.Discard}}" Click="OnDiscardClick" />
-                        <Button x:Name="PrintButton" DockPanel.Dock="Left" Style="{DynamicResource Button.Secondary}" Padding="14,0" HorizontalAlignment="Left"
+                    <!-- Docked: Print / PDF, and Discard / Save while editing (on their own line when narrow) -->
+                    <controls:SplitRow DockPanel.Dock="Bottom" Gap="10" RowGap="8" Margin="0,10,0,0">
+                        <Button x:Name="PrintButton" Style="{DynamicResource Button.Secondary}" Padding="14,0"
                                 ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Printer}" Content="{ui:Loc {x:Static pages:TemplatesText.PrintPdf}}" Click="OnPrintClick" />
-                    </DockPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="DiscardButton" Style="{DynamicResource Button.Secondary}" Margin="0,0,10,0" Padding="14,0"
+                                    Content="{ui:Loc {x:Static pages:TemplatesText.Discard}}" Click="OnDiscardClick" />
+                            <Button x:Name="SaveButton" Style="{DynamicResource Button.Primary}"
+                                    ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Check}" Content="{ui:Loc {x:Static pages:TemplatesText.Save}}" Click="OnSaveClick" />
+                        </StackPanel>
+                    </controls:SplitRow>
                     <TextBlock x:Name="SaveState" DockPanel.Dock="Bottom" Style="{DynamicResource Text.Caption}" Margin="2,8,0,0" Visibility="Collapsed"
                                TextWrapping="Wrap" TextTrimming="None" Foreground="{DynamicResource Brush.Warning}" />
 
