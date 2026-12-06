@@ -99,7 +99,8 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
             ReceivedAt = existing?.ReceivedAt ?? now,
             Offline = op.Offline,
             Attempts = (existing?.Attempts ?? 0) + 1,
-            Payload = op.Kind == SyncOpKinds.MemberPhoto ? null : op.Payload.GetRawText(),
+            // A photo or a signature image is not kept twice (it is in its own row).
+            Payload = op.Kind is SyncOpKinds.MemberPhoto or SyncOpKinds.DocumentAccept ? null : op.Payload.GetRawText(),
         };
 
         var oldPhotos = new List<string>();
@@ -400,6 +401,19 @@ public sealed class SyncApplyService(GymDbContext db, GymClock clock, PhotoStore
                 var allSales = await new PermissionService(db, clock).AllowsAsync(c.StaffId, PermissionNames.CafeteriaAllSales, ct);
                 await shifts.CloseAsync(shiftId, close.Close, c.StaffId, allSales, new ShiftCloseOptions(c.Op.Offline, clock.UtcNow), ct);
                 return new SyncOpOutcome(ShiftId: shiftId);
+            }
+
+            case SyncOpKinds.DocumentAccept:
+            {
+                // H3: an acceptance recorded on a Reception PC (maybe offline), as of its time, with the station's id.
+                var accept = Payload<AcceptDocumentRequest>(c.Op);
+                if (accept.Id is null)
+                {
+                    throw new DomainException("invalid_operation", "The acceptance has no id.");
+                }
+
+                var acceptance = await new DocumentService(db, c.Clock).AcceptAsync(accept, c.StaffId, c.Request.StationName, ct);
+                return new SyncOpOutcome(MemberId: acceptance.MemberId);
             }
 
             default:

@@ -46,6 +46,71 @@ public class GymSettings
     public const int GymNameMaxLength = 64;
     public const DayOfWeek DefaultWeekStartsOn = DayOfWeek.Saturday;
 
+    // H3 (documents): the gym's details the document placeholders are filled from, and the contracts' notice days.
+    public const int LegalNameMaxLength = 128;
+    public const int AddressMaxLength = 200;
+    public const int PhoneMaxLength = 32;
+    public const int ManagerNameMaxLength = 128;
+    public const int RegistrationNoMaxLength = 64;
+
+    /// <summary>The gym's legal (company) name on the documents ({{gym.legal_name}}; the gym name when empty).</summary>
+    public string? LegalName { get; set; }
+
+    /// <summary>The gym's address ({{gym.address}}).</summary>
+    public string? Address { get; set; }
+
+    /// <summary>The gym's phone ({{gym.phone}}).</summary>
+    public string? Phone { get; set; }
+
+    /// <summary>The manager who signs for the gym ({{gym.manager}}).</summary>
+    public string? ManagerName { get; set; }
+
+    /// <summary>The commercial registration number, optional ({{gym.registration_no}}).</summary>
+    public string? RegistrationNo { get; set; }
+
+    /// <summary>A contract is "expiring" in its last this many days (default 30): a notice and a reminder, never a block.</summary>
+    public int ContractNoticeDays { get; set; } = ContractRules.DefaultNoticeDays;
+
+    /// <summary>
+    /// Sets the document details (H3): an empty text clears one, null keeps it (<c>invalid_setting</c> when too long);
+    /// the notice days 0 to 365 (null keeps them).
+    /// </summary>
+    public void SetDocumentInfo(string? legalName, string? address, string? phone, string? managerName, string? registrationNo, int? contractNoticeDays, DateTime nowUtc)
+    {
+        LegalName = Text(legalName, LegalName, LegalNameMaxLength, "legal name");
+        Address = Text(address, Address, AddressMaxLength, "address");
+        Phone = Text(phone, Phone, PhoneMaxLength, "phone");
+        ManagerName = Text(managerName, ManagerName, ManagerNameMaxLength, "manager name");
+        RegistrationNo = Text(registrationNo, RegistrationNo, RegistrationNoMaxLength, "registration number");
+        if (contractNoticeDays is { } days)
+        {
+            if (days is < 0 or > ContractRules.MaxNoticeDays)
+            {
+                throw new DomainException("invalid_setting", $"The contract notice is 0 to {ContractRules.MaxNoticeDays} days.");
+            }
+
+            ContractNoticeDays = days;
+        }
+
+        UpdatedAt = nowUtc;
+
+        static string? Text(string? value, string? current, int max, string field)
+        {
+            if (value is null)
+            {
+                return current;
+            }
+
+            var trimmed = value.Trim();
+            if (trimmed.Length > max)
+            {
+                throw new DomainException("invalid_setting", $"The {field} can be at most {max} characters.");
+            }
+
+            return trimmed.Length == 0 ? null : trimmed;
+        }
+    }
+
     /// <summary>Changes the gym name and the week's first day (H2); null keeps a value.</summary>
     public void SetGymNameAndWeek(string? gymName, DayOfWeek? weekStartsOn, DateTime nowUtc)
     {

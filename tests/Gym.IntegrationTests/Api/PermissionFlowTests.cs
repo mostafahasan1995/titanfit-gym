@@ -22,6 +22,7 @@ public sealed class PermissionFlowTests(ApiFactory fx) : IClassFixture<ApiFactor
         "GET /api/settings", "GET /api/exchange-rates/current", "GET /api/hr/settings", "GET /api/work-shifts", "GET /api/schedule",
         "GET /api/permissions/catalog", "GET /api/permissions", "GET /api/sync/changes", "POST /api/sync/push",
         "GET /api/lists/pay-item-types", "GET /api/lists/leave-types", "GET /api/lists/payment-methods", "GET /api/lists/custom-fields",
+        "GET /api/documents/templates", "GET /api/documents/templates/{id:int}", "GET /api/documents/placeholders", "GET /api/documents/settings",
     ];
 
     [Fact]
