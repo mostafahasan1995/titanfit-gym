@@ -278,8 +278,9 @@ public sealed class StationStore : IDisposable
 
     /// <summary>
     /// A new app version changed the model: the server tables are rebuilt from the new model, their rows are copied over
-    /// (the columns both have; a new required column gets the model's default, written through its type mapping so EF
-    /// reads it back), and the sync starts again from 0 (a full download fills the new columns). The bookkeeping tables
+    /// (the columns both have; a column derived from an older one gets its value, <see cref="DerivedColumns"/>; a new
+    /// required column gets the model's default, written through its type mapping so EF reads it back), and the sync
+    /// starts again from 0 (a full download fills the new columns). The bookkeeping tables
     /// (outbox, needs attention, provisional changes, logins, photos) are not touched.
     /// </summary>
     private static async Task UpgradeAsync(
@@ -311,6 +312,12 @@ public sealed class StationStore : IDisposable
                     {
                         names.Add($"\"{column.Name}\"");
                         values.Add($"\"{column.Name}\"");
+                    }
+                    else if (DerivedColumns.Sql(table, column.Name, oldColumns) is { } derived)
+                    {
+                        // v0.8: a column that replaced an older one (plans.days from months), computed like the server.
+                        names.Add($"\"{column.Name}\"");
+                        values.Add(derived);
                     }
                     else if (column.NotNull && column.Default is null)
                     {

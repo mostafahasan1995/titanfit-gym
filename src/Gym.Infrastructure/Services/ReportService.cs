@@ -17,6 +17,7 @@ public sealed class ReportService(GymDbContext db, GymClock clock, SettingsServi
             {
                 s.Kind,
                 s.Months,
+                s.Days,
                 s.PricePaid,
                 s.PriceCurrency,
                 s.Currency,
@@ -30,7 +31,10 @@ public sealed class ReportService(GymDbContext db, GymClock clock, SettingsServi
             .Select(s => new
             {
                 s.Kind,
-                s.Months,
+
+                // v0.8: a membership by its days (one paid before v0.8 has its months in days too), the service by months.
+                Months = s.Kind == SubscriptionKind.PrivateTraining ? s.Months : 0,
+                Days = s.Kind == SubscriptionKind.PrivateTraining ? 0 : s.Days > 0 ? s.Days : SubscriptionRules.DaysForMonths(Math.Max(1, s.Months)),
                 s.Currency,
                 s.PaidAmount,
                 s.CreatedAt,
@@ -45,9 +49,9 @@ public sealed class ReportService(GymDbContext db, GymClock clock, SettingsServi
             to,
             rows.Count,
             rows.Sum(r => r.Value),
-            rows.GroupBy(r => (r.Kind, r.Months))
-                .OrderBy(g => g.Key.Kind).ThenBy(g => g.Key.Months)
-                .Select(g => new SubscriptionReportRow(g.Key.Kind, g.Key.Months, g.Count(), g.Sum(r => r.Value)))
+            rows.GroupBy(r => (r.Kind, r.Months, r.Days))
+                .OrderBy(g => g.Key.Kind).ThenBy(g => g.Key.Days).ThenBy(g => g.Key.Months)
+                .Select(g => new SubscriptionReportRow(g.Key.Kind, g.Key.Months, g.Count(), g.Sum(r => r.Value), g.Key.Days))
                 .ToList(),
             rows.GroupBy(r => clock.ToLocalDate(r.CreatedAt))
                 .OrderBy(g => g.Key)

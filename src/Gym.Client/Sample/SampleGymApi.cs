@@ -323,13 +323,13 @@ public sealed partial class SampleGymApi : IGymApi
     // Plans
 
     public Task<IReadOnlyList<PlanDto>> GetPlansAsync(bool includeInactive = false, CancellationToken ct = default) =>
-        ListOf(plans.Where(p => includeInactive || p.IsActive).OrderBy(p => p.Months));
+        ListOf(plans.Where(p => includeInactive || p.IsActive).OrderBy(p => p.Days).ThenBy(p => p.Id));
 
     public Task<PlanDto> CreatePlanAsync(SavePlanRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         var plan = new PlanDto(
-            plans.Count == 0 ? 1 : plans.Max(p => p.Id) + 1, request.Months, CurrencyRules.Round(request.Price, settings.InputCurrency), request.IsActive, settings.InputCurrency);
+            plans.Count == 0 ? 1 : plans.Max(p => p.Id) + 1, CheckDays(request.Days), CurrencyRules.Round(request.Price, settings.InputCurrency), request.IsActive, settings.InputCurrency);
         plans.Add(plan);
         return Task.FromResult(plan);
     }
@@ -343,9 +343,14 @@ public sealed partial class SampleGymApi : IGymApi
             throw NotFound("plan_not_found", "No such plan.");
         }
 
-        plans[index] = new PlanDto(id, request.Months, CurrencyRules.Round(request.Price, settings.InputCurrency), request.IsActive, settings.InputCurrency);
+        plans[index] = new PlanDto(id, CheckDays(request.Days), CurrencyRules.Round(request.Price, settings.InputCurrency), request.IsActive, settings.InputCurrency);
         return Task.FromResult(plans[index]);
     }
+
+    /// <summary>A plan's days, 1 to 3,650, like the server (<c>validation</c>).</summary>
+    private static int CheckDays(int days) => days is >= 1 and <= SubscriptionRules.MaxPlanDays
+        ? days
+        : throw Bad("validation", "Days must be from 1 to 3650.");
 
     // Private trainers
 
@@ -765,8 +770,8 @@ public sealed partial class SampleGymApi : IGymApi
             to,
             rows.Count,
             rows.Sum(Value),
-            rows.GroupBy(s => (s.Kind, s.Months)).OrderBy(g => g.Key.Kind).ThenBy(g => g.Key.Months)
-                .Select(g => new SubscriptionReportRow(g.Key.Kind, g.Key.Months, g.Count(), g.Sum(Value))).ToList(),
+            rows.GroupBy(s => (s.Kind, s.Months, s.Days)).OrderBy(g => g.Key.Kind).ThenBy(g => g.Key.Days).ThenBy(g => g.Key.Months)
+                .Select(g => new SubscriptionReportRow(g.Key.Kind, g.Key.Months, g.Count(), g.Sum(Value), g.Key.Days)).ToList(),
             Days(from, to).Select(d => rows.Where(s => LocalDay(s.CreatedAt) == d).ToList())
                 .Select((list, i) => new DayAmount(from.AddDays(i), list.Count, list.Sum(Value))).ToList(),
             rows.GroupBy(s => (s.CreatedById, s.CreatedBy)).OrderByDescending(g => g.Sum(Value))
@@ -1065,18 +1070,32 @@ public sealed partial class SampleGymApi : IGymApi
     {
         var latest = subscriptions.Where(s => s.MemberId == memberId && s.Kind == SubscriptionKind.Membership).Select(s => (DateOnly?)s.EndDate).Max();
         var start = SubscriptionRules.GetRenewalStartDate(latest, Today);
-        return AddSubscription(memberId, SubscriptionKind.Membership, plan.Id, plan.Months, start, plan.Price, createdAt, payment, methodId);
+        return AddSubscription(memberId, SubscriptionKind.Membership, plan.Id, plan.Days, start, plan.Price, createdAt, payment, methodId);
     }
 
+    /// <param name="length">A membership: the plan's days (v0.8); the private training service: months.</param>
     private SubscriptionDto AddSubscription(
-        Guid memberId, SubscriptionKind kind, int? planId, int months, DateOnly start, decimal price, DateTime createdAt, PaymentAmount payment, int? methodId = null)
+        Guid memberId, SubscriptionKind kind, int? planId, int length, DateOnly start, decimal price, DateTime createdAt, PaymentAmount payment, int? methodId = null)
     {
         var by = current ?? staff.First(s => s.Role == StaffRole.Reception);
-        var subscription = new SubscriptionDto(
-            NextId(), memberId, kind, planId, months, start, SubscriptionRules.CalculateEndDate(start, months), price, by.Id, by.FullName, createdAt,
-            payment.Currency, payment.Amount, payment.SypPerUsd, payment.PriceCurrency, methodId);
+        var subscription = Period(
+            NextId(), memberId, kind, planId, length, start, price, by, createdAt, payment.Currency, payment.Amount, payment.SypPerUsd, payment.PriceCurrency, methodId);
         subscriptions.Add(subscription);
         return subscription;
+    }
+
+    /// <summary>
+    /// A paid period as the server makes it: a membership in days (<see cref="SubscriptionDto.Days"/>, months 0), the
+    /// private training service in months; the end date by <see cref="Subscription.EndDateOf"/>.
+    /// </summary>
+    private static SubscriptionDto Period(
+        int id, Guid memberId, SubscriptionKind kind, int? planId, int length, DateOnly start, decimal price, StaffDto by, DateTime createdAt,
+        Currency currency, decimal paidAmount, decimal? rate = null, Currency priceCurrency = Currency.Usd, int? methodId = null)
+    {
+        var inMonths = kind == SubscriptionKind.PrivateTraining;
+        return new SubscriptionDto(
+            id, memberId, kind, planId, inMonths ? length : 0, start, Subscription.EndDateOf(kind, start, length), price, by.Id, by.FullName, createdAt,
+            currency, paidAmount, rate, priceCurrency, methodId, inMonths ? 0 : length);
     }
 
     private void AddMovement(ProductRow product, int quantity, StockMovementType type, long? saleId, string? note, DateTime at, StaffDto? by = null)

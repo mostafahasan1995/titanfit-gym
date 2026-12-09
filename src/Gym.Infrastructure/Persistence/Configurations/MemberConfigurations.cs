@@ -51,7 +51,8 @@ internal sealed class PlanConfiguration : IEntityTypeConfiguration<Plan>
     {
         b.ToTable("plans", t =>
         {
-            t.HasCheckConstraint("ck_plans_months", "months >= 1");
+            // v0.8: a plan's length in days (migration PlansInDays: 1 / 3 / 6 / 12 months became 30 / 90 / 180 / 365 days).
+            t.HasCheckConstraint("ck_plans_days", "days >= 1");
             t.HasCheckConstraint("ck_plans_price", "price >= 0");
         });
         b.HasRowVersion();
@@ -66,8 +67,10 @@ internal sealed class SubscriptionConfiguration : IEntityTypeConfiguration<Subsc
     {
         b.ToTable("subscriptions", t =>
         {
-            t.HasCheckConstraint("ck_subscriptions_months", "months >= 1");
-            t.HasCheckConstraint("ck_subscriptions_dates", "end_date > start_date");
+            // v0.8: a membership's length is in days, the private training service's in months (old memberships keep
+            // their months too). A 1-day plan ends on the day it starts.
+            t.HasCheckConstraint("ck_subscriptions_length", "(kind = 'Membership' AND days >= 1) OR (kind <> 'Membership' AND months >= 1)");
+            t.HasCheckConstraint("ck_subscriptions_dates", "end_date >= start_date");
             t.HasCheckConstraint("ck_subscriptions_price", "price_paid >= 0");
         });
         b.HasRowVersion();

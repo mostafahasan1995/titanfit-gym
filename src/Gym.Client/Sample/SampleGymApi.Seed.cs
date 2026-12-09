@@ -6,7 +6,8 @@ namespace Gym.Client.Sample;
 /// <summary>The sample data. Deterministic: the same <see cref="Today"/> gives the same data.</summary>
 public sealed partial class SampleGymApi
 {
-    // Statuses are relative to today: (plan months, days until the end date; negative = expired that many days ago).
+    // Statuses are relative to today: (plan months, days until the end date; negative = expired that many days ago). The
+    // months are the plans as they were before v0.8: the member gets the plan of those months in days (30 / 90 / 180 / 365).
     // A null plan means "registered, never paid". Photo = has a placeholder photo.
     private static readonly SampleMember[] SampleMembers =
     [
@@ -40,7 +41,8 @@ public sealed partial class SampleGymApi
     {
         var random = new Random(20261126);
 
-        plans.AddRange([new(1, 1, 20m, true), new(2, 3, 55m, true), new(3, 6, 100m, true), new(4, 12, 180m, true)]);
+        // v0.8: plans in days. The four default plans, and a 1-day and a 7-day plan as the admin may add them.
+        plans.AddRange([new(1, 30, 20m, true), new(2, 90, 55m, true), new(3, 180, 100m, true), new(4, 365, 180m, true), new(5, 1, 3m, true), new(6, 7, 12m, true)]);
 
         var created = At(Today.AddDays(-400), 9, 0);
         staff.AddRange(
@@ -107,24 +109,24 @@ public sealed partial class SampleGymApi
                 continue;
             }
 
-            var plan = plans.First(p => p.Months == months);
-            var start = s.StartsToday ? Today : Today.AddDays(s.EndInDays).AddMonths(-months);
+            var plan = plans.First(p => p.Days == SubscriptionRules.DaysForMonths(months));
+            var start = s.StartsToday ? Today : Today.AddDays(s.EndInDays - (plan.Days - 1));
             if (i % 3 == 0)
             {
-                // An earlier month before the current period, for the payment history.
-                var earlier = start.AddMonths(-1).AddDays(-10);
-                subscriptions.Add(new SubscriptionDto(
-                    NextId(), row.Id, SubscriptionKind.Membership, plans[0].Id, 1, earlier, SubscriptionRules.CalculateEndDate(earlier, 1),
-                    plans[0].Price, reception.Id, reception.FullName, At(earlier, 11, 30), Currency.Usd, plans[0].Price));
+                // An earlier 30 days before the current period, for the payment history.
+                var earlier = start.AddDays(-40);
+                subscriptions.Add(Period(
+                    NextId(), row.Id, SubscriptionKind.Membership, plans[0].Id, plans[0].Days, earlier,
+                    plans[0].Price, reception, At(earlier, 11, 30), Currency.Usd, plans[0].Price));
             }
 
             // Every third payment in Syrian pounds at that day's rate (when the sample has one).
             var paid = i % 3 == 1 && RateOn(start) is { } rate
                 ? new PaymentAmount(Currency.Syp, CurrencyRules.ToSyp(plan.Price, rate, settings.SypRoundingStep), rate)
                 : new PaymentAmount(Currency.Usd, plan.Price, RateOn(start));
-            subscriptions.Add(new SubscriptionDto(
-                NextId(), row.Id, SubscriptionKind.Membership, plan.Id, months, start, SubscriptionRules.CalculateEndDate(start, months),
-                plan.Price, reception.Id, reception.FullName, At(start, s.StartsToday ? 9 + i % 8 : 11, 30), paid.Currency, paid.Amount, paid.SypPerUsd));
+            subscriptions.Add(Period(
+                NextId(), row.Id, SubscriptionKind.Membership, plan.Id, plan.Days, start,
+                plan.Price, reception, At(start, s.StartsToday ? 9 + i % 8 : 11, 30), paid.Currency, paid.Amount, paid.SypPerUsd));
         }
 
         foreach (var (s, i) in SampleMembers.Select((s, i) => (s, i)).Where(x => x.s.ClientOf is not null))
@@ -305,9 +307,9 @@ public sealed partial class SampleGymApi
     }
 
     private void AddService(MemberRow trainer, int months, DateOnly start, StaffDto by) =>
-        subscriptions.Add(new SubscriptionDto(
-            NextId(), trainer.Id, SubscriptionKind.PrivateTraining, null, months, start, SubscriptionRules.CalculateEndDate(start, months),
-            months * settings.PrivateTrainingMonthlyFee, by.Id, by.FullName, At(start, 12, 0), Currency.Usd, months * settings.PrivateTrainingMonthlyFee));
+        subscriptions.Add(Period(
+            NextId(), trainer.Id, SubscriptionKind.PrivateTraining, null, months, start,
+            months * settings.PrivateTrainingMonthlyFee, by, At(start, 12, 0), Currency.Usd, months * settings.PrivateTrainingMonthlyFee));
 
     /// <summary>Busy in the morning and the evening, like a real gym.</summary>
     private static int PickHour(Random random)

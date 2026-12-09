@@ -3,7 +3,7 @@ namespace Gym.Infrastructure.Services;
 /// <summary>Members, their subscriptions, QR codes, photos and private trainer links.</summary>
 public sealed class MemberService(GymDbContext db, GymClock clock, SettingsService settings, ExchangeRateService rates)
 {
-    public const int MaxPrivateServiceMonths = 36;
+    public const int MaxPrivateServiceMonths = PrivateTrainingRules.MaxMonths;
 
     public Task<MemberDto> CreateAsync(CreateMemberRequest request, int staffId, CancellationToken ct = default) =>
         CreateAsync(request, staffId, null, null, null, ct);
@@ -42,7 +42,7 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
             var plan = await FindActivePlanAsync(planId, ct);
             var (amount, currency) = Price(price, plan.Price, plan.PriceCurrency);
             var payment = await rates.GetDueAsync(amount, currency, request.Payment, ct);
-            var first = Subscription.Start(member.Id, SubscriptionKind.Membership, plan.Months, amount, null, clock.Today, staffId, now, plan.Id, payment);
+            var first = Subscription.Start(member.Id, SubscriptionKind.Membership, plan.Days, amount, null, clock.Today, staffId, now, plan.Id, payment);
             first.PaymentMethodId = await ListService.PaymentMethodOfAsync(db, request.Payment, ct);
             db.Subscriptions.Add(first);
         }
@@ -187,7 +187,7 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
         var (amount, currency) = Price(price, plan.Price, plan.PriceCurrency);
         var due = await rates.GetDueAsync(amount, currency, payment, ct);
         var method = await ListService.PaymentMethodOfAsync(db, payment, ct);
-        return await AddSubscriptionAsync(memberId, SubscriptionKind.Membership, plan.Months, amount, plan.Id, staffId, check: null, due, ct, method);
+        return await AddSubscriptionAsync(memberId, SubscriptionKind.Membership, plan.Days, amount, plan.Id, staffId, check: null, due, ct, method);
     }
 
     /// <summary>Buys or renews a private trainer's private training service (months × the fixed monthly fee).</summary>
@@ -335,8 +335,9 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
         await db.SaveChangesAsync(ct);
     }
 
+    /// <param name="length">A membership: the plan's days; the private training service: months.</param>
     private async Task<SubscriptionDto> AddSubscriptionAsync(
-        Guid memberId, SubscriptionKind kind, int months, decimal price, int? planId, int staffId, Action<Member>? check, PaymentAmount payment, CancellationToken ct,
+        Guid memberId, SubscriptionKind kind, int length, decimal price, int? planId, int staffId, Action<Member>? check, PaymentAmount payment, CancellationToken ct,
         int? paymentMethodId = null)
     {
         await using var transaction = await Transactions.BeginAsync(db, ct);
@@ -352,7 +353,7 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
             .Where(s => s.MemberId == memberId && s.Kind == kind)
             .MaxAsync(s => (DateOnly?)s.EndDate, ct);
         var now = clock.UtcNow;
-        var subscription = Subscription.Start(memberId, kind, months, price, currentEnd, clock.Today, staffId, now, planId, payment);
+        var subscription = Subscription.Start(memberId, kind, length, price, currentEnd, clock.Today, staffId, now, planId, payment);
         subscription.PaymentMethodId = paymentMethodId;
         db.Subscriptions.Add(subscription);
         member.UpdatedAt = now;
@@ -365,7 +366,7 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
     private static IQueryable<SubscriptionDto> ProjectSubscriptions(IQueryable<Subscription> query) =>
         query.Select(s => new SubscriptionDto(
             s.Id, s.MemberId, s.Kind, s.PlanId, s.Months, s.StartDate, s.EndDate, s.PricePaid, s.CreatedById, s.CreatedBy!.FullName, s.CreatedAt,
-            s.Currency, s.PaidAmount, s.ExchangeRate, s.PriceCurrency, s.PaymentMethodId));
+            s.Currency, s.PaidAmount, s.ExchangeRate, s.PriceCurrency, s.PaymentMethodId, s.Days));
 
     private static void ApplyDetails(
         Member member, string? firstName, string? lastName, string? fatherName, string? motherName,

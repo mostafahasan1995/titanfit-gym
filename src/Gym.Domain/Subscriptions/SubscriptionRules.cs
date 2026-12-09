@@ -9,14 +9,29 @@ public static class SubscriptionRules
     /// <summary>Default for the "expiring soon" threshold in days. The live value is a setting.</summary>
     public const int DefaultExpiringSoonDays = 3;
 
+    /// <summary>The longest plan the admin can type: 3,650 days (10 years, as the 120 months before v0.8).</summary>
+    public const int MaxPlanDays = 3650;
+
     /// <summary>
-    /// <c>EndDate = StartDate.AddMonths(months)</c>, by calendar months. A missing day clamps to the
-    /// month's last day (31 Jan + 1 month = 28 Feb, or 29 Feb in a leap year). The end date is inclusive.
+    /// v0.8 (owner, 2026-12-09): a plan of <paramref name="days"/> days starting on <paramref name="startDate"/> is valid
+    /// from that day through day N inclusive: <c>EndDate = StartDate + (days - 1)</c>. A 1-day plan is valid on its first
+    /// day only; 30 days from 26 Nov end on 25 Dec. The end date is inclusive (the member can still enter on it).
     /// </summary>
-    public static DateOnly CalculateEndDate(DateOnly startDate, int months)
+    public static DateOnly CalculateEndDate(DateOnly startDate, int days)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(days, 1);
+        return startDate.AddDays(days - 1);
+    }
+
+    /// <summary>
+    /// The days of a plan (or a membership) that was sold in months before v0.8 (migration <c>PlansInDays</c>, the same
+    /// mapping in its SQL): each whole year is 365 days (12 months = 365, 24 = 730), any other number of months × 30
+    /// (1 = 30, 3 = 90, 6 = 180, 18 = 540).
+    /// </summary>
+    public static int DaysForMonths(int months)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(months, 1);
-        return startDate.AddMonths(months);
+        return months % 12 == 0 ? months / 12 * 365 : months * 30;
     }
 
     /// <summary>

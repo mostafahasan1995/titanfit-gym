@@ -28,7 +28,11 @@ public sealed record DashboardDto(
     Currency Currency = Currency.Usd,
     int RepeatEntriesToday = 0);
 
-public sealed record SubscriptionReportRow(SubscriptionKind Kind, int Months, int Count, decimal Total);
+/// <summary>
+/// The payments of one plan length: a membership by its <see cref="Days"/> (v0.8; <see cref="Months"/> 0), the private
+/// training service by its <see cref="Months"/> (<see cref="Days"/> 0).
+/// </summary>
+public sealed record SubscriptionReportRow(SubscriptionKind Kind, int Months, int Count, decimal Total, int Days = 0);
 
 public sealed record StaffAmount(int StaffId, string StaffName, int Count, decimal Total);
 

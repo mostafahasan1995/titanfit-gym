@@ -65,6 +65,12 @@ internal static class Replica
             return RowCodec.Read(found, column.Property.ClrType);
         }
 
+        // v0.8: a column a newer model derives from an older one (plans.days from months) gets that value, not 0.
+        if (DerivedColumns.FromRow(column, row) is { } derived)
+        {
+            return derived;
+        }
+
         return column.Property.IsNullable ? null : ModelDefault(column.Property);
     }
 

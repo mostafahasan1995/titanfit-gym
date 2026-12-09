@@ -85,6 +85,10 @@ public sealed record RenewRequest(int PlanId, PaymentRequest? Payment = null);
 
 public sealed record QrCodeResponse(string QrCode);
 
+/// <summary>
+/// One paid period. A membership's length is <see cref="Days"/> (v0.8; <see cref="Months"/> is 0, or the months it was sold
+/// with before v0.8); the private training service's is <see cref="Months"/> (<see cref="Days"/> 0).
+/// </summary>
 public sealed record SubscriptionDto(
     int Id,
     Guid MemberId,
@@ -101,7 +105,8 @@ public sealed record SubscriptionDto(
     decimal PaidAmount = 0,
     decimal? ExchangeRate = null,
     Currency PriceCurrency = Currency.Usd,
-    int? PaymentMethodId = null);
+    int? PaymentMethodId = null,
+    int Days = 0);
 
 public sealed record PrivateTrainerDto(
     Guid Id,

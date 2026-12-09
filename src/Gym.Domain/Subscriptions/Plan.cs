@@ -1,11 +1,18 @@
 namespace Gym.Domain;
 
-/// <summary>A membership plan: number of months and its price. Prices are edited by the admin.</summary>
+/// <summary>
+/// A membership plan: its length in days (v0.8, owner 2026-12-09: 1, 7, 15, 30, … typed by the admin) and its price.
+/// Prices are edited by the admin.
+/// </summary>
 public class Plan
 {
     public int Id { get; set; }
 
-    public int Months { get; set; }
+    /// <summary>
+    /// How many days the plan is valid: from the first day through day N inclusive (<see cref="SubscriptionRules.CalculateEndDate"/>).
+    /// Plans of 1 / 3 / 6 / 12 months became 30 / 90 / 180 / 365 days (migration <c>PlansInDays</c>, <see cref="SubscriptionRules.DaysForMonths"/>).
+    /// </summary>
+    public int Days { get; set; }
 
     /// <summary>In <see cref="PriceCurrency"/> (the gym's input currency).</summary>
     public decimal Price { get; set; }
@@ -19,9 +26,9 @@ public class Plan
     /// <summary>The default plans with the sample prices from the plan; the admin edits them.</summary>
     public static IReadOnlyList<Plan> Defaults() =>
     [
-        new() { Months = 1, Price = 20m },
-        new() { Months = 3, Price = 55m },
-        new() { Months = 6, Price = 100m },
-        new() { Months = 12, Price = 180m },
+        new() { Days = 30, Price = 20m },
+        new() { Days = 90, Price = 55m },
+        new() { Days = 180, Price = 100m },
+        new() { Days = 365, Price = 180m },
     ];
 }

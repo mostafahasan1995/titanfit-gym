@@ -16,7 +16,18 @@ public class Subscription
 
     public Plan? Plan { get; set; }
 
+    /// <summary>
+    /// The private training service's length in months (its own rule, <see cref="PrivateTrainingRules.CalculateEndDate"/>).
+    /// 0 for a membership since v0.8; a membership paid before v0.8 keeps the months it was sold with.
+    /// </summary>
     public int Months { get; set; }
+
+    /// <summary>
+    /// A membership's length in days (v0.8): the plan's days when it was paid. A membership paid before v0.8 got its months
+    /// in days (migration <c>PlansInDays</c>, <see cref="SubscriptionRules.DaysForMonths"/>); its dates were not touched.
+    /// 0 for the private training service.
+    /// </summary>
+    public int Days { get; set; }
 
     public DateOnly StartDate { get; set; }
 
@@ -57,10 +68,11 @@ public class Subscription
     /// Creates a new period that follows <paramref name="currentEndDate"/> (see
     /// <see cref="SubscriptionRules.GetRenewalStartDate"/>), for a first subscription as well as a renewal.
     /// </summary>
+    /// <param name="length">A membership: the plan's days; the private training service: months.</param>
     public static Subscription Start(
         Guid memberId,
         SubscriptionKind kind,
-        int months,
+        int length,
         decimal price,
         DateOnly? currentEndDate,
         DateOnly today,
@@ -69,18 +81,20 @@ public class Subscription
         int? planId = null,
         PaymentAmount? payment = null)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(months, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(length, 1);
         ArgumentOutOfRangeException.ThrowIfNegative(price);
 
         var start = SubscriptionRules.GetRenewalStartDate(currentEndDate, today);
+        var inMonths = kind == SubscriptionKind.PrivateTraining;
         return new Subscription
         {
             MemberId = memberId,
             Kind = kind,
             PlanId = planId,
-            Months = months,
+            Months = inMonths ? length : 0,
+            Days = inMonths ? 0 : length,
             StartDate = start,
-            EndDate = SubscriptionRules.CalculateEndDate(start, months),
+            EndDate = EndDateOf(kind, start, length),
             PricePaid = price,
             PriceCurrency = payment?.PriceCurrency ?? Currency.Usd,
             Currency = payment?.Currency ?? Currency.Usd,
@@ -90,4 +104,14 @@ public class Subscription
             CreatedAt = createdAtUtc,
         };
     }
+
+    /// <summary>
+    /// The last valid day of a new period: a membership by its plan's days (<see cref="SubscriptionRules.CalculateEndDate"/>),
+    /// the private training service by calendar months (<see cref="PrivateTrainingRules.CalculateEndDate"/>).
+    /// </summary>
+    /// <param name="length">A membership: days; the private training service: months.</param>
+    public static DateOnly EndDateOf(SubscriptionKind kind, DateOnly start, int length) =>
+        kind == SubscriptionKind.PrivateTraining
+            ? PrivateTrainingRules.CalculateEndDate(start, length)
+            : SubscriptionRules.CalculateEndDate(start, length);
 }
