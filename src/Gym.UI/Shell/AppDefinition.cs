@@ -159,11 +159,18 @@ public sealed record ShellPage(string Id, Geometry Icon, LocalText Label, Func<P
     public LocalText? Title { get; init; }
 
     /// <summary>
-    /// Optional sidebar group ("HR"): the sidebar shows the group name once above the first page of a run of pages with
-    /// the same group. Pages without a group come first, as before.
+    /// Optional sidebar group (v0.8, owner 2026-12-09: the Admin app's collapsible groups): the sidebar shows the group's
+    /// header once above the first page of a run of pages with the same group, and the group's pages only while it is open
+    /// (one group at a time, see <see cref="SidebarLayout"/>). Pages without a group are always listed (Reception, Cafeteria).
     /// </summary>
-    public LocalText? Group { get; init; }
+    public NavGroup? Group { get; init; }
 }
+
+/// <summary>
+/// A sidebar group (v0.8, owner 2026-12-09): a header with an icon and a name that opens and closes its pages like an
+/// accordion. <paramref name="Id"/> is short and stable ("staff").
+/// </summary>
+public sealed record NavGroup(string Id, LocalText Label, Geometry Icon);
 
 /// <summary>
 /// A smoke-screenshot-only state of a page: the shell shows the page <paramref name="PageId"/> (running its

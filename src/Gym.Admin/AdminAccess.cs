@@ -39,6 +39,9 @@ internal static class AdminAccess
         [AdminDocuments.TemplatesId] = [PermissionNames.Documents],
         [AdminDocuments.ContractsId] = [PermissionNames.DocumentsContracts],
         [AdminDocuments.AcceptancesId] = [PermissionNames.Documents],
+
+        // v0.8: Reset data is for full administrators only (no permission opens it; the server checks the same).
+        [Pages.ResetDataPage.Id] = [],
     };
 
     /// <summary>True when the login may open the page (a page without an entry: always).</summary>

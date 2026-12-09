@@ -31,5 +31,31 @@ internal static class PermissionFilter
     }
 }
 
+/// <summary>
+/// v0.8: endpoints only a full administrator may call (no permission can be granted for them: "Reset data"). Answers 403
+/// <c>not_allowed</c> to everyone else; the metadata <see cref="AdministratorOnly"/> says so (the tests list it).
+/// </summary>
+internal static class AdministratorFilter
+{
+    public static TBuilder RequireAdministrator<TBuilder>(this TBuilder builder)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        builder.WithMetadata(new AdministratorOnly());
+        return builder.AddEndpointFilter(async (context, next) =>
+        {
+            var access = await context.HttpContext.AccessAsync();
+            if (!access.IsAdministrator)
+            {
+                throw new ForbiddenException("not_allowed", "Only a full administrator can do this.");
+            }
+
+            return await next(context);
+        });
+    }
+}
+
+/// <summary>v0.8: the endpoint is for full administrators only (endpoint metadata).</summary>
+public sealed record AdministratorOnly;
+
 /// <summary>The permissions an endpoint needs (any of them), as endpoint metadata (the tests list every endpoint's).</summary>
 public sealed record RequiredPermissions(IReadOnlyList<string> Names);

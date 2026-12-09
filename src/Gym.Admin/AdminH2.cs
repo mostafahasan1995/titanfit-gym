@@ -39,19 +39,19 @@ public static class H2Icons
 /// </summary>
 internal static class AdminH2
 {
-    /// <summary>After the H1 finance pages (the same "Finance" group).</summary>
+    /// <summary>The pay rules and the weekly report (v0.8: in the Payroll and finance and the Reports groups, AdminNav).</summary>
     public static IReadOnlyList<ShellPage> FinancePages { get; } =
     [
-        new("pay-rules", UiIcons.Renew, PayRulesText.Nav, context => new PayRulesPage(context)) { Group = FinanceText.Group },
-        new("weekly-report", UiIcons.Calendar, WeeklyText.Nav, context => new WeeklyReportPage(context)) { Group = FinanceText.Group },
+        new("pay-rules", UiIcons.Renew, PayRulesText.Nav, context => new PayRulesPage(context)),
+        new("weekly-report", UiIcons.Calendar, WeeklyText.Nav, context => new WeeklyReportPage(context)),
     ];
 
-    /// <summary>The Setup group, last in the sidebar.</summary>
+    /// <summary>The H2 setup pages (v0.8: in the Settings group, AdminNav).</summary>
     public static IReadOnlyList<ShellPage> SetupPages { get; } =
     [
-        new("permissions", UiIcons.Lock, FinanceText.Permissions, context => new PermissionsPage(context)) { Group = SetupText.Group },
-        new("lists", H2Icons.List, ListsText.Nav, context => new ListsPage(context)) { Group = SetupText.Group },
-        new("custom-fields", H2Icons.Fields, CustomFieldsText.Nav, context => new CustomFieldsPage(context)) { Group = SetupText.Group },
+        new("permissions", UiIcons.Lock, FinanceText.Permissions, context => new PermissionsPage(context)),
+        new("lists", H2Icons.List, ListsText.Nav, context => new ListsPage(context)),
+        new("custom-fields", H2Icons.Fields, CustomFieldsText.Nav, context => new CustomFieldsPage(context)),
     ];
 
     /// <summary>The H2 pages' dialogs and states, prices in dollars (before the exchange rate states).</summary>

@@ -32,7 +32,7 @@ public sealed class AdminH2LogicTests
         var supervisor = Access(PermissionNames.AppAdmin, PermissionNames.Dashboard, PermissionNames.Reports, PermissionNames.ReportsWeekly,
             PermissionNames.Attendance, PermissionNames.Schedule, PermissionNames.Leave);
         Assert.Equal(
-            new[] { "dashboard", "reports", "schedule", "attendance", "leave", "weekly-report" },
+            new[] { "dashboard", "schedule", "attendance", "leave", "reports", "weekly-report" }, // v0.8: in the groups' order
             pages.Where(id => AdminAccess.CanOpen(id, supervisor)));
         Assert.True(AdminAccess.CanOpen("a-page-of-later", AccessDto.None)); // a page without an entry is always shown
 
@@ -45,18 +45,13 @@ public sealed class AdminH2LogicTests
     }
 
     [Fact]
-    public void The_H2_pages_sit_in_the_finance_and_setup_groups()
+    public void The_H2_pages_sit_in_the_v08_finance_reports_and_settings_groups()
     {
+        // v0.8 (owner, 2026-12-09): the pay rules with payroll, the weekly report with the reports, the setup pages in Settings.
         var pages = AdminApp.Definition.Pages;
-        var finance = pages.Select((p, i) => (p, i)).Where(x => x.p.Group == FinanceText.Group).Select(x => x.i).ToList();
-        var setup = pages.Select((p, i) => (p, i)).Where(x => x.p.Group == SetupText.Group).Select(x => x.i).ToList();
-
-        Assert.Equal(
-            new[] { "penalties", "pay-adjustments", "payroll", "expenses", "profit", "pay-rules", "weekly-report" },
-            finance.Select(i => pages[i].Id));
-        Assert.Equal(finance.Count, finance[^1] - finance[0] + 1);
-        Assert.Equal(new[] { "permissions", "lists", "custom-fields" }, setup.Select(i => pages[i].Id));
-        Assert.Equal(setup.Count, setup[^1] - setup[0] + 1);
+        Assert.Equal(AdminNav.Finance, pages.Single(p => p.Id == "pay-rules").Group);
+        Assert.Equal(AdminNav.Reports, pages.Single(p => p.Id == "weekly-report").Group);
+        Assert.All(new[] { "permissions", "lists", "custom-fields" }, id => Assert.Equal(AdminNav.Settings, pages.Single(p => p.Id == id).Group));
         Assert.Equal(pages.Count, pages.Select(p => p.Id).Distinct().Count());
         Assert.All(AdminH2.SmokeStates.Concat(AdminH2.SypStates), s => Assert.Contains(pages, p => p.Id == s.PageId));
         Assert.NotNull(AdminApp.Definition.CanOpenPage);

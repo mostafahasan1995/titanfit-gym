@@ -71,16 +71,39 @@
                     <ItemsControl x:Name="NavList" Focusable="False">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <!-- H2: a page the login may not open is hidden. -->
+                                <!-- H2: a page the login may not open is hidden (and a group with none of its pages has no header). -->
                                 <StackPanel Visibility="{Binding Visibility}">
-                                    <!-- The group name above the first page of a group (e.g. "HR"). -->
-                                    <TextBlock Style="{DynamicResource Text.Overline}" Margin="14,12,8,6" Text="{Binding GroupLabel}"
-                                               Visibility="{Binding GroupVisibility}" TextWrapping="Wrap" TextTrimming="None" />
-                                    <RadioButton Style="{DynamicResource Nav.Item}" GroupName="ShellNav" Margin="0,0,0,4"
-                                                 Content="{Binding Label}" Tag="{Binding Icon}"
-                                                 IsChecked="{Binding IsActive, Mode=TwoWay}"
-                                                 Checked="OnNavChecked" />
+                                    <!--
+                                        v0.8 (owner, 2026-12-09): the group header above the first page of a group, an accordion:
+                                        one group open at a time, the group of the page on screen opens by itself, a click opens it.
+                                    -->
+                                    <Button x:Name="GroupHeader" Style="{DynamicResource Nav.Group}" Margin="0,2,0,2"
+                                            Visibility="{Binding HeaderVisibility}" Click="OnGroupClick"
+                                            AutomationProperties.Name="{Binding GroupLabel}">
+                                        <DockPanel>
+                                            <controls:Icon x:Name="GroupChevron" DockPanel.Dock="Right" Data="{Binding Chevron}" Size="15" StrokeThickness="2"
+                                                           VerticalAlignment="Center" Margin="6,0,0,0" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                            <controls:Icon x:Name="GroupIcon" DockPanel.Dock="Left" Data="{Binding GroupIcon}" Size="19"
+                                                           VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                            <TextBlock Text="{Binding GroupLabel}" Margin="11,0,0,0" VerticalAlignment="Center"
+                                                       TextWrapping="Wrap" TextTrimming="None" />
+                                        </DockPanel>
+                                    </Button>
+                                    <RadioButton x:Name="NavItem" Style="{DynamicResource Nav.Item}" GroupName="ShellNav" Margin="{Binding ItemMargin}"
+                                                 Tag="{Binding Icon}" Visibility="{Binding ItemVisibility}"
+                                                 IsChecked="{Binding IsActive, Mode=TwoWay}" AutomationProperties.Name="{Binding Label}"
+                                                 Checked="OnNavChecked">
+                                        <!-- A long name wraps onto a second line instead of being cut (the sidebar is narrow at 1366 x 768). -->
+                                        <TextBlock Text="{Binding Label}" TextWrapping="Wrap" TextTrimming="None" />
+                                    </RadioButton>
                                 </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding GroupOpen}" Value="True">
+                                        <Setter TargetName="GroupHeader" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                                        <Setter TargetName="GroupIcon" Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                                        <Setter TargetName="GroupChevron" Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

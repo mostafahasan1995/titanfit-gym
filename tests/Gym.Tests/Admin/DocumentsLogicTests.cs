@@ -420,13 +420,14 @@ public sealed class DocumentsLogicTests
     // The sidebar
 
     [Fact]
-    public void The_documents_pages_form_one_sidebar_group_after_finance()
+    public void The_documents_pages_sit_with_the_staff_and_the_settings()
     {
+        // v0.8 (owner, 2026-12-09): the staff contracts in Staff, the templates (and the acceptances) in Settings.
         var pages = AdminApp.Definition.Pages;
-        var group = pages.Select((p, i) => (p, i)).Where(x => x.p.Group == DocumentsText.Group).Select(x => x.i).ToList();
-        Assert.Equal([AdminDocuments.TemplatesId, AdminDocuments.ContractsId, AdminDocuments.AcceptancesId], group.Select(i => pages[i].Id));
-        Assert.Equal(group.Count, group[^1] - group[0] + 1);
-        Assert.True(group[0] > pages.Select((p, i) => (p, i)).Last(x => x.p.Group == FinanceText.Group).i);
+        Assert.Equal(AdminNav.Staff, pages.Single(p => p.Id == AdminDocuments.ContractsId).Group);
+        Assert.Equal(AdminNav.Settings, pages.Single(p => p.Id == AdminDocuments.TemplatesId).Group);
+        Assert.Equal(AdminNav.Settings, pages.Single(p => p.Id == AdminDocuments.AcceptancesId).Group);
+        Assert.Equal(NavText.DocumentTemplates, pages.Single(p => p.Id == AdminDocuments.TemplatesId).Label);
         Assert.All(AdminDocuments.SmokeStates, s => Assert.Contains(pages, p => p.Id == s.PageId));
         Assert.Equal(AdminDocuments.SmokeStates.Count, AdminDocuments.SmokeStates.Select(s => s.Id).Distinct().Count());
         Assert.Equal(PermissionNames.DocumentsContracts, AdminDocuments.Permissions[AdminDocuments.ContractsId]);

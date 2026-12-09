@@ -12,15 +12,14 @@ internal static class AdminFinance
 {
     public static IReadOnlyList<ShellPage> Pages { get; } =
     [
-        new("penalties", UiIcons.Alert, FinanceText.Penalties, context => new PenaltiesPage(context)) { Group = FinanceText.Group },
+        new("penalties", UiIcons.Alert, FinanceText.Penalties, context => new PenaltiesPage(context)),
         new("pay-adjustments", FinanceIcons.PlusMinus, FinanceText.PayAdjustmentsNav, context => new PayAdjustmentsPage(context))
         {
             Title = FinanceText.PayAdjustments,
-            Group = FinanceText.Group,
         },
-        new("payroll", FinanceIcons.Wallet, FinanceText.Payroll, context => new PayrollPage(context)) { Group = FinanceText.Group },
-        new("expenses", UiIcons.Receipt, FinanceText.Expenses, context => new ExpensesPage(context)) { Group = FinanceText.Group },
-        new("profit", FinanceIcons.TrendUp, FinanceText.Profit, context => new ProfitPage(context)) { Group = FinanceText.Group },
+        new("payroll", FinanceIcons.Wallet, FinanceText.Payroll, context => new PayrollPage(context)),
+        new("expenses", UiIcons.Receipt, FinanceText.Expenses, context => new ExpensesPage(context)),
+        new("profit", FinanceIcons.TrendUp, FinanceText.Profit, context => new ProfitPage(context)),
     ];
 
     /// <summary>The finance dialogs and states, prices in dollars (before the exchange rate states).</summary>

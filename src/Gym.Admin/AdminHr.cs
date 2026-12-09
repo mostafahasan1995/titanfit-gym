@@ -13,12 +13,12 @@ internal static class AdminHr
 {
     public static IReadOnlyList<ShellPage> Pages { get; } =
     [
-        new("staff", UiIcons.Staff, AdminText.Staff, context => new StaffPage(context)) { Group = HrText.Group },
-        new("positions", HrIcons.Briefcase, HrText.Positions, context => new PositionsPage(context)) { Group = HrText.Group },
-        new("schedule", HrIcons.CalendarWeek, HrText.Schedule, context => new SchedulePage(context)) { Group = HrText.Group },
-        new("attendance", HrIcons.Fingerprint, HrText.Attendance, context => new AttendancePage(context)) { Group = HrText.Group },
-        new("overtime", HrIcons.ClockPlus, HrText.Overtime, context => new OvertimePage(context)) { Group = HrText.Group },
-        new("leave", HrIcons.Umbrella, HrText.Leave, context => new LeavePage(context)) { Group = HrText.Group },
+        new("staff", UiIcons.Staff, AdminText.Staff, context => new StaffPage(context)),
+        new("positions", HrIcons.Briefcase, HrText.Positions, context => new PositionsPage(context)),
+        new("schedule", HrIcons.CalendarWeek, HrText.Schedule, context => new SchedulePage(context)),
+        new("attendance", HrIcons.Fingerprint, HrText.Attendance, context => new AttendancePage(context)),
+        new("overtime", HrIcons.ClockPlus, HrText.Overtime, context => new OvertimePage(context)),
+        new("leave", HrIcons.Umbrella, HrText.Leave, context => new LeavePage(context)),
     ];
 
     /// <summary>The HR pages' dialogs and states for the smoke screenshots (prices in dollars, today's rate known).</summary>

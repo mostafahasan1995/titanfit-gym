@@ -1133,7 +1133,12 @@
                         <Border x:Name="Indicator" Width="4" Height="24" CornerRadius="2" Visibility="Collapsed"
                                 HorizontalAlignment="Left" VerticalAlignment="Center" Margin="1,0,0,0"
                                 Background="{DynamicResource Brush.AccentButton}" />
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
+                        <!-- The label gets the width left after the icon, so a long name can wrap (v0.8: clearer names). -->
+                        <Grid VerticalAlignment="Center" Margin="{TemplateBinding Padding}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
                             <Viewbox Width="20" Height="20" VerticalAlignment="Center">
                                 <Canvas Width="24" Height="24">
                                     <Path x:Name="Icon" Style="{StaticResource Icon.Line}"
@@ -1141,8 +1146,8 @@
                                           Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
                                 </Canvas>
                             </Viewbox>
-                            <ContentPresenter Margin="12,0,0,0" VerticalAlignment="Center" />
-                        </StackPanel>
+                            <ContentPresenter Grid.Column="1" Margin="12,5,0,5" VerticalAlignment="Center" />
+                        </Grid>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -1157,6 +1162,40 @@
                             <Setter TargetName="Icon" Property="Stroke" Value="{DynamicResource Brush.Accent}" />
                             <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
                             <Setter Property="FontWeight" Value="Bold" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!--
+        Sidebar group header (v0.8, owner 2026-12-09: collapsible groups, one open at a time). Content = the header's icon,
+        name and chevron (AppShell); the open group's header is lit by the sidebar's item template.
+    -->
+    <Style x:Key="Nav.Group" TargetType="Button">
+        <Setter Property="MinHeight" Value="44" />
+        <Setter Property="Padding" Value="14,6,12,6" />
+        <Setter Property="FontFamily" Value="{StaticResource Font.Body}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.TextSecondary}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource Focus.Visual}" />
+        <Setter Property="ui:Motion.PressFeedback" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="12" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Brush.Hover}" />
+                            <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

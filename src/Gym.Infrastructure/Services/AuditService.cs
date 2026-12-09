@@ -9,6 +9,9 @@ public static class AuditActions
     public const string StaffRestore = "staff.restore";
     public const string PositionPermissions = "permissions.position";
     public const string StaffPermissions = "permissions.staff";
+
+    /// <summary>v0.8: "Reset data" (the entity id is the backup taken just before it).</summary>
+    public const string DataReset = "data.reset";
 }
 
 /// <summary>What <see cref="AuditEntry.Entity"/> says (H2).</summary>
@@ -17,6 +20,9 @@ public static class AuditEntities
     public const string Member = "member";
     public const string Staff = "staff";
     public const string Position = "position";
+
+    /// <summary>v0.8: the whole database ("Reset data").</summary>
+    public const string Database = "database";
 }
 
 /// <summary>The audit log (H2): deletes, restores and permission changes, with who, when, where and a note. Server only.</summary>

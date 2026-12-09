@@ -24,7 +24,8 @@ internal static class AdminApp
 
         // The amber "today's rate is missing" banner (prices in dollars) stays in the Admin app only; it points to Settings.
         ShowsRateBanner = true,
-        Pages =
+        // v0.8 (owner, 2026-12-09): the sidebar in collapsible groups, in the owner's order (AdminNav).
+        Pages = AdminNav.Arrange(
         [
             new("dashboard", UiIcons.Dashboard, AdminText.Dashboard, context => new DashboardPage(context)),
             new("members", UiIcons.Users, AdminText.Members, context => new MembersPage(context)),
@@ -34,19 +35,22 @@ internal static class AdminApp
             new("reports", UiIcons.Reports, AdminText.Reports, context => new ReportsPage(context)),
             new("backups", UiIcons.Database, AdminText.Backups, context => new BackupsPage(context)),
 
-            // HR (H1): staff, positions and shifts, schedule, attendance, overtime, leave (the "HR" group of the sidebar).
+            // HR (H1): staff, positions and shifts, schedule, attendance, overtime, leave.
             .. AdminHr.Pages,
 
-            // Finance (H1): penalties, bonuses and deductions, payroll, expenses, profit (the "Finance" group); H2: pay rules, weekly report.
+            // Finance (H1): penalties, bonuses and deductions, payroll, expenses, profit; H2: pay rules, weekly report.
             .. AdminFinance.Pages,
             .. AdminH2.FinancePages,
 
-            // H2 Setup: permissions, lists, custom fields (the "Setup" group).
+            // H2 Setup: permissions, lists, custom fields.
             .. AdminH2.SetupPages,
 
-            // Documents & contracts (H3): templates, staff contracts, acceptances (the "Documents & contracts" group).
+            // Documents & contracts (H3): templates, staff contracts, acceptances.
             .. AdminDocuments.Pages,
-        ],
+
+            // v0.8: Reset data (administrators only), in the Settings group.
+            new(ResetDataPage.Id, UiIcons.Trash, ResetDataText.Nav, context => new ResetDataPage(context)),
+        ]),
 
         // H2: the sidebar shows only the pages the login may open (docs/PLAN.md "Dynamic staff, lists and network (H2)").
         CanOpenPage = AdminAccess.CanOpen,
@@ -80,6 +84,13 @@ internal static class AdminApp
 
             // Documents & contracts (H3): the editor, history, print previews, contracts in every state, signing, acceptances.
             .. AdminDocuments.SmokeStates,
+
+            // v0.8: the sidebar with another group opened by a click (Payroll & finance over the dashboard), and Reset data:
+            // the confirm dialog, a wrong password, the result (the sample keeps its data).
+            new("sidebar-group-open", "dashboard", view => AdminNav.OpenGroupForSmokeAsync(view, AdminNav.Finance.Id)),
+            new("reset-data-confirm", ResetDataPage.Id, view => Open(((ResetDataPage)view).ConfirmForSmoke)),
+            new("reset-data-wrong-password", ResetDataPage.Id, view => ((ResetDataPage)view).WrongPasswordForSmokeAsync()),
+            new("reset-data-done", ResetDataPage.Id, view => ((ResetDataPage)view).DoneForSmokeAsync()),
 
             // From here on the sample's exchange rate changes (the banner stays for the shots after them).
             new("settings-rate-none", "settings", view => ((SettingsPage)view).ShowRateStateForSmokeAsync(ExchangeRateState.None)),

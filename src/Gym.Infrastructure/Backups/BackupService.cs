@@ -421,7 +421,12 @@ public sealed class BackupService
     private void Log(BackupRunDto run, string folder)
     {
         var local = clock.ToLocal(run.StartedAt).ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
-        var trigger = run.Trigger == BackupTrigger.Scheduled ? "daily" : "manual";
+        var trigger = run.Trigger switch
+        {
+            BackupTrigger.Scheduled => "daily",
+            BackupTrigger.BeforeReset => "before-reset",
+            _ => "manual",
+        };
         var line = run.Succeeded
             ? string.Create(CultureInfo.InvariantCulture, $"{local} OK {trigger} {Path.Combine(folder, run.FileName ?? "")} {run.SizeBytes} bytes")
             : $"{local} FAILED {trigger} {run.ErrorCode}: {run.Error}";

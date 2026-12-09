@@ -21,10 +21,9 @@ internal static class AdminDocuments
         new(TemplatesId, DocumentIcons.Document, DocumentsText.Templates, context => new TemplatesPage(context))
         {
             Title = DocumentsText.TemplatesTitle,
-            Group = DocumentsText.Group,
         },
-        new(ContractsId, DocumentIcons.Contract, DocumentsText.Contracts, context => new ContractsPage(context)) { Group = DocumentsText.Group },
-        new(AcceptancesId, DocumentIcons.Accepted, DocumentsText.Acceptances, context => new AcceptancesPage(context)) { Group = DocumentsText.Group },
+        new(ContractsId, DocumentIcons.Contract, DocumentsText.Contracts, context => new ContractsPage(context)),
+        new(AcceptancesId, DocumentIcons.Accepted, DocumentsText.Acceptances, context => new AcceptancesPage(context)),
     ];
 
     /// <summary>The page each sidebar entry needs (for the H2 sidebar that hides what a login may not open).</summary>

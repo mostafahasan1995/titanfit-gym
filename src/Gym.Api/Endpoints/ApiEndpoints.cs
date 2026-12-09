@@ -15,6 +15,7 @@ internal static class ApiEndpoints
         api.MapCafeteriaEndpoints();
         api.MapAdminEndpoints();
         api.MapBackupEndpoints();
+        api.MapMaintenanceEndpoints();
         api.MapSyncEndpoints();
         api.MapHrEndpoints();
         api.MapStockCountEndpoints();

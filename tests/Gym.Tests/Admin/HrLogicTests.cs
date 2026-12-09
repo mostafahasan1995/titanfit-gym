@@ -308,13 +308,14 @@ public sealed class HrLogicTests
     }
 
     [Fact]
-    public void The_HR_pages_form_one_sidebar_group_after_the_others()
+    public void The_HR_pages_form_the_staff_group_with_the_contracts()
     {
+        // v0.8 (owner, 2026-12-09): Staff, Positions, Shifts / schedule, Attendance (+ overtime), Leave, Contracts.
         var pages = AdminApp.Definition.Pages;
-        var hr = pages.Select((p, i) => (p, i)).Where(x => x.p.Group == HrText.Group).Select(x => x.i).ToList();
+        var hr = pages.Select((p, i) => (p, i)).Where(x => x.p.Group == AdminNav.Staff).Select(x => x.i).ToList();
 
-        Assert.Equal(new[] { "staff", "positions", "schedule", "attendance", "overtime", "leave" }, hr.Select(i => pages[i].Id));
-        Assert.Equal(hr.Count, hr[^1] - hr[0] + 1); // one run, so the group name shows once
+        Assert.Equal(new[] { "staff", "positions", "schedule", "attendance", "overtime", "leave", AdminDocuments.ContractsId }, hr.Select(i => pages[i].Id));
+        Assert.Equal(hr.Count, hr[^1] - hr[0] + 1); // one run, so the group header shows once
         Assert.Equal(pages.Count, pages.Select(p => p.Id).Distinct().Count());
         Assert.All(AdminHr.SmokeStates, s => Assert.Contains(pages, p => p.Id == s.PageId));
     }

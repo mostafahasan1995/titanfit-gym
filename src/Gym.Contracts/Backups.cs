@@ -8,6 +8,9 @@ public enum BackupTrigger
 
     /// <summary>"Back up now" in the Admin app.</summary>
     Manual,
+
+    /// <summary>v0.8: the backup taken right before "Reset data" deletes the activity (nothing is deleted when it fails).</summary>
+    BeforeReset,
 }
 
 /// <summary>Why the Admin app should warn about the backups.</summary>

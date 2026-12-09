@@ -38,6 +38,13 @@ public sealed class PermissionFlowTests(ApiFactory fx) : IClassFixture<ApiFactor
                 continue;
             }
 
+            // v0.8: full administrators only (Reset data): no permission can open it.
+            if (endpoint.Metadata.GetMetadata<Gym.Api.Auth.AdministratorOnly>() is not null)
+            {
+                Assert.Equal("/api/maintenance/reset-data", route);
+                continue;
+            }
+
             var methods = endpoint.Metadata.GetMetadata<Microsoft.AspNetCore.Routing.HttpMethodMetadata>()?.HttpMethods ?? ["*"];
             var name = methods[0] + " " + route;
             var required = endpoint.Metadata.GetOrderedMetadata<RequiredPermissions>();

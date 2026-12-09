@@ -76,6 +76,9 @@ public static class DependencyInjection
             sp.GetRequiredService<ILogger<BackupService>>(),
             () => connectionString(sp),
             sp.GetRequiredService<FingerprintCipher>()));
+
+        // v0.8: "Reset data" takes a backup first, so it lives with the backups.
+        services.AddScoped<DataResetService>();
         return services;
     }
 }

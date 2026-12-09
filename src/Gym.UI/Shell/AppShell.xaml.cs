@@ -20,6 +20,9 @@ public partial class AppShell : UserControl
     private LiveStatus liveStatus = LiveStatus.Offline;
     private Currency? shownCurrency;
 
+    // v0.8: the open sidebar group (one at a time; null: all closed).
+    private string? openGroup;
+
     // The station's status chip: the changes waiting at the last update, and "Synced" shown until then.
     private int lastPending = -1;
     private DateTime syncedUntil = DateTime.MinValue;
@@ -44,7 +47,7 @@ public partial class AppShell : UserControl
                 FitTitle();
             }
         };
-        navItems = app.Pages.Select((p, i) => new NavItem(i, p.Icon)).ToList();
+        navItems = app.Pages.Select((p, i) => new NavItem(i, p.Icon, p.Group?.Icon)).ToList();
         UpdateNavAccess();
         NavList.ItemsSource = navItems;
 
@@ -118,6 +121,9 @@ public partial class AppShell : UserControl
             navItems[i].IsActive = i == index;
         }
 
+        // v0.8: the group of the page on screen opens by itself (the others close).
+        openGroup = SidebarLayout.OpenFor(openGroup, page.Group?.Id);
+        UpdateNavAccess();
         BringNavIntoView(index);
 
         UpdateHeader();
@@ -163,7 +169,7 @@ public partial class AppShell : UserControl
         for (var i = 0; i < navItems.Count; i++)
         {
             navItems[i].Label = App.Pages[i].Label.For(language);
-            navItems[i].GroupLabel = App.Pages[i].Group?.For(language) ?? "";
+            navItems[i].GroupLabel = App.Pages[i].Group?.Label.For(language) ?? "";
         }
 
         UpdateStation();
@@ -605,24 +611,98 @@ public partial class AppShell : UserControl
     private bool CanOpen(ShellPage page) => App.CanOpenPage?.Invoke(page.Id, Context.Session.Access) ?? true;
 
     /// <summary>
-    /// Hides the pages the login may not open; a group's name shows above the first page of the group still shown.
+    /// Hides the pages the login may not open; a group's header shows above the first page of the group still shown, and
+    /// the group's pages only while it is the open one (v0.8 accordion, <see cref="SidebarLayout"/>).
     /// </summary>
     private void UpdateNavAccess()
     {
-        ShellPage? previous = null;
+        var entries = SidebarLayout.Compute(
+            App.Pages.Select(p => p.Group?.Id).ToList(),
+            App.Pages.Select(CanOpen).ToList(),
+            openGroup);
         for (var i = 0; i < navItems.Count; i++)
         {
-            var page = App.Pages[i];
-            var visible = CanOpen(page);
-            navItems[i].Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-            navItems[i].GroupVisibility = visible && page.Group is { } group && (previous is null || previous.Group != group)
-                ? Visibility.Visible
-                : Visibility.Collapsed;
-            if (visible)
+            var entry = entries[i];
+            var item = navItems[i];
+            item.Visibility = entry.Shown ? Visibility.Visible : Visibility.Collapsed;
+            item.HeaderVisibility = entry.ShowsHeader ? Visibility.Visible : Visibility.Collapsed;
+            item.ItemVisibility = entry.ShowsItem ? Visibility.Visible : Visibility.Collapsed;
+            item.GroupOpen = entry.GroupOpen;
+            item.ItemMargin = App.Pages[i].Group is null ? new Thickness(0, 0, 0, 4) : new Thickness(12, 0, 0, 4);
+        }
+    }
+
+    /// <summary>
+    /// v0.8: opens a sidebar group as a click on its header does (the others close); a group already open closes. The
+    /// page on screen stays.
+    /// </summary>
+    public void ToggleGroup(string groupId)
+    {
+        ArgumentNullException.ThrowIfNull(groupId);
+        var opened = SidebarLayout.Toggle(openGroup, groupId);
+        openGroup = opened;
+        UpdateNavAccess();
+        if (opened is not null)
+        {
+            RevealGroup(opened);
+        }
+    }
+
+    /// <summary>The group open now (v0.8 accordion), or null.</summary>
+    public string? OpenGroup => openGroup;
+
+    /// <summary>The pages of a group that was just opened rise into place one after another (none with reduced motion).</summary>
+    private void RevealGroup(string groupId)
+    {
+        Dispatcher.InvokeAsync(
+            () =>
             {
-                previous = page;
+                var order = 0;
+                for (var i = 0; i < navItems.Count; i++)
+                {
+                    if (App.Pages[i].Group?.Id != groupId || navItems[i].ItemVisibility != Visibility.Visible
+                        || NavList.ItemContainerGenerator.ContainerFromIndex(i) is not DependencyObject container
+                        || FindChild<RadioButton>(container) is not { } radio)
+                    {
+                        continue;
+                    }
+
+                    Motion.Rise(radio, 30 * order++, 6, 220);
+                }
+
+                // The opened group in view (a long sidebar scrolls): its last page, then its header on top of it.
+                var shown = Enumerable.Range(0, navItems.Count)
+                    .Where(i => App.Pages[i].Group?.Id == groupId && navItems[i].Visibility == Visibility.Visible)
+                    .ToList();
+                if (shown.Count > 0)
+                {
+                    foreach (var i in new[] { shown[^1], shown[0] })
+                    {
+                        (NavList.ItemContainerGenerator.ContainerFromIndex(i) as FrameworkElement)?.BringIntoView();
+                    }
+                }
+            },
+            System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
+    private static T? FindChild<T>(DependencyObject parent)
+        where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T found)
+            {
+                return found;
+            }
+
+            if (FindChild<T>(child) is { } deeper)
+            {
+                return deeper;
             }
         }
+
+        return null;
     }
 
     /// <summary>The permissions changed: the sidebar follows; a page no longer allowed makes way for the first allowed one.</summary>
@@ -752,6 +832,14 @@ public partial class AppShell : UserControl
         }
     }
 
+    private void OnGroupClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: NavItem item } && App.Pages[item.Index].Group is { } group)
+        {
+            ToggleGroup(group.Id);
+        }
+    }
+
     private void OnLanguageChecked(object sender, RoutedEventArgs e)
     {
         var language = ReferenceEquals(sender, ArabicButton) ? AppLanguage.Arabic : AppLanguage.English;
@@ -775,14 +863,17 @@ public partial class AppShell : UserControl
 
     private void OnServerSettingsClick(object sender, RoutedEventArgs e) => ServerSettingsRequested?.Invoke(this, EventArgs.Empty);
 
-    /// <summary>A sidebar entry.</summary>
-    internal sealed class NavItem(int index, Geometry icon) : INotifyPropertyChanged
+    /// <summary>A sidebar entry: a page and, above the first page of a group, the group's header.</summary>
+    internal sealed class NavItem(int index, Geometry icon, Geometry? groupIcon) : INotifyPropertyChanged
     {
         private string label = "";
         private string groupLabel = "";
         private bool isActive;
+        private bool groupOpen;
         private Visibility visibility = Visibility.Visible;
-        private Visibility groupVisibility = Visibility.Collapsed;
+        private Visibility headerVisibility = Visibility.Collapsed;
+        private Visibility itemVisibility = Visibility.Visible;
+        private Thickness itemMargin = new(0, 0, 0, 4);
 
         public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -790,72 +881,82 @@ public partial class AppShell : UserControl
 
         public Geometry Icon { get; } = icon;
 
-        /// <summary>The group name shown above this item (only on the first page of a group).</summary>
+        /// <summary>The group's icon in its header (v0.8).</summary>
+        public Geometry? GroupIcon { get; } = groupIcon;
+
+        /// <summary>The group name shown in the header above this item (only on the first page of a group).</summary>
         public string GroupLabel
         {
             get => groupLabel;
-            set
-            {
-                if (groupLabel != value)
-                {
-                    groupLabel = value;
-                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GroupLabel)));
-                }
-            }
+            set => Set(ref groupLabel, value);
         }
 
-        /// <summary>Shown on the first page of a group (of the pages the login may open).</summary>
-        public Visibility GroupVisibility
+        /// <summary>v0.8: the group's header, on the first page of a group (of the pages the login may open).</summary>
+        public Visibility HeaderVisibility
         {
-            get => groupVisibility;
+            get => headerVisibility;
+            set => Set(ref headerVisibility, value);
+        }
+
+        /// <summary>v0.8: the page's own item, listed while its group is open (always without a group).</summary>
+        public Visibility ItemVisibility
+        {
+            get => itemVisibility;
+            set => Set(ref itemVisibility, value);
+        }
+
+        /// <summary>v0.8: the item's group is the open one (the header is lit, its chevron points down).</summary>
+        public bool GroupOpen
+        {
+            get => groupOpen;
             set
             {
-                if (groupVisibility != value)
+                if (Set(ref groupOpen, value))
                 {
-                    groupVisibility = value;
-                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GroupVisibility)));
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Chevron)));
                 }
             }
         }
 
-        /// <summary>H2: collapsed for a page the login may not open.</summary>
+        /// <summary>Down while the group is open, else pointing to the side the text reads to (mirrored in Arabic).</summary>
+        public Geometry Chevron => groupOpen ? UiIcons.ChevronDown : UiIcons.ChevronRight;
+
+        /// <summary>The pages of a group are indented under its header.</summary>
+        public Thickness ItemMargin
+        {
+            get => itemMargin;
+            set => Set(ref itemMargin, value);
+        }
+
+        /// <summary>H2: collapsed for a page the login may not open (with the header above it).</summary>
         public Visibility Visibility
         {
             get => visibility;
-            set
-            {
-                if (visibility != value)
-                {
-                    visibility = value;
-                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Visibility)));
-                }
-            }
+            set => Set(ref visibility, value);
         }
 
         public string Label
         {
             get => label;
-            set
-            {
-                if (label != value)
-                {
-                    label = value;
-                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Label)));
-                }
-            }
+            set => Set(ref label, value);
         }
 
         public bool IsActive
         {
             get => isActive;
-            set
+            set => Set(ref isActive, value);
+        }
+
+        private bool Set<T>(ref T field, T value, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)
+        {
+            if (EqualityComparer<T>.Default.Equals(field, value))
             {
-                if (isActive != value)
-                {
-                    isActive = value;
-                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsActive)));
-                }
+                return false;
             }
+
+            field = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+            return true;
         }
     }
 }
