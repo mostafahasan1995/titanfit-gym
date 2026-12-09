@@ -137,7 +137,7 @@ public sealed class StationStoreTests : IDisposable
             await using var connection = store.OpenConnection();
             await StationStore.ExecuteAsync(
                 connection, null,
-                "INSERT INTO plans (id, months, price, price_currency, is_active, row_version) VALUES (7, 1, '20', 'Usd', 1, 15);" +
+                "INSERT INTO plans (id, days, price, price_currency, is_active, row_version) VALUES (7, 30, '20', 'Usd', 1, 15);" +
                 "ALTER TABLE plans DROP COLUMN is_active; UPDATE local_meta SET value = 'OLD' WHERE key = 'schema_hash';" +
                 "INSERT INTO local_meta (key, value) VALUES ('cursor', '15');",
                 CancellationToken.None);
@@ -150,7 +150,7 @@ public sealed class StationStoreTests : IDisposable
         Assert.Equal("upgraded", upgraded.SchemaAction);
         await using var check = upgraded.OpenConnection();
         Assert.Equal(1, await Bookkeeping.CountAsync(check, null, CancellationToken.None));
-        Assert.Equal("1", await StationStore.ScalarAsync(check, null, "SELECT months FROM plans WHERE id = 7", CancellationToken.None));
+        Assert.Equal("30", await StationStore.ScalarAsync(check, null, "SELECT days FROM plans WHERE id = 7", CancellationToken.None));
         Assert.Equal("0", await StationStore.GetMetaAsync(check, null, "cursor", CancellationToken.None));
     }
 
@@ -164,14 +164,14 @@ public sealed class StationStoreTests : IDisposable
             await db.Database.OpenConnectionAsync();
             var created = new DateTime(2026, 12, 1, 8, 0, 0, DateTimeKind.Utc);
             await Replica.UpsertAsync(db, SyncTables.Find("members")!, [Row(new { id = memberId, member_no = 7, first_name = "Lina", last_name = "Haddad", qr_code = "TF1-ABCDEFGH", created_at = created, updated_at = created })], CancellationToken.None);
-            await Replica.UpsertAsync(db, SyncTables.Find("plans")!, [Row(new { id = 3, months = 1, price = 20m, price_currency = "Usd", is_active = true })], CancellationToken.None);
+            await Replica.UpsertAsync(db, SyncTables.Find("plans")!, [Row(new { id = 3, days = 30, price = 20m, price_currency = "Usd", is_active = true })], CancellationToken.None);
 
             // An older app version's tables: a required text (first_name), time (created_at) and amount (price) column is
             // missing (plans is made again without price: a check constraint uses that column, so it cannot be dropped).
             await StationStore.ExecuteAsync(
                 db.Database.GetDbConnection(), null,
                 "ALTER TABLE members DROP COLUMN first_name; ALTER TABLE members DROP COLUMN created_at;" +
-                "CREATE TABLE old_plans AS SELECT id, months, price_currency, is_active, row_version FROM plans; DROP TABLE plans; ALTER TABLE old_plans RENAME TO plans;" +
+                "CREATE TABLE old_plans AS SELECT id, days, price_currency, is_active, row_version FROM plans; DROP TABLE plans; ALTER TABLE old_plans RENAME TO plans;" +
                 "UPDATE local_meta SET value = 'OLD' WHERE key = 'schema_hash';",
                 CancellationToken.None);
         }
@@ -207,6 +207,59 @@ public sealed class StationStoreTests : IDisposable
             CancellationToken.None);
         Assert.Equal(1, skipped);
         Assert.Equal(new[] { 2L }, await db.StockMovements.AsNoTracking().Select(m => m.Id).ToListAsync());
+    }
+
+    [Fact]
+    public async Task An_upgrade_from_plans_in_months_gives_the_copied_plans_their_days()
+    {
+        // v0.8: the station's copy from the app version before (plans.months) is rebuilt; the days come from the months
+        // like the server's migration, so an offline renewal right after the update works.
+        using (var store = await StationStore.OpenAsync(DbPath(), ModelScope.Reception, new FixedStationKey(key)))
+        {
+            await using var connection = store.OpenConnection();
+            await StationStore.ExecuteAsync(
+                connection, null,
+                "CREATE TABLE old_plans AS SELECT id, days AS months, price, price_currency, is_active, row_version FROM plans; DROP TABLE plans; ALTER TABLE old_plans RENAME TO plans;" +
+                "INSERT INTO plans (id, months, price, price_currency, is_active, row_version) VALUES (1, 1, '20', 'Usd', 1, 1), (2, 3, '55', 'Usd', 1, 2), (4, 12, '180', 'Usd', 1, 3), (5, 24, '300', 'Usd', 0, 4);" +
+                "UPDATE local_meta SET value = 'OLD' WHERE key = 'schema_hash';",
+                CancellationToken.None);
+
+            // The memberships' SQL (kind and months of the old subscriptions table) gives the same days.
+            var membership = DerivedColumns.Sql("subscriptions", "days", new HashSet<string> { "kind", "months" })!;
+            Assert.Equal("365", await StationStore.ScalarAsync(connection, null, $"SELECT {membership} FROM (SELECT 'Membership' AS kind, 12 AS months)", CancellationToken.None));
+            Assert.Equal("90", await StationStore.ScalarAsync(connection, null, $"SELECT {membership} FROM (SELECT 'Membership' AS kind, 3 AS months)", CancellationToken.None));
+            Assert.Equal("0", await StationStore.ScalarAsync(connection, null, $"SELECT {membership} FROM (SELECT 'PrivateTraining' AS kind, 2 AS months)", CancellationToken.None));
+            Assert.Null(DerivedColumns.Sql("subscriptions", "days", new HashSet<string> { "kind", "days" }));
+        }
+
+        SqliteConnection.ClearAllPools();
+        using var upgraded = await StationStore.OpenAsync(DbPath(), ModelScope.Reception, new FixedStationKey(key));
+        Assert.Equal("upgraded", upgraded.SchemaAction);
+        await using var check = upgraded.CreateContext();
+        Assert.Equal(
+            new[] { (1, 30), (2, 90), (4, 365), (5, 730) },
+            (await check.Plans.AsNoTracking().OrderBy(p => p.Id).ToListAsync()).Select(p => (p.Id, p.Days)));
+    }
+
+    [Fact]
+    public async Task Rows_of_an_older_server_with_months_get_their_days()
+    {
+        using var store = await StationStore.OpenAsync(DbPath(), ModelScope.Reception, new FixedStationKey(key));
+        await using var db = store.CreateContext();
+        await db.Database.OpenConnectionAsync();
+
+        // A plan and the payments as a server from before v0.8 sends them: months, no days.
+        await Replica.UpsertAsync(db, SyncTables.Find("plans")!, [Row(new { id = 2, months = 3, price = 55m, price_currency = "Usd", is_active = true })], CancellationToken.None);
+        Assert.Equal(90, (await db.Plans.AsNoTracking().SingleAsync(p => p.Id == 2)).Days);
+
+        var membership = Row(new { id = 10, kind = "Membership", months = 12 });
+        var service = Row(new { id = 11, kind = "PrivateTraining", months = 2 });
+        var days = SyncTables.Columns(SyncTables.Find("subscriptions")!.EntityType(db)).Single(c => c.Name == "days");
+        Assert.Equal(365, Replica.ValueOf(membership, days));
+        Assert.Equal(0, Replica.ValueOf(service, days));
+
+        // A row of this version keeps its own days.
+        Assert.Equal(7, Replica.ValueOf(Row(new { id = 12, kind = "Membership", months = 0, days = 7 }), days));
     }
 
     [Fact]

@@ -35,8 +35,9 @@ public sealed class ReceiptTests
         new CurrencyTotals(180.00m, 750_000m, 180.00m, 65.50m, 10, 4));
 
     [Fact]
-    public void The_receipt_has_the_brand_number_station_cashier_items_and_totals()
+    public void The_receipt_has_the_brand_number_station_cashier_items_and_totals_in_pounds_only()
     {
+        // v0.8 (owner, 2026-12-09): $3.50 paid in dollars prints in pounds at the sale's rate (11,500), no dollar anywhere.
         var layout = ReceiptLayout.ForSale(Receipt(), AppLanguage.English);
         var rows = layout.Rows;
 
@@ -46,27 +47,28 @@ public sealed class ReceiptTests
         Assert.Contains(new ReceiptRow(ReceiptRowKind.Info, "Cashier", "أحمد قاسم"), rows);
         Assert.Contains(rows, r => r is { Kind: ReceiptRowKind.Info, Text: "Date" } && r.Value!.Contains("2026", StringComparison.Ordinal));
         Assert.Contains(new ReceiptRow(ReceiptRowKind.Item, "Water 500 ml"), rows);
-        Assert.Contains(new ReceiptRow(ReceiptRowKind.ItemDetail, ReceiptLayout.QuantityTimesPrice(2, 0.25m), "$0.50"), rows);
-        Assert.Contains(new ReceiptRow(ReceiptRowKind.Total, "Total", "$3.50"), rows);
-        Assert.Contains(new ReceiptRow(ReceiptRowKind.Amount, "Total in SYP", "40,250 SYP"), rows);
-        Assert.Contains(new ReceiptRow(ReceiptRowKind.Amount, "Exchange rate", "$1 = 11,500 SYP"), rows);
+        Assert.Contains(new ReceiptRow(ReceiptRowKind.ItemDetail, ReceiptLayout.QuantityTimesPrice(2, 2_875m, Currency.Syp), "5,750 SYP"), rows);
+        Assert.Contains(new ReceiptRow(ReceiptRowKind.ItemDetail, ReceiptLayout.QuantityTimesPrice(1, 34_500m, Currency.Syp), "34,500 SYP"), rows);
+        Assert.Contains(new ReceiptRow(ReceiptRowKind.Total, "Total", "40,250 SYP"), rows);
         Assert.Contains(new ReceiptRow(ReceiptRowKind.Amount, "Payment", "Cash, US dollars"), rows);
-        Assert.Contains(new ReceiptRow(ReceiptRowKind.Amount, "Cash received", "$5.00"), rows);
-        Assert.Contains(new ReceiptRow(ReceiptRowKind.Amount, "Change", "$1.50"), rows);
+        Assert.Contains(new ReceiptRow(ReceiptRowKind.Amount, "Cash received", "57,500 SYP"), rows);
+        Assert.Contains(new ReceiptRow(ReceiptRowKind.Amount, "Change", "17,250 SYP"), rows);
         Assert.Equal(2, rows.Count(r => r.Kind == ReceiptRowKind.Item));
+        Assert.DoesNotContain("$", layout.ToPlainText(), StringComparison.Ordinal);
+        Assert.DoesNotContain(rows, r => r.Text is "Total in SYP" or "Exchange rate");
+        Assert.Equal(40_250m, ReceiptLayout.TotalSyp(Receipt()));
     }
 
     [Fact]
-    public void A_receipt_paid_in_pounds_shows_the_pounds_due_the_rate_and_the_change_in_pounds()
+    public void A_receipt_paid_in_pounds_shows_the_pounds_taken_and_the_change_in_pounds()
     {
         var rows = ReceiptLayout.ForSale(SypReceipt(), AppLanguage.English).Rows;
 
-        Assert.Contains(new ReceiptRow(ReceiptRowKind.Total, "Total", "$3.50"), rows);
-        Assert.Contains(new ReceiptRow(ReceiptRowKind.Total, "Total in SYP", "40,250 SYP"), rows);
-        Assert.Contains(new ReceiptRow(ReceiptRowKind.Amount, "Exchange rate", "$1 = 11,500 SYP"), rows);
+        Assert.Contains(new ReceiptRow(ReceiptRowKind.Total, "Total", "40,250 SYP"), rows);
         Assert.Contains(new ReceiptRow(ReceiptRowKind.Amount, "Payment", "Cash, Syrian pounds"), rows);
         Assert.Contains(new ReceiptRow(ReceiptRowKind.Amount, "Cash received", "50,000 SYP"), rows);
         Assert.Contains(new ReceiptRow(ReceiptRowKind.Amount, "Change", "9,750 SYP"), rows);
+        Assert.DoesNotContain(rows, r => (r.Value ?? "").Contains('$', StringComparison.Ordinal));
         Assert.Equal(40_250m, ReceiptLayout.AmountDue(SypReceipt()));
         Assert.Equal(3.50m, ReceiptLayout.AmountDue(Receipt()));
     }
@@ -76,21 +78,47 @@ public sealed class ReceiptTests
     {
         var text = ReceiptLayout.ForSale(SypReceipt(), AppLanguage.Arabic).ToPlainText();
 
-        Assert.Contains("المجموع: $3.50", text, StringComparison.Ordinal);
-        Assert.Contains("المجموع بالليرة: 40,250 ل.س", text, StringComparison.Ordinal);
-        Assert.Contains("سعر الصرف: 1 دولار = 11,500 ل.س", text, StringComparison.Ordinal);
+        Assert.Contains("المجموع: 40,250 ل.س", text, StringComparison.Ordinal);
         Assert.Contains("الدفع: نقدًا بالليرة السورية", text, StringComparison.Ordinal);
         Assert.Contains("المبلغ المستلم: 50,000 ل.س", text, StringComparison.Ordinal);
         Assert.Contains("الباقي: 9,750 ل.س", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("سعر الصرف", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("$", text, StringComparison.Ordinal);
         Assert.DoesNotContain(text, c => c is >= '٠' and <= '٩');
     }
 
     [Fact]
-    public void A_receipt_without_a_rate_has_no_pound_lines()
+    public void The_rounding_step_applies_to_every_amount_converted_to_pounds()
+    {
+        // Step 500: 2,875 → 3,000; 5,750 → 6,000; 40,250 → 40,500 (a half goes up); 57,500 stays; the change adds up.
+        var rows = ReceiptLayout.ForSale(Receipt(), AppLanguage.English, roundingStep: 500).Rows;
+
+        Assert.Contains(new ReceiptRow(ReceiptRowKind.ItemDetail, ReceiptLayout.QuantityTimesPrice(2, 3_000m, Currency.Syp), "6,000 SYP"), rows);
+        Assert.Contains(new ReceiptRow(ReceiptRowKind.Total, "Total", "40,500 SYP"), rows);
+        Assert.Contains(new ReceiptRow(ReceiptRowKind.Amount, "Cash received", "57,500 SYP"), rows);
+        Assert.Contains(new ReceiptRow(ReceiptRowKind.Amount, "Change", "17,000 SYP"), rows);
+        Assert.Equal(40_500m, ReceiptLayout.TotalSyp(Receipt(), 500));
+    }
+
+    [Fact]
+    public void A_reprint_uses_the_rate_stored_with_the_sale()
+    {
+        // The same $3.50 sold on a day of 12,000: 42,000 pounds, whatever today's rate is.
+        var rows = ReceiptLayout.ForSale(Receipt() with { ExchangeRate = 12_000m }, AppLanguage.English).Rows;
+
+        Assert.Contains(new ReceiptRow(ReceiptRowKind.Total, "Total", "42,000 SYP"), rows);
+        Assert.Contains(new ReceiptRow(ReceiptRowKind.ItemDetail, ReceiptLayout.QuantityTimesPrice(1, 36_000m, Currency.Syp), "36,000 SYP"), rows);
+    }
+
+    [Fact]
+    public void A_dollar_sale_from_before_any_rate_is_the_only_one_printed_in_dollars()
     {
         var rows = ReceiptLayout.ForSale(Receipt() with { ExchangeRate = null }, AppLanguage.English).Rows;
 
+        Assert.Contains(new ReceiptRow(ReceiptRowKind.Total, "Total", "$3.50"), rows);
+        Assert.Contains(new ReceiptRow(ReceiptRowKind.Amount, "Change", "$1.50"), rows);
         Assert.DoesNotContain(rows, r => r.Text is "Total in SYP" or "Exchange rate");
+        Assert.Null(ReceiptLayout.TotalSyp(Receipt() with { ExchangeRate = null }));
     }
 
     [Fact]
@@ -104,8 +132,8 @@ public sealed class ReceiptTests
         Assert.Contains("رقم الإيصال: 1042", text, StringComparison.Ordinal);
         Assert.Contains("مياه 500 مل", text, StringComparison.Ordinal);
         Assert.Contains("شيك بروتين بالشوكولا", text, StringComparison.Ordinal);
-        Assert.Contains("المجموع: $3.50", text, StringComparison.Ordinal);
-        Assert.Contains("الباقي: $1.50", text, StringComparison.Ordinal);
+        Assert.Contains("المجموع: 40,250 ل.س", text, StringComparison.Ordinal);
+        Assert.Contains("الباقي: 17,250 ل.س", text, StringComparison.Ordinal);
         Assert.Contains("TITANFIT", text, StringComparison.Ordinal);
         Assert.DoesNotContain(text, c => c is >= '٠' and <= '٩');
         Assert.Contains("تشرين الثاني", text, StringComparison.Ordinal);
@@ -172,7 +200,7 @@ public sealed class ReceiptTests
             Assert.Equal(ReceiptView.PrintWidth, view.Width);
             Assert.True(view.DesiredSize.Height > 250, $"Height {view.DesiredSize.Height}");
             Assert.Contains("مياه 500 مل", texts);
-            Assert.Contains(Money.Format(3.50m, AppLanguage.Arabic), texts);
+            Assert.DoesNotContain(Money.Format(3.50m, AppLanguage.Arabic), texts);
             Assert.Contains("40,250 ل.س", texts);
             Assert.Contains("أحمد قاسم", texts);
             Assert.Contains("شكرًا لزيارتكم", texts);

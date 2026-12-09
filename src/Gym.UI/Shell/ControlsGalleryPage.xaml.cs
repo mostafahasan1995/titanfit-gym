@@ -46,10 +46,6 @@ public static class GalleryText
     public static LocalText Phone { get; } = new("Phone", "الهاتف");
 
     public static LocalText PhoneTooShort { get; } = new("Enter the full number, e.g. 0944 123 456.", "أدخل الرقم كاملًا، مثل 0944 123 456.");
-
-    public static LocalText Months { get; } = new("{0} months · {1}", "{0} أشهر · {1}");
-
-    public static LocalText OneMonth { get; } = new("1 month · {0}", "شهر واحد · {0}");
 }
 
 /// <summary>Every shared control with sample data (see the XAML).</summary>
@@ -87,9 +83,7 @@ public partial class ControlsGalleryPage : PageView
         var language = UiLanguage.Current;
         PhoneField.Error = BidiText.FixNumbers(GalleryText.PhoneTooShort.For(language), language);
         var selected = PlanBox.SelectedIndex;
-        PlanBox.ItemsSource = plans.Select(p => p.Months == 1
-            ? GalleryText.OneMonth.Format(language, Money.Format(p.PriceCurrency, p.Price, language))
-            : GalleryText.Months.Format(language, p.Months, Money.Format(p.PriceCurrency, p.Price, language))).ToList();
+        PlanBox.ItemsSource = plans.Select(p => $"{PlanLengthText.Days(p.Days, language)} · {Money.Format(p.PriceCurrency, p.Price, language)}").ToList();
         PlanBox.SelectedIndex = selected >= 0 ? selected : (plans.Count > 1 ? 1 : -1);
         MembersGrid.ItemsSource = members.Select(m => new GalleryRow(
             m.Member.FullName,

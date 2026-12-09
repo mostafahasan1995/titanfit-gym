@@ -546,7 +546,7 @@ public partial class CheckInPage : PageView
         };
         ResultPill.Text = card.StatusText;
 
-        PlanText.Text = shownSubscription is { } subscription ? ReceptionFormat.Months(subscription.Months, language) : "—";
+        PlanText.Text = shownSubscription is { } subscription ? PlanLengthText.Of(subscription, language) : "—";
         StartText.Text = shownSubscription is { } started ? DateText.ShortDate(started.StartDate, language) : "—";
         EndCaption.Text = (result.Result == CheckInResult.Expired ? ReceptionText.ExpiredOnCaption : ReceptionText.ValidUntilCaption).For(language);
         EndText.Text = result.EndDate is { } end ? DateText.ShortDate(end, language) : "—";

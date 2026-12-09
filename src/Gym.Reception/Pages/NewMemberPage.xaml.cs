@@ -86,7 +86,7 @@ public partial class NewMemberPage : PageView
         await LoadListsAsync(cancellationToken).ConfigureAwait(true);
         plans = await Context.Api.GetPlansAsync(ct: cancellationToken).ConfigureAwait(true);
         serviceFee = (await Context.Api.GetSettingsAsync(cancellationToken).ConfigureAwait(true)).PrivateTrainingMonthlyFee;
-        selectedPlan = plans.FirstOrDefault(p => p.Id == selectedPlan?.Id) ?? plans.FirstOrDefault(p => p.Months == 1) ?? plans.FirstOrDefault();
+        selectedPlan = plans.FirstOrDefault(p => p.Id == selectedPlan?.Id) ?? plans.FirstOrDefault(p => p.Days == ReceptionDialogs.DefaultPlanDays) ?? plans.FirstOrDefault();
         BuildPlanChoices();
         UpdateSummary();
 
@@ -167,9 +167,9 @@ public partial class NewMemberPage : PageView
         phone.Box.Text = "944 765 210";
         photo = PlaceholderPhoto.Create(7, 320);
         ShowPhoto();
-        if (plans.FirstOrDefault(p => p.Months == 3) is { } threeMonths)
+        if (plans.FirstOrDefault(p => p.Days == 90) is { } ninetyDays)
         {
-            selectedPlan = threeMonths;
+            selectedPlan = ninetyDays;
             BuildPlanChoices();
         }
 
@@ -380,7 +380,7 @@ public partial class NewMemberPage : PageView
         foreach (var plan in plans)
         {
             var content = new StackPanel();
-            content.Children.Add(new TextBlock { Text = ReceptionFormat.Months(plan.Months, language), FontWeight = FontWeights.SemiBold, FontSize = 15 });
+            content.Children.Add(new TextBlock { Text = PlanLengthText.Days(plan.Days, language), FontWeight = FontWeights.SemiBold, FontSize = 15 });
             content.Children.Add(new MoneyText { Amount = plan.Price, FontSize = 14, Margin = new Thickness(0, 4, 0, 0) });
             content.Children.Add(new SypText { Amount = plan.Price, FontSize = 12, Margin = new Thickness(0, 2, 0, 0) });
             var button = new RadioButton { Content = content, Margin = new Thickness(0, 0, 8, 8), Tag = plan, IsEnabled = saved is null };
@@ -438,7 +438,7 @@ public partial class NewMemberPage : PageView
         var today = ReceptionDialogs.Today;
         if (selectedPlan is { } plan)
         {
-            var preview = RenewPreview.For(null, today, plan.Months);
+            var preview = RenewPreview.For(null, today, plan.Days);
             StartsText.Text = DateText.ShortDate(preview.Start, language);
             EndsText.Text = DateText.ShortDate(preview.End, language);
         }
@@ -448,7 +448,8 @@ public partial class NewMemberPage : PageView
             EndsText.Text = "—";
         }
 
-        var months = selectedPlan?.Months ?? 1;
+        // The service a new private trainer pays with his first plan: the plan's length in months (v0.8, see PLAN.md).
+        var months = selectedPlan is { } chosen ? PrivateTrainingRules.MonthsForPlanDays(chosen.Days) : 1;
         var serviceTotal = PrivateTrainingRules.CalculatePrice(months, serviceFee);
         ServicePanel.Visibility = IsTrainer ? Visibility.Visible : Visibility.Collapsed;
         ServiceAmount.Amount = serviceTotal;
@@ -581,7 +582,7 @@ public partial class NewMemberPage : PageView
         {
             try
             {
-                await Context.Api.AddPrivateServiceAsync(member.Id, plan.Months, Payment()).ConfigureAwait(true);
+                await Context.Api.AddPrivateServiceAsync(member.Id, PrivateTrainingRules.MonthsForPlanDays(plan.Days), Payment()).ConfigureAwait(true);
             }
             catch (Exception ex) when (ex is GymApiException or System.Net.Http.HttpRequestException or TaskCanceledException)
             {
@@ -663,7 +664,7 @@ public partial class NewMemberPage : PageView
         MethodPicker.Reset();
         FieldsForm.Clear();
         PhotoButton.IsEnabled = true;
-        selectedPlan = plans.FirstOrDefault(p => p.Months == 1) ?? plans.FirstOrDefault();
+        selectedPlan = plans.FirstOrDefault(p => p.Days == ReceptionDialogs.DefaultPlanDays) ?? plans.FirstOrDefault();
         BuildPlanChoices();
         UpdateSummary();
         ShowPhoto();

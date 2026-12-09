@@ -12,10 +12,10 @@ public sealed class DashboardAndReportTests(ApiFactory fx) : IClassFixture<ApiFa
         var reception = await fx.ReceptionAsync();
         var cashier = await fx.CashierAsync();
 
-        // Expired: 1 month bought 40 days ago. Expiring soon: 1 month bought so it ends in 2 days. Active: 3 months today.
+        // Expired: 30 days bought 40 days ago. Expiring soon: 30 days bought 27 days ago (ends in 2 days). Active: 90 days today.
         fx.Time.SetToday(day.AddDays(-40));
         var expired = await reception.NewMemberAsync(planMonths: 1, firstName: "Expired");
-        fx.Time.SetToday(day.AddMonths(-1).AddDays(2));
+        fx.Time.SetToday(day.AddDays(-27));
         var expiring = await reception.NewMemberAsync(planMonths: 1, firstName: "Expiring");
         fx.Time.Set(today);
         var active = await reception.NewMemberAsync(planMonths: 3, firstName: "Active");
@@ -46,7 +46,7 @@ public sealed class DashboardAndReportTests(ApiFactory fx) : IClassFixture<ApiFa
 
         var subscriptions = await admin.GetSubscriptionReportAsync(day.AddDays(-60), day);
         Assert.Equal((3, 95m), (subscriptions.Count, subscriptions.Total));
-        Assert.Equal(new[] { (1, 2, 40m), (3, 1, 55m) }, subscriptions.ByPlan.Select(r => (r.Months, r.Count, r.Total)));
+        Assert.Equal(new[] { (30, 2, 40m), (90, 1, 55m) }, subscriptions.ByPlan.Select(r => (r.Days, r.Count, r.Total)));
         Assert.Equal(new CurrencyTotals(95m, 0m, 95m, 0m, 3, 0), subscriptions.Paid);
         Assert.Equal(3, subscriptions.ByDay.Count);
 

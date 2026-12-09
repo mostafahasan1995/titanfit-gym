@@ -88,7 +88,7 @@ public sealed class RateReminderTests
     [Fact]
     public void The_conversion_preview_lists_every_plan_the_fee_and_three_items_like_the_server_converts()
     {
-        PlanDto[] plans = [new(1, 1, 20m, true), new(2, 3, 55m, true), new(3, 6, 100m, false)];
+        PlanDto[] plans = [new(1, 30, 20m, true), new(2, 90, 55m, true), new(3, 180, 100m, false)];
         var settings = new SettingsDto(3, 25m, 500);
         ProductDto[] products =
         [
@@ -98,8 +98,8 @@ public sealed class RateReminderTests
         var rows = CurrencySwitch.Preview(plans, settings, products, Currency.Syp, 11_480m, AppLanguage.English);
 
         Assert.Equal(3 + 1 + CurrencySwitch.ItemExamples, rows.Count);
-        Assert.Equal(new CurrencySwitchRow("Plan · 1 month", "$20.00", "229,500 SYP"), rows[0]); // 229,600 → nearest 500
-        Assert.Equal("Plan · 6 months", rows[2].What); // inactive plans are converted too, listed last
+        Assert.Equal(new CurrencySwitchRow("Plan · 30 days", "$20.00", "229,500 SYP"), rows[0]); // 229,600 → nearest 500
+        Assert.Equal("Plan · 180 days", rows[2].What); // inactive plans are converted too, listed last
         Assert.Equal(new CurrencySwitchRow("Private training, monthly fee", "$25.00", "287,000 SYP"), rows[3]);
         Assert.Equal(new CurrencySwitchRow("Bar", "$1.25", "14,500 SYP"), rows[4]); // items by name: Bar, Shake, Water; 14,350 → 14,500
         Assert.Equal(new CurrencySwitchRow("Water", "$0.25", "3,000 SYP"), rows[6]); // 2,870 → 3,000
@@ -107,9 +107,9 @@ public sealed class RateReminderTests
         var noRate = CurrencySwitch.Preview(plans, settings, products, Currency.Syp, null, AppLanguage.English);
         Assert.All(noRate, r => Assert.Equal("—", r.After));
 
-        PlanDto[] inPounds = [new(1, 1, 230_000m, true, Currency.Syp)];
+        PlanDto[] inPounds = [new(1, 1, 230_000m, true, Currency.Syp)]; // a 1-day plan
         var back = CurrencySwitch.Preview(inPounds, settings with { PrivateTrainingMonthlyFee = 287_500m, InputCurrency = Currency.Syp }, [], Currency.Usd, 12_000m, AppLanguage.English);
-        Assert.Equal(new CurrencySwitchRow("Plan · 1 month", "230,000 SYP", "$19.17"), back[0]);
+        Assert.Equal(new CurrencySwitchRow("Plan · 1 day", "230,000 SYP", "$19.17"), back[0]);
         Assert.Equal("$23.96", back[1].After); // 287,500 ÷ 12,000
         Assert.Contains("4 plans", CurrencySwitch.Summary(4, 17, AppLanguage.English), StringComparison.Ordinal);
     }

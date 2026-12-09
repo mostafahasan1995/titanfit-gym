@@ -25,7 +25,7 @@ public sealed class MigrationAndConstraintTests(PostgresFixture fx) : IClassFixt
         Assert.Equal(3, settings.ExpiringSoonDays);
         Assert.Equal(25m, settings.PrivateTrainingMonthlyFee);
         Assert.Equal(1, settings.SypRoundingStep);
-        Assert.Equal(new[] { 1, 3, 6, 12 }, await db.Plans.OrderBy(p => p.Months).Select(p => p.Months).ToListAsync());
+        Assert.Equal(new[] { 30, 90, 180, 365 }, await db.Plans.OrderBy(p => p.Days).Select(p => p.Days).ToListAsync());
         Assert.Equal(
             new[] { "Drinks", "Shakes", "Snacks", "Supplements" },
             await db.ProductCategories.OrderBy(c => c.SortOrder).Select(c => c.NameEn).ToListAsync());
@@ -139,19 +139,45 @@ public sealed class MigrationAndConstraintTests(PostgresFixture fx) : IClassFixt
         await AddAsync(member);
         var staffId = await fx.AddStaffAsync();
 
-        await using var db = fx.CreateContext();
-        db.Subscriptions.Add(new Subscription
+        await using (var db = fx.CreateContext())
         {
-            MemberId = member.Id,
-            Months = 1,
-            StartDate = new DateOnly(2026, 11, 26),
-            EndDate = new DateOnly(2026, 11, 26), // end must be after start
-            CreatedById = staffId,
-            CreatedAt = DateTime.UtcNow,
-        });
+            db.Subscriptions.Add(new Subscription
+            {
+                MemberId = member.Id,
+                Days = 1,
+                StartDate = new DateOnly(2026, 11, 26),
+                EndDate = new DateOnly(2026, 11, 25), // end must not be before start
+                CreatedById = staffId,
+                CreatedAt = DateTime.UtcNow,
+            });
 
-        var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
-        Assert.Contains("ck_subscriptions_dates", error.InnerException?.Message ?? "", StringComparison.Ordinal);
+            var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+            Assert.Contains("ck_subscriptions_dates", error.InnerException?.Message ?? "", StringComparison.Ordinal);
+        }
+
+        // v0.8: a 1-day plan ends on the day it starts; a membership needs its days, the private training service its months.
+        await AddAsync(new Subscription
+        {
+            MemberId = member.Id, Days = 1, StartDate = new DateOnly(2026, 11, 26), EndDate = new DateOnly(2026, 11, 26), CreatedById = staffId, CreatedAt = DateTime.UtcNow,
+        });
+        foreach (var (kind, days, months) in new[] { (SubscriptionKind.Membership, 0, 1), (SubscriptionKind.PrivateTraining, 30, 0) })
+        {
+            await using var db = fx.CreateContext();
+            db.Subscriptions.Add(new Subscription
+            {
+                MemberId = member.Id, Kind = kind, Days = days, Months = months, StartDate = new DateOnly(2026, 11, 26), EndDate = new DateOnly(2026, 12, 25),
+                CreatedById = staffId, CreatedAt = DateTime.UtcNow,
+            });
+            var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+            Assert.Contains("ck_subscriptions_length", error.InnerException?.Message ?? "", StringComparison.Ordinal);
+        }
+
+        await using (var db = fx.CreateContext())
+        {
+            db.Plans.Add(new Plan { Days = 0, Price = 1m });
+            var error = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+            Assert.Contains("ck_plans_days", error.InnerException?.Message ?? "", StringComparison.Ordinal);
+        }
     }
 
     private async Task AddAsync(object entity)

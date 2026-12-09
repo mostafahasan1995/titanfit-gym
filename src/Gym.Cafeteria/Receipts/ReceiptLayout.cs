@@ -1,54 +1,29 @@
 using System.Globalization;
-using System.Text;
 using Gym.Contracts;
 using Gym.Domain;
 using Gym.UI;
 
 namespace Gym.Cafeteria.Receipts;
 
-public enum ReceiptRowKind
-{
-    /// <summary>The TITANFIT name at the top.</summary>
-    Brand,
-
-    /// <summary>A centred heading ("Cafeteria receipt", "Items sold").</summary>
-    Title,
-
-    /// <summary>Label and value in small type (receipt no., date, station, cashier).</summary>
-    Info,
-
-    Separator,
-
-    /// <summary>An item name on its own line.</summary>
-    Item,
-
-    /// <summary>"2 × 1.50" under the item name, with the line total at the end.</summary>
-    ItemDetail,
-
-    /// <summary>The grand total in big type.</summary>
-    Total,
-
-    /// <summary>Label and amount (cash, change, shift figures).</summary>
-    Amount,
-
-    /// <summary>Centred small text at the bottom.</summary>
-    Footer,
-}
-
-/// <summary>One line of a receipt: <see cref="Text"/> at the start side, <see cref="Value"/> (optional) at the end side.</summary>
-public sealed record ReceiptRow(ReceiptRowKind Kind, string Text = "", string? Value = null);
-
 /// <summary>
 /// What a printed slip says, line by line, in one language: the sale receipt, the shift (Z) report and the printer
 /// test page. Pure data: <see cref="ReceiptView"/> draws it (screen preview and Windows printing), and an ESC/POS
 /// printer can later print the same rows as text. The brand name stays TITANFIT in both languages.
 /// </summary>
-public sealed record ReceiptLayout(AppLanguage Language, IReadOnlyList<ReceiptRow> Rows)
+public sealed record ReceiptLayout(AppLanguage Language, IReadOnlyList<ReceiptRow> Rows) : IReceiptSlip
 {
-    public const string BrandName = "TITANFIT";
+    public const string BrandName = ReceiptSlip.BrandName;
 
+    /// <summary>
+    /// The sale receipt as it prints (and as the Receipts page shows it). v0.8 (owner, 2026-12-09): every amount in Syrian
+    /// pounds only, whatever the customer paid in (<see cref="ReceiptMoney"/>): a dollar price × the rate stored with the
+    /// sale (the day's rate when it was sold, also on a reprint), rounded to the gym's SYP rounding step; the total of a
+    /// sale paid in pounds is the pounds really taken. No dollar amount and no rate line. Only a dollar sale from before any
+    /// rate existed (no rate stored) still prints in dollars. The screens keep dollars and pounds.
+    /// </summary>
     /// <param name="paymentMethod">H2: the name of the payment method when it is not cash (else the cash line).</param>
-    public static ReceiptLayout ForSale(ReceiptDto receipt, AppLanguage language, string? paymentMethod = null)
+    /// <param name="roundingStep">The gym's SYP rounding step (Settings > Gym rules), for the dollar amounts in pounds.</param>
+    public static ReceiptLayout ForSale(ReceiptDto receipt, AppLanguage language, string? paymentMethod = null, int roundingStep = CurrencyRules.DefaultSypRoundingStep)
     {
         ArgumentNullException.ThrowIfNull(receipt);
         var rows = new List<ReceiptRow>
@@ -63,50 +38,55 @@ public sealed record ReceiptLayout(AppLanguage Language, IReadOnlyList<ReceiptRo
             new(ReceiptRowKind.Separator),
         };
 
-        // The prices as they were at the sale: dollars, or pounds once the gym works in pounds.
+        // The prices as they were at the sale (dollars, or pounds once the gym works in pounds), printed in pounds.
         var prices = receipt.PriceCurrency;
+        var rate = receipt.ExchangeRate;
+        var totalSyp = TotalSyp(receipt, roundingStep);
+        var shown = totalSyp is null ? prices : Currency.Syp;
+        decimal Printed(decimal amount) => ReceiptMoney.ToSyp(amount, prices, rate, roundingStep) ?? amount;
         foreach (var line in receipt.Lines)
         {
             rows.Add(new(ReceiptRowKind.Item, ProductName(line.NameEn, line.NameAr, language)));
-            rows.Add(new(ReceiptRowKind.ItemDetail, QuantityTimesPrice(line.Quantity, line.UnitPrice, prices), Money.Format(prices, line.LineTotal, language)));
+            rows.Add(new(ReceiptRowKind.ItemDetail, QuantityTimesPrice(line.Quantity, Printed(line.UnitPrice), shown), Money.Format(shown, Printed(line.LineTotal), language)));
         }
 
         rows.Add(new(ReceiptRowKind.Separator));
-        rows.Add(new(ReceiptRowKind.Total, CafeteriaText.Total.For(language), Money.Format(prices, receipt.Total, language)));
+        rows.Add(new(ReceiptRowKind.Total, CafeteriaText.Total.For(language), Money.Format(shown, totalSyp ?? receipt.Total, language)));
         var paidInSyp = receipt.Currency == Currency.Syp;
-        if (prices == Currency.Syp)
-        {
-            // Prices in pounds: the total is the amount paid, no rate.
-        }
-        else if (paidInSyp)
-        {
-            // Paid in pounds: the amount due in pounds and the rate used.
-            rows.Add(new(ReceiptRowKind.Total, CafeteriaText.TotalInSyp.For(language), Money.FormatSyp(AmountDue(receipt), language)));
-        }
-        else if (receipt.ExchangeRate is { } rate && rate > 0)
-        {
-            // Paid in dollars: the pounds at the day's rate, for information.
-            rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.TotalInSyp.For(language), Money.FormatSyp(CurrencyRules.ToSyp(receipt.Total, rate), language)));
-        }
-
-        if (prices == Currency.Usd && receipt.ExchangeRate is { } used && used > 0)
-        {
-            rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.ReceiptRate.For(language), RateText(used, language)));
-        }
-
         rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.ReceiptPayment.For(language),
             receipt.PaymentMethodId is not null && paymentMethod is { Length: > 0 } method
                 ? method
                 : (paidInSyp ? CafeteriaText.CashSyp : CafeteriaText.CashUsd).For(language)));
         if (receipt.CashReceived is { } cash)
         {
-            rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.CashReceived.For(language), Money.Format(receipt.Currency, cash, language)));
-            rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.Change.For(language), Money.Format(receipt.Currency, receipt.Change ?? 0, language)));
+            if (paidInSyp || totalSyp is not { } due)
+            {
+                // Taken in pounds (or a dollar sale without a rate): as handed over.
+                rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.CashReceived.For(language), Money.Format(receipt.Currency, cash, language)));
+                rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.Change.For(language), Money.Format(receipt.Currency, receipt.Change ?? 0, language)));
+            }
+            else
+            {
+                // Taken in dollars: the cash in pounds at the sale's rate, the change so the slip adds up.
+                var received = Printed(cash);
+                rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.CashReceived.For(language), Money.FormatSyp(received, language)));
+                rows.Add(new(ReceiptRowKind.Amount, CafeteriaText.Change.For(language), Money.FormatSyp(Math.Max(0, received - due), language)));
+            }
         }
 
         rows.Add(new(ReceiptRowKind.Separator));
         rows.Add(new(ReceiptRowKind.Footer, CafeteriaText.ReceiptThanks.For(language)));
         return new ReceiptLayout(language, rows);
+    }
+
+    /// <summary>
+    /// The sale's total in pounds as the receipt prints it: the pounds taken for a sale paid in pounds, else the total at
+    /// the sale's own rate rounded to <paramref name="roundingStep"/>; null for a dollar sale without a rate.
+    /// </summary>
+    public static decimal? TotalSyp(ReceiptDto receipt, int roundingStep = CurrencyRules.DefaultSypRoundingStep)
+    {
+        ArgumentNullException.ThrowIfNull(receipt);
+        return ReceiptMoney.PaidSyp(receipt.Total, receipt.PriceCurrency, receipt.Currency, receipt.PaidAmount, receipt.ExchangeRate, roundingStep);
     }
 
     /// <summary>The shift (Z) report printed when a shift is closed (or again later), in the shift's cash currency.</summary>
@@ -206,7 +186,7 @@ public sealed record ReceiptLayout(AppLanguage Language, IReadOnlyList<ReceiptRo
             new(ReceiptRowKind.Separator),
             new(ReceiptRowKind.Item, CafeteriaText.TestPageSample.En),
             new(ReceiptRowKind.Item, CafeteriaText.TestPageSample.Ar),
-            new(ReceiptRowKind.ItemDetail, QuantityTimesPrice(2, 0.25m), Money.Format(0.50m, language)),
+            new(ReceiptRowKind.ItemDetail, QuantityTimesPrice(2, 2_875m, Currency.Syp), Money.FormatSyp(5_750m, language)),
             new(ReceiptRowKind.Separator),
             new(ReceiptRowKind.Footer, CafeteriaText.TestPageFooter.For(language)),
         };
@@ -240,19 +220,7 @@ public sealed record ReceiptLayout(AppLanguage Language, IReadOnlyList<ReceiptRo
         BidiText.FixNumbers(CafeteriaText.RateValue.Format(language, Money.FormatSyp(sypPerUsd, language)), language);
 
     /// <summary>The rows as plain text, one per line ("label: value"), for tests and a future ESC/POS printer.</summary>
-    public string ToPlainText()
-    {
-        var text = new StringBuilder();
-        foreach (var row in Rows)
-        {
-            var line = row.Kind == ReceiptRowKind.Separator
-                ? new string('-', 32)
-                : row.Value is null ? row.Text : $"{row.Text}: {row.Value}";
-            text.AppendLine(line.Replace("‎", "", StringComparison.Ordinal).Replace("\u200F", "", StringComparison.Ordinal));
-        }
-
-        return text.ToString();
-    }
+    public string ToPlainText() => ReceiptSlip.PlainText(Rows);
 
     private static string Number(long value) => value.ToString(CultureInfo.InvariantCulture);
 

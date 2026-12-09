@@ -37,9 +37,9 @@ public static class CurrencySwitch
                 : AdminText.Dash.For(language);
 
         var rows = new List<CurrencySwitchRow>();
-        foreach (var plan in plans.OrderByDescending(p => p.IsActive).ThenBy(p => p.Months))
+        foreach (var plan in plans.OrderByDescending(p => p.IsActive).ThenBy(p => p.Days))
         {
-            var name = SettingsText.PlanRow.Format(language, AdminText.Months(plan.Months, language));
+            var name = SettingsText.PlanRow.Format(language, PlanLengthText.Days(plan.Days, language));
             rows.Add(new(name, Money.Format(plan.PriceCurrency, plan.Price, language), After(plan.Price, plan.PriceCurrency)));
         }
 

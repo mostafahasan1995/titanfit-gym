@@ -192,8 +192,15 @@
                         </Grid.ColumnDefinitions>
                         <Border Grid.Column="0" Style="{DynamicResource Card}" Padding="12,14,12,6">
                             <DockPanel>
-                                <TextBlock DockPanel.Dock="Top" Style="{DynamicResource Text.H2}" FontSize="16" Margin="8,0,8,4"
-                                           Text="{ui:Loc {x:Static local:ReceptionText.PaymentsTitle}}" />
+                                <!-- v0.8: the receipt of the selected payment (or the newest), as it prints: Syrian pounds only. -->
+                                <DockPanel DockPanel.Dock="Top" Margin="8,0,4,4">
+                                    <Button x:Name="ReceiptButton" DockPanel.Dock="Right" Style="{DynamicResource Button.Ghost}" Padding="10,0" FontSize="13"
+                                            Click="OnReceiptClick" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Printer}"
+                                            ToolTip="{ui:Loc {x:Static local:ReceptionReceiptText.PrintReceiptHint}}"
+                                            Content="{ui:Loc {x:Static local:ReceptionReceiptText.PrintReceipt}}" />
+                                    <TextBlock Style="{DynamicResource Text.H2}" FontSize="16" VerticalAlignment="Center"
+                                               Text="{ui:Loc {x:Static local:ReceptionText.PaymentsTitle}}" />
+                                </DockPanel>
                                 <DataGrid x:Name="PaymentsGrid">
                                     <DataGrid.Columns>
                                         <DataGridTemplateColumn Header="{ui:Loc {x:Static local:ReceptionText.ColumnWhat}}" Width="2.2*" MinWidth="66">

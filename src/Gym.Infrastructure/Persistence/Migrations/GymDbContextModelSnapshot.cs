@@ -2029,13 +2029,13 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("Days")
+                        .HasColumnType("integer")
+                        .HasColumnName("days");
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean")
                         .HasColumnName("is_active");
-
-                    b.Property<int>("Months")
-                        .HasColumnType("integer")
-                        .HasColumnName("months");
 
                     b.Property<decimal>("Price")
                         .HasPrecision(14, 2)
@@ -2064,7 +2064,7 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     b.ToTable("plans", null, t =>
                         {
-                            t.HasCheckConstraint("ck_plans_months", "months >= 1");
+                            t.HasCheckConstraint("ck_plans_days", "days >= 1");
 
                             t.HasCheckConstraint("ck_plans_price", "price >= 0");
                         });
@@ -3528,6 +3528,10 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("Usd")
                         .HasColumnName("currency");
 
+                    b.Property<int>("Days")
+                        .HasColumnType("integer")
+                        .HasColumnName("days");
+
                     b.Property<DateOnly>("EndDate")
                         .HasColumnType("date")
                         .HasColumnName("end_date");
@@ -3610,9 +3614,9 @@ namespace Gym.Infrastructure.Persistence.Migrations
 
                     b.ToTable("subscriptions", null, t =>
                         {
-                            t.HasCheckConstraint("ck_subscriptions_dates", "end_date > start_date");
+                            t.HasCheckConstraint("ck_subscriptions_dates", "end_date >= start_date");
 
-                            t.HasCheckConstraint("ck_subscriptions_months", "months >= 1");
+                            t.HasCheckConstraint("ck_subscriptions_length", "(kind = 'Membership' AND days >= 1) OR (kind <> 'Membership' AND months >= 1)");
 
                             t.HasCheckConstraint("ck_subscriptions_price", "price_paid >= 0");
                         });

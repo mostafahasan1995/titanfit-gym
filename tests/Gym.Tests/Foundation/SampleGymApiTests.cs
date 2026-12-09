@@ -38,7 +38,11 @@ public sealed class SampleGymApiTests
         foreach (var member in await AllMembersAsync())
         {
             var payments = await api.GetMemberSubscriptionsAsync(member.Id);
-            Assert.All(payments, p => Assert.Equal(SubscriptionRules.CalculateEndDate(p.StartDate, p.Months), p.EndDate));
+            // v0.8: a membership in days (start through day N), the private training service in calendar months.
+            Assert.All(payments, p => Assert.Equal(
+                p.Kind == SubscriptionKind.Membership ? SubscriptionRules.CalculateEndDate(p.StartDate, p.Days) : PrivateTrainingRules.CalculateEndDate(p.StartDate, p.Months),
+                p.EndDate));
+            Assert.All(payments, p => Assert.Equal(p.Kind == SubscriptionKind.Membership, p.Days > 0 && p.Months == 0));
             var memberships = payments.Where(p => p.Kind == SubscriptionKind.Membership).ToList();
             if (memberships.Count == 0)
             {
@@ -213,8 +217,8 @@ public sealed class SampleGymApiTests
         var plans = await api.GetPlansAsync();
 
         Assert.Equal(new SettingsDto(3, 25m, 1, Currency.Usd, DayOfWeek.Saturday, "TitanFit"), settings);
-        Assert.Equal(new[] { 1, 3, 6, 12 }, plans.Select(p => p.Months));
-        Assert.Equal(new[] { 20m, 55m, 100m, 180m }, plans.Select(p => p.Price));
+        Assert.Equal(new[] { 1, 7, 30, 90, 180, 365 }, plans.Select(p => p.Days));
+        Assert.Equal(new[] { 3m, 12m, 20m, 55m, 100m, 180m }, plans.Select(p => p.Price));
     }
 
     [Fact]
@@ -311,6 +315,24 @@ public sealed class SampleGymApiTests
         var tooMany = await Assert.ThrowsAsync<GymApiException>(() =>
             api.CreateSaleAsync(new CreateSaleRequest("Cafeteria 1", [new SaleLineRequest(product.Id, 10_000)])));
         Assert.Equal("insufficient_stock", tooMany.Code);
+    }
+
+    [Fact]
+    public async Task Plans_are_typed_in_days_and_a_renewal_runs_through_day_N()
+    {
+        await api.LoginAsync(SampleGymApi.UsernameFor(StaffRole.Admin), SampleGymApi.SamplePassword);
+        var fifteen = await api.CreatePlanAsync(new SavePlanRequest(15, 9m));
+        Assert.Equal((15, 9m, true), (fifteen.Days, fifteen.Price, fifteen.IsActive));
+        Assert.Equal(16, (await api.UpdatePlanAsync(fifteen.Id, new SavePlanRequest(16, 9m))).Days);
+        Assert.Equal("validation", (await Assert.ThrowsAsync<GymApiException>(() => api.CreatePlanAsync(new SavePlanRequest(0, 1m)))).Code);
+        Assert.Equal("validation", (await Assert.ThrowsAsync<GymApiException>(() => api.CreatePlanAsync(new SavePlanRequest(3651, 1m)))).Code);
+
+        var expired = (await AllMembersAsync()).First(m => m.Membership?.Status == SubscriptionStatus.Expired);
+        var oneDay = (await api.GetPlansAsync()).Single(p => p.Days == 1);
+        var today = await api.RenewMemberAsync(expired.Id, oneDay.Id);
+        var tomorrow = await api.RenewMemberAsync(expired.Id, oneDay.Id);
+        Assert.Equal((api.Today, api.Today, 1, 0), (today.StartDate, today.EndDate, today.Days, today.Months));
+        Assert.Equal((api.Today.AddDays(1), api.Today.AddDays(1)), (tomorrow.StartDate, tomorrow.EndDate));
     }
 
     [Fact]

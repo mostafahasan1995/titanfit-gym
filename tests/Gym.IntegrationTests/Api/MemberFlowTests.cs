@@ -21,7 +21,7 @@ public sealed class MemberFlowTests(ApiFactory fx) : IClassFixture<ApiFactory>
         Assert.True(MemberQrCode.IsWellFormed(member.QrCode));
         Assert.DoesNotContain(member.NationalNo!, member.QrCode, StringComparison.Ordinal);
         Assert.Equal(SubscriptionStatus.Active, member.Membership?.Status);
-        Assert.Equal(fx.Today.AddMonths(1), member.Membership?.EndDate);
+        Assert.Equal(fx.Today.AddDays(29), member.Membership?.EndDate); // v0.8: 30 days, today through day 30
         Assert.Null(member.PhotoUrl);
 
         await reception.UploadMemberPhotoAsync(member.Id, TestData.TinyJpeg, "image/jpeg");
@@ -36,7 +36,7 @@ public sealed class MemberFlowTests(ApiFactory fx) : IClassFixture<ApiFactory>
         Assert.Equal(member.Id, byQr.MemberId);
         Assert.Equal("محمد علي الأحمد", byQr.FullName);
         Assert.Equal(withPhoto.PhotoUrl, byQr.PhotoUrl);
-        Assert.Equal(fx.Today.AddMonths(1).DayNumber - fx.Today.DayNumber, byQr.DaysLeft);
+        Assert.Equal(29, byQr.DaysLeft);
         Assert.Equal(CheckInMethod.QrCode, byQr.Method);
 
         // Back 3 hours later at the other desk: let in again, a repeat entry (a scan within 2 minutes would be the same entry).
@@ -111,8 +111,8 @@ public sealed class MemberFlowTests(ApiFactory fx) : IClassFixture<ApiFactory>
         var renewal = await reception.RenewMemberAsync(member.Id, await reception.PlanIdAsync(3));
 
         Assert.Equal(firstEnd.AddDays(1), renewal.StartDate);
-        Assert.Equal(firstEnd.AddDays(1).AddMonths(3), renewal.EndDate);
-        Assert.Equal(3, renewal.Months);
+        Assert.Equal(firstEnd.AddDays(90), renewal.EndDate); // 90 days from the day after the old end
+        Assert.Equal((90, 0), (renewal.Days, renewal.Months));
         Assert.Equal(55m, renewal.PricePaid);
         Assert.Equal(renewal.EndDate, (await reception.GetMemberAsync(member.Id)).Membership?.EndDate);
         var history = await reception.GetMemberSubscriptionsAsync(member.Id);

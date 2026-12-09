@@ -28,7 +28,8 @@ public sealed class LocalFirstScenarioTests(ApiFactory fx, ITestOutputHelper out
         var (_, rec2) = await fx.StaffAsync(StaffRole.Reception);
         var (_, cash1) = await fx.StaffAsync(StaffRole.Cashier);
         var (_, cash2) = await fx.StaffAsync(StaffRole.Cashier);
-        var plans = (await admin.GetPlansAsync()).ToDictionary(p => p.Months, p => p.Id);
+        // The default plans by the months they were sold with before v0.8 (now 30 / 90 / 180 / 365 days).
+        var plans = (await admin.GetPlansAsync()).ToDictionary(p => p.Days == 365 ? 12 : p.Days / 30, p => p.Id);
 
         // The server's data before the stations come.
         var members = new List<MemberDto>();

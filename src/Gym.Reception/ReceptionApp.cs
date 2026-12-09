@@ -65,6 +65,9 @@ internal static class ReceptionApp
             new("members-renew-syp", "members", view => ((MembersPage)view).ShowRenewSampleAsync(Currency.Syp)),
             new("members-paid-syp", "members", view => ((MembersPage)view).ShowSypPaymentSampleAsync()),
             new("members-qr", "members", view => ((MembersPage)view).ShowQrSampleAsync()),
+
+            // v0.8: plans in days; the payment receipt as it prints (Syrian pounds only).
+            new("members-receipt", "members", view => ((MembersPage)view).ShowReceiptSampleAsync()),
             new("private-trainers-pay", "private-trainers", view => ((PrivateTrainersPage)view).ShowPaySampleAsync()),
             new("private-trainers-pay-syp", "private-trainers", view => ((PrivateTrainersPage)view).ShowPaySampleAsync(Currency.Syp)),
 

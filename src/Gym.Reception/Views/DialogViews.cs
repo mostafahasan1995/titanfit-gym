@@ -87,7 +87,7 @@ internal static class Parts
 }
 
 /// <summary>
-/// The body of the renew and private-training dialogs: who, the choices (months and price in dollars, the pounds at
+/// The body of the renew and private-training dialogs: who, the choices (a plan's days or the service's months, the price in dollars, the pounds at
 /// the day's rate under it), the dates the new period would get (the server's renewal rule), "Pay in" dollars or
 /// pounds and the amount due in gold in that currency (the other currency under it).
 /// </summary>
@@ -106,7 +106,7 @@ internal sealed class PeriodChoiceView : UserControl
     private readonly PaymentMethodPicker methodPicker;
 
     public PeriodChoiceView(
-        FrameworkElement person, LocalText choiceLabel, IReadOnlyList<PeriodChoice> choices, DateOnly? currentEnd, DateOnly today, int? preselectMonths,
+        FrameworkElement person, LocalText choiceLabel, IReadOnlyList<PeriodChoice> choices, DateOnly? currentEnd, DateOnly today, int? preselect,
         Currency currency = Currency.Usd, IReadOnlyList<PaymentMethodDto>? methods = null)
     {
         ArgumentNullException.ThrowIfNull(choices);
@@ -127,8 +127,8 @@ internal sealed class PeriodChoiceView : UserControl
         foreach (var choice in choices)
         {
             var content = new StackPanel();
-            var months = new TextBlock { Text = ReceptionFormat.Months(choice.Months, language), FontWeight = FontWeights.SemiBold, FontSize = 15 };
-            content.Children.Add(months);
+            var length = new TextBlock { Text = choice.LengthText(language), FontWeight = FontWeights.SemiBold, FontSize = 15 };
+            content.Children.Add(length);
             content.Children.Add(new MoneyText { Amount = choice.Price, FontSize = 14, Margin = new Thickness(0, 4, 0, 0) });
             content.Children.Add(new SypText { Amount = choice.Price, FontSize = 12, Margin = new Thickness(0, 2, 0, 0) });
             var button = new RadioButton { Content = content, Margin = new Thickness(0, 0, 8, 8), Tag = choice };
@@ -191,7 +191,7 @@ internal sealed class PeriodChoiceView : UserControl
 
         Content = root;
         ShowDates(null);
-        if (buttons.FirstOrDefault(b => b.Tag is PeriodChoice c && c.Months == preselectMonths) is { } preselected)
+        if (buttons.FirstOrDefault(b => b.Tag is PeriodChoice c && c.Length == preselect) is { } preselected)
         {
             preselected.IsChecked = true;
         }
@@ -240,7 +240,7 @@ internal sealed class PeriodChoiceView : UserControl
             return;
         }
 
-        var preview = RenewPreview.For(currentEnd, today, choice.Months);
+        var preview = RenewPreview.For(currentEnd, today, choice.Kind, choice.Length);
         startText.Text = DateText.ShortDate(preview.Start, language);
         endText.Text = DateText.ShortDate(preview.End, language);
         startNote.Text = (preview.ContinuesCurrent ? ReceptionText.StartsAfterCurrent : ReceptionText.StartsToday).For(language);
@@ -260,8 +260,18 @@ internal sealed class PeriodChoiceView : UserControl
     }
 }
 
-/// <summary>One choice of <see cref="PeriodChoiceView"/>: months, price and the plan (null for the private training service).</summary>
-internal sealed record PeriodChoice(int Months, decimal Price, int? PlanId);
+/// <summary>
+/// One choice of <see cref="PeriodChoiceView"/>: a plan (<see cref="PlanId"/>) with its length in days (v0.8), or the
+/// private training service (no plan) in months; and the price.
+/// </summary>
+internal sealed record PeriodChoice(int Length, decimal Price, int? PlanId)
+{
+    public SubscriptionKind Kind => PlanId is null ? SubscriptionKind.PrivateTraining : SubscriptionKind.Membership;
+
+    /// <summary>"30 days" / "30 يومًا" for a plan, "3 months" / "3 أشهر" for the service.</summary>
+    public string LengthText(AppLanguage language) =>
+        Kind == SubscriptionKind.PrivateTraining ? PlanLengthText.Months(Length, language) : PlanLengthText.Days(Length, language);
+}
 
 /// <summary>The phone input with +963 in front (always left-to-right) and the stored form under it.</summary>
 internal sealed class PhoneInput : UserControl

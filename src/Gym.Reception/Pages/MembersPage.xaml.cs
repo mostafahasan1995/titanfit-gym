@@ -483,14 +483,16 @@ public partial class MembersPage : PageView
             .OrderByDescending(p => p.CreatedAt)
             .Select(p => new PaymentRow(
                 (p.Kind == SubscriptionKind.Membership ? ReceptionText.KindMembership : ReceptionText.KindPrivate).For(language),
-                BidiText.FixNumbers(ReceptionFormat.Months(p.Months, language), language),
+                BidiText.FixNumbers(PlanLengthText.Of(p, language), language),
                 BidiText.FixNumbers(ReceptionText.PeriodFrom.Format(language, DateText.ShortDate(p.StartDate, language)), language),
                 BidiText.FixNumbers(ReceptionText.PeriodTo.Format(language, DateText.ShortDate(p.EndDate, language)), language),
                 p.PricePaid,
                 PaymentDue.PaidLine(p.Currency, p.PaidAmount, language, p.PriceCurrency),
                 PaymentDue.PaidDetail(p.Currency, p.PaidAmount, p.ExchangeRate, language),
-                p.PriceCurrency))
+                p.PriceCurrency,
+                p.Id))
             .ToList();
+        ReceiptButton.IsEnabled = payments.Count > 0;
         CheckInsGrid.ItemsSource = visits
             .Select(c => new VisitRow(
                 BidiText.FixNumbers(DateText.ShortDate(DateOnly.FromDateTime(c.At.ToLocalTime()), language), language),
@@ -527,6 +529,30 @@ public partial class MembersPage : PageView
     }
 
     // Actions
+
+    // v0.8: the receipt of the selected payment (or the newest), as it prints: in Syrian pounds.
+    private async void OnReceiptClick(object sender, RoutedEventArgs e) => await RunAsync(ShowReceiptAsync).ConfigureAwait(true);
+
+    private async Task ShowReceiptAsync(MemberDto m)
+    {
+        if (PaymentReceipt.Pick(payments, (PaymentsGrid.SelectedItem as PaymentRow)?.Id) is not { } payment)
+        {
+            Context.Ui.Toast(ReceptionReceiptText.NoPayments, ToastKind.Info);
+            return;
+        }
+
+        await ReceptionDialogs.ShowReceiptAsync(Context, m, payment).ConfigureAwait(true);
+    }
+
+    /// <summary>Smoke screenshots (v0.8): the receipt of an active member's newest payment, as it prints (pounds only).</summary>
+    internal async Task ShowReceiptSampleAsync()
+    {
+        await SelectSampleAsync(SubscriptionStatus.Active).ConfigureAwait(true);
+        if (member is { } m)
+        {
+            _ = ShowReceiptAsync(m);
+        }
+    }
 
     private async void OnRenewClick(object sender, RoutedEventArgs e) => await RunAsync(async m =>
     {
@@ -937,7 +963,7 @@ public partial class MembersPage : PageView
     /// in pounds also the pounds paid (the rate in the tooltip).
     /// </summary>
     public sealed record PaymentRow(
-        string What, string Months, string From, string To, decimal Paid, string PaidInSyp, string? PaidDetail, Currency PaidCurrency = Currency.Usd)
+        string What, string Months, string From, string To, decimal Paid, string PaidInSyp, string? PaidDetail, Currency PaidCurrency = Currency.Usd, int Id = 0)
     {
         public Visibility PaidInSypVisibility => PaidInSyp.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }

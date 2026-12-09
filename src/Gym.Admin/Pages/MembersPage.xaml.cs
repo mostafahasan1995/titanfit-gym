@@ -404,7 +404,7 @@ public partial class MembersPage : PageView
 
         // Each payment in the currency it was recorded in (dollars, or pounds once the gym works in pounds).
         PaymentList.ItemsSource = d.Payments.OrderByDescending(p => p.CreatedAt).Select(p => new PaymentRow(
-            (p.Kind == SubscriptionKind.PrivateTraining ? MembersText.PrivateServiceOf : MembersText.MembershipOf).Format(language, AdminText.Months(p.Months, language)),
+            (p.Kind == SubscriptionKind.PrivateTraining ? MembersText.PrivateServiceOf : MembersText.MembershipOf).Format(language, PlanLengthText.Of(p, language)),
             MembersText.PeriodText.Format(language, DateText.ShortDate(p.StartDate, language), DateText.ShortDate(p.EndDate, language)),
             MembersText.PaidBy.Format(language, DateText.DateAndTime(p.CreatedAt, language), p.CreatedBy),
             p.PricePaid,

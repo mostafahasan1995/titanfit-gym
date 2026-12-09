@@ -92,6 +92,9 @@ internal static class AdminApp
             new("reset-data-wrong-password", ResetDataPage.Id, view => ((ResetDataPage)view).WrongPasswordForSmokeAsync()),
             new("reset-data-done", ResetDataPage.Id, view => ((ResetDataPage)view).DoneForSmokeAsync()),
 
+            // v0.8 part 2: plans in days, the Add plan dialog with a 7-day plan typed in.
+            new("plans-add-days", "plans", view => Open(((PlansPage)view).AddForSmoke)),
+
             // From here on the sample's exchange rate changes (the banner stays for the shots after them).
             new("settings-rate-none", "settings", view => ((SettingsPage)view).ShowRateStateForSmokeAsync(ExchangeRateState.None)),
             new("settings-rate-stale", "settings", view => ((SettingsPage)view).ShowRateStateForSmokeAsync(ExchangeRateState.Stale)),

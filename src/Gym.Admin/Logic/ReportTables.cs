@@ -55,7 +55,7 @@ public static class ReportTables
         var byPlan = new ReportTable(
             ReportsText.ByPlan.For(language),
             [new(ReportsText.ColumnPlan.For(language), ReportColumnKind.Text), new(count, ReportColumnKind.Number), new(total, ReportColumnKind.Money)],
-            report.ByPlan.Select(p => Row(TextCell(PlanName(p.Kind, p.Months, language)), NumberCell(p.Count), MoneyCell(p.Total, currency, language))).ToList());
+            report.ByPlan.Select(p => Row(TextCell(PlanName(p, language)), NumberCell(p.Count), MoneyCell(p.Total, currency, language))).ToList());
         var byStaff = new ReportTable(
             ReportsText.ByStaff.For(language),
             [new(ReportsText.ColumnStaff.For(language), ReportColumnKind.Text), new(count, ReportColumnKind.Number), new(total, ReportColumnKind.Money)],
@@ -148,12 +148,17 @@ public static class ReportTables
             [byItem, byDay, byCashier, .. CurrencyTable(report.Paid, ReportsText.ColumnSales, currency, language)]);
     }
 
-    /// <summary>"Membership · 3 months" / "اشتراك · 3 أشهر".</summary>
-    public static string PlanName(SubscriptionKind kind, int months, AppLanguage language) =>
-        ReportsText.PlanName.Format(
+    /// <summary>"Membership · 30 days" / "اشتراك · 30 يومًا"; the private training service in months ("… · 3 months").</summary>
+    public static string PlanName(SubscriptionReportRow row, AppLanguage language)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        var training = row.Kind == SubscriptionKind.PrivateTraining;
+        return ReportsText.PlanName.Format(
             language,
-            (kind == SubscriptionKind.PrivateTraining ? ReportsText.KindPrivateTraining : ReportsText.KindMembership).For(language),
-            AdminText.Months(months, language));
+            (training ? ReportsText.KindPrivateTraining : ReportsText.KindMembership).For(language),
+            training ? PlanLengthText.Months(row.Months, language)
+            : PlanLengthText.Days(row.Days > 0 ? row.Days : SubscriptionRules.DaysForMonths(Math.Max(1, row.Months)), language));
+    }
 
     /// <summary>"1 Nov 2026 to 27 Nov 2026" / "من 1 تشرين الثاني 2026 إلى 27 تشرين الثاني 2026" (one day: just the date).</summary>
     public static string RangeText(DateOnly from, DateOnly to, AppLanguage language) => from == to

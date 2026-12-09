@@ -69,7 +69,7 @@ public sealed class RulesTests
     public void Default_plans_match_the_sample_prices()
     {
         Assert.Equal(
-            new[] { (1, 20m), (3, 55m), (6, 100m), (12, 180m) },
-            Plan.Defaults().Select(p => (p.Months, p.Price)));
+            new[] { (30, 20m), (90, 55m), (180, 100m), (365, 180m) },
+            Plan.Defaults().Select(p => (p.Days, p.Price)));
     }
 }

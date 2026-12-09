@@ -21,7 +21,7 @@ public sealed class MemberQueryTests(PostgresFixture fx) : IClassFixture<Postgre
                 var end = Today.AddDays(days);
                 db.Subscriptions.Add(new Subscription
                 {
-                    MemberId = member.Id, Months = 1, StartDate = end.AddMonths(-1), EndDate = end, CreatedById = staffId, CreatedAt = DateTime.UtcNow,
+                    MemberId = member.Id, Days = 30, StartDate = end.AddDays(-29), EndDate = end, CreatedById = staffId, CreatedAt = DateTime.UtcNow,
                 });
             }
 
@@ -50,8 +50,8 @@ public sealed class MemberQueryTests(PostgresFixture fx) : IClassFixture<Postgre
         {
             db.Members.Add(member);
             db.Subscriptions.AddRange(
-                new Subscription { MemberId = member.Id, Months = 1, StartDate = Today.AddDays(-70), EndDate = Today.AddDays(-40), CreatedById = staffId, CreatedAt = DateTime.UtcNow },
-                new Subscription { MemberId = member.Id, Months = 1, StartDate = Today.AddDays(-5), EndDate = Today.AddDays(25), CreatedById = staffId, CreatedAt = DateTime.UtcNow },
+                new Subscription { MemberId = member.Id, Days = 31, StartDate = Today.AddDays(-70), EndDate = Today.AddDays(-40), CreatedById = staffId, CreatedAt = DateTime.UtcNow },
+                new Subscription { MemberId = member.Id, Days = 31, StartDate = Today.AddDays(-5), EndDate = Today.AddDays(25), CreatedById = staffId, CreatedAt = DateTime.UtcNow },
                 new Subscription { MemberId = member.Id, Kind = SubscriptionKind.PrivateTraining, Months = 1, StartDate = Today.AddDays(-40), EndDate = Today.AddDays(-10), CreatedById = staffId, CreatedAt = DateTime.UtcNow });
             await db.SaveChangesAsync();
         }
@@ -105,7 +105,7 @@ public sealed class MemberQueryTests(PostgresFixture fx) : IClassFixture<Postgre
         Guid memberId;
         await using (var db = fx.CreateContext())
         {
-            planId = (await db.Plans.SingleAsync(p => p.Months == 1)).Id;
+            planId = (await db.Plans.SingleAsync(p => p.Days == 30)).Id;
             memberId = (await fx.Members(db).CreateAsync(new CreateMemberRequest("Renew", "Twice", PlanId: planId), staffId)).Id;
         }
 

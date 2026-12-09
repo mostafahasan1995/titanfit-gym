@@ -99,7 +99,7 @@ public sealed class InputCurrencyTests(ApiFactory fx) : IClassFixture<ApiFactory
         Assert.Equal((Currency.Syp, before.PrivateTrainingMonthlyFee * 11_500m), (result.Settings.InputCurrency, result.Settings.PrivateTrainingMonthlyFee));
         var plans = await admin.GetPlansAsync(includeInactive: true);
         Assert.All(plans, p => Assert.Equal(Currency.Syp, p.PriceCurrency));
-        Assert.Equal(new[] { 230_000m, 632_500m, 1_150_000m, 2_070_000m }, plans.OrderBy(p => p.Months).Select(p => p.Price));
+        Assert.Equal(new[] { 230_000m, 632_500m, 1_150_000m, 2_070_000m }, plans.OrderBy(p => p.Days).Select(p => p.Price));
         var shake = await admin.GetProductAsync(story.ProductId);
         Assert.Equal((14_375m, Currency.Syp), (shake.Price, shake.PriceCurrency));
         var status = await story.Cashier!.GetExchangeRateAsync();
@@ -183,7 +183,7 @@ public sealed class InputCurrencyTests(ApiFactory fx) : IClassFixture<ApiFactory
 
         var result = await admin.ChangeInputCurrencyAsync(new ChangeCurrencyRequest(Currency.Usd, 12_000m));
         Assert.Equal((Currency.Usd, 12_000m, 25m), (result.Settings.InputCurrency, result.Change.SypPerUsd, result.Settings.PrivateTrainingMonthlyFee));
-        Assert.Equal(19.17m, (await admin.GetPlansAsync()).Single(p => p.Months == 1).Price); // 230,000 ÷ 12,000
+        Assert.Equal(19.17m, (await admin.GetPlansAsync()).Single(p => p.Days == 30).Price); // 230,000 ÷ 12,000
         Assert.Equal(1.20m, (await admin.GetProductAsync(story.ProductId)).Price); // 14,375 ÷ 12,000
         var status = await admin.GetExchangeRateAsync();
         Assert.Equal((Currency.Usd, ExchangeRateState.Today, 12_000m, false), (status.InputCurrency, status.State, status.Rate!.SypPerUsd, status.Rate.Kept));

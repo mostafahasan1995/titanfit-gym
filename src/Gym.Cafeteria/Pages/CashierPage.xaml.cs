@@ -738,7 +738,7 @@ public partial class CashierPage : PageView
 
         try
         {
-            printer.Print(ReceiptLayout.ForSale(receipt, Context.Language, MethodName(receipt)), Context.Station.PrinterName);
+            printer.Print(ReceiptLayout.ForSale(receipt, Context.Language, MethodName(receipt), ExchangeRates.Current.RoundingStep), Context.Station.PrinterName);
             printStatus = CafeteriaText.ReceiptPrinted;
             printError = null;
         }

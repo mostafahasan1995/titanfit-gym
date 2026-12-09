@@ -2,13 +2,12 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
-using Gym.UI;
 
-namespace Gym.Cafeteria.Receipts;
+namespace Gym.UI;
 
 /// <summary>
-/// Draws a <see cref="ReceiptLayout"/> as black text on white paper, the same for the on-screen preview and for
-/// printing (<see cref="WindowsReceiptPrinter"/>). Width in device-independent pixels (1/96 inch):
+/// Draws a receipt (<see cref="IReceiptSlip"/>: the Cafeteria's sale receipt and shift report, the Reception's payment
+/// receipt) as black text on white paper, the same for the on-screen preview and for printing. Width in device-independent pixels (1/96 inch):
 /// 80 mm paper = <see cref="PaperWidth"/>, its printable area about 72 mm = <see cref="PrintWidth"/>.
 /// Arabic receipts flow right to left; data without Arabic letters (station, codes) stays left to right.
 /// </summary>
@@ -24,7 +23,7 @@ public static class ReceiptView
     private static readonly Brush SoftInk = Freeze(new SolidColorBrush(Color.FromRgb(0x3A, 0x3A, 0x3A)));
 
     /// <summary>The receipt as one element <paramref name="width"/> wide (white background, its own fonts).</summary>
-    public static Border Create(ReceiptLayout layout, double width = PrintWidth)
+    public static Border Create(IReceiptSlip layout, double width = PrintWidth)
     {
         ArgumentNullException.ThrowIfNull(layout);
         var body = FindFont("Font.Body", "Segoe UI");

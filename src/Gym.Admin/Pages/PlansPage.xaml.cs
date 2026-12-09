@@ -25,11 +25,14 @@ public static class PlansText
 
     public static LocalText Price { get; } = new("Price", "السعر");
 
-    public static LocalText PerMonth { get; } = new("Per month", "شهريًا");
+    public static LocalText PerDay { get; } = new("Per day", "لليوم");
 
     public static LocalText Status { get; } = new("Status", "الحالة");
 
-    public static LocalText MonthsLabel { get; } = new("Months", "عدد الأشهر");
+    public static LocalText DaysLabel { get; } = new("Days", "عدد الأيام");
+
+    public static LocalText DaysHint { get; } = new(
+        "Any whole number of days, e.g. 1, 7, 15, 30, 90 or 365.", "أي عدد صحيح من الأيام، مثل 1 أو 7 أو 15 أو 30 أو 90 أو 365.");
 
     public static LocalText ActiveLabel { get; } = new("Active (reception can sell it)", "فعّالة (يمكن للاستقبال بيعها)");
 
@@ -47,6 +50,10 @@ public static class PlansText
         "An inactive plan is hidden at reception but stays in the history.",
         "الخطة غير الفعّالة تختفي من الاستقبال لكنها تبقى في السجل.");
 
+    public static LocalText HowDays { get; } = new(
+        "A plan of N days is valid from its first day through day N: 30 days from 1 March end on 30 March; a 1-day plan is valid that day only.",
+        "خطة من N يومًا صالحة من يومها الأول حتى اليوم N: خطة 30 يومًا تبدأ في 1 آذار تنتهي في 30 آذار، وخطة اليوم الواحد صالحة في ذلك اليوم فقط.");
+
     public static LocalText HowRenewal { get; } = new(
         "An early renewal starts the day after the current end date, so no paid day is lost.",
         "التجديد المبكر يبدأ في اليوم التالي لتاريخ الانتهاء الحالي، فلا يضيع أي يوم مدفوع.");
@@ -56,10 +63,12 @@ public static class PlansText
     public static LocalText PrivateFeeHint { get; } = new("Change it on the Settings page.", "يمكن تغييره من صفحة الإعدادات.");
 }
 
-/// <summary>Plans and prices: list, add, edit (months, price, active).</summary>
+/// <summary>Plans and prices: list, add, edit (days, price, active).</summary>
 public partial class PlansPage : PageView
 {
     private IReadOnlyList<PlanDto> plans = [];
+    private System.Windows.Controls.TextBox? editDays;
+    private System.Windows.Controls.TextBox? editPrice;
 
     public PlansPage(PageContext context)
         : base(context)
@@ -83,12 +92,12 @@ public partial class PlansPage : PageView
         var language = Context.Language;
         CountText.Text = PlansText.PlanCount.Format(language, plans.Count(p => p.IsActive), plans.Count(p => !p.IsActive));
         PlansGrid.ItemsSource = plans
-            .OrderByDescending(p => p.IsActive).ThenBy(p => p.Months).ThenBy(p => p.Price)
+            .OrderByDescending(p => p.IsActive).ThenBy(p => p.Days).ThenBy(p => p.Price)
             .Select(p => new PlanRow(
                 p,
-                AdminText.Months(p.Months, language),
+                PlanLengthText.Days(p.Days, language),
                 p.Price,
-                p.Months > 0 ? Gym.Domain.CurrencyRules.Round(p.Price / p.Months, p.PriceCurrency) : p.Price,
+                p.Days > 0 ? Gym.Domain.CurrencyRules.Round(p.Price / p.Days, p.PriceCurrency) : p.Price,
                 (p.IsActive ? AdminText.Active : AdminText.Inactive).For(language),
                 p.IsActive ? PillTone.Good : PillTone.Neutral))
             .ToList();
@@ -97,11 +106,14 @@ public partial class PlansPage : PageView
     private async Task EditAsync(PlanDto? plan)
     {
         var language = Context.Language;
-        var months = Forms.Text(PlansText.MonthsLabel, plan?.Months.ToString(CultureInfo.InvariantCulture), leftToRight: true, maxLength: 3);
+        var days = Forms.Text(PlansText.DaysLabel, plan?.Days.ToString(CultureInfo.InvariantCulture), leftToRight: true, maxLength: 4);
         var currency = ExchangeRates.Current.InputCurrency;
         var price = Forms.Text(AdminText.PriceLabel(currency), plan is null ? null : Money.FormatAmount(plan.PriceCurrency, plan.Price), leftToRight: true, maxLength: 15);
         var active = Forms.Check(PlansText.ActiveLabel, plan?.IsActive ?? true);
-        var content = Forms.Stack(Forms.Columns(months.Field, price.Field), active, Forms.Note(PlansText.SaveNote.For(language)));
+        var content = Forms.Stack(
+            Forms.Columns(days.Field, price.Field), Forms.Note(PlansText.DaysHint.For(language)), active, Forms.Note(PlansText.SaveNote.For(language)));
+        editDays = days.Box;
+        editPrice = price.Box;
 
         await Context.Ui.ShowDialogAsync(new DialogRequest
         {
@@ -110,16 +122,16 @@ public partial class PlansPage : PageView
             PrimaryText = CommonText.Save,
             OnPrimary = async () =>
             {
-                var (monthValue, monthError) = FormChecks.WholeNumber(months.Box.Text, 1, 120);
+                var (dayValue, dayError) = FormChecks.WholeNumber(days.Box.Text, 1, Gym.Domain.SubscriptionRules.MaxPlanDays);
                 var (priceValue, priceError) = FormChecks.Amount(price.Box.Text, currency);
-                months.Field.Error = monthError?.For(language);
+                days.Field.Error = dayError?.For(language);
                 price.Field.Error = priceError?.For(language);
-                if (monthValue is not { } m || priceValue is not { } p)
+                if (dayValue is not { } d || priceValue is not { } p)
                 {
                     return false;
                 }
 
-                var request = new SavePlanRequest(m, p, active.IsChecked == true);
+                var request = new SavePlanRequest(d, p, active.IsChecked == true);
                 try
                 {
                     _ = plan is null
@@ -157,6 +169,14 @@ public partial class PlansPage : PageView
         }
     }
 
+    /// <summary>Smoke screenshots: the Add plan dialog with a 7-day plan typed in.</summary>
+    internal void AddForSmoke()
+    {
+        _ = EditAsync(null);
+        editDays?.SetCurrentValue(System.Windows.Controls.TextBox.TextProperty, "7");
+        editPrice?.SetCurrentValue(System.Windows.Controls.TextBox.TextProperty, "12");
+    }
+
     /// <summary>A row of the plans list.</summary>
-    public sealed record PlanRow(PlanDto Plan, string Name, decimal Price, decimal PerMonth, string StatusText, PillTone Tone);
+    public sealed record PlanRow(PlanDto Plan, string Name, decimal Price, decimal PerDay, string StatusText, PillTone Tone);
 }

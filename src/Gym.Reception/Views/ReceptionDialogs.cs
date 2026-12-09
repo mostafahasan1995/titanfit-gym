@@ -17,6 +17,9 @@ internal static class ReceptionDialogs
     /// <summary>Months offered for the private training service.</summary>
     public static readonly int[] PrivateServiceMonths = [1, 3, 6, 12];
 
+    /// <summary>The plan chosen first when it exists (v0.8: plans in days; 30 days was the 1-month plan).</summary>
+    public const int DefaultPlanDays = 30;
+
     public static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
 
     /// <summary>
@@ -42,13 +45,13 @@ internal static class ReceptionDialogs
         var language = context.Language;
         var plans = await context.Api.GetPlansAsync().ConfigureAwait(true);
         var methods = await OfferedMethodsAsync(context).ConfigureAwait(true);
-        var choices = plans.Select(p => new PeriodChoice(p.Months, p.Price, p.Id)).ToList();
+        var choices = plans.Select(p => new PeriodChoice(p.Days, p.Price, p.Id)).ToList();
         var person = Parts.Person(
             member.FullName,
             Parts.IdLine(member.MemberNoText, member.Phone, language),
             photo,
             CurrentLine(member.Membership, language));
-        var view = new PeriodChoiceView(person, ReceptionText.Duration, choices, member.Membership?.EndDate, Today, preselectMonths: 1, currency: currency, methods: methods);
+        var view = new PeriodChoiceView(person, ReceptionText.Duration, choices, member.Membership?.EndDate, Today, preselect: DefaultPlanDays, currency: currency, methods: methods);
         SubscriptionDto? renewed = null;
         await context.Ui.ShowDialogAsync(new DialogRequest
         {
@@ -124,7 +127,7 @@ internal static class ReceptionDialogs
         var methods = await OfferedMethodsAsync(context).ConfigureAwait(true);
         var choices = PrivateServiceMonths.Select(m => new PeriodChoice(m, PrivateTrainingRules.CalculatePrice(m, fee), null)).ToList();
         var person = Parts.Person(name, Parts.IdLine(memberNoText, phone, language), photo, ServiceLine(service, language));
-        var view = new PeriodChoiceView(person, ReceptionText.PrivateServiceDuration, choices, service?.EndDate, Today, preselectMonths: 1, currency: currency, methods: methods);
+        var view = new PeriodChoiceView(person, ReceptionText.PrivateServiceDuration, choices, service?.EndDate, Today, preselect: 1, currency: currency, methods: methods);
         SubscriptionDto? paid = null;
         await context.Ui.ShowDialogAsync(new DialogRequest
         {
@@ -141,7 +144,7 @@ internal static class ReceptionDialogs
                     return false;
                 }
 
-                paid = await context.Api.AddPrivateServiceAsync(trainerId, choice.Months, view.Payment).ConfigureAwait(true);
+                paid = await context.Api.AddPrivateServiceAsync(trainerId, choice.Length, view.Payment).ConfigureAwait(true);
                 return true;
             }),
         }).ConfigureAwait(true);
@@ -152,6 +155,94 @@ internal static class ReceptionDialogs
         }
 
         return paid;
+    }
+
+    /// <summary>
+    /// v0.8: the receipt of a membership or private training payment as it prints (Syrian pounds only,
+    /// <see cref="PaymentReceipt"/>), with Print (the Windows print dialog: the reception PCs have no receipt printer
+    /// setting). Sample mode prints nothing.
+    /// </summary>
+    public static async Task ShowReceiptAsync(PageContext context, MemberDto member, SubscriptionDto payment)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(member);
+        ArgumentNullException.ThrowIfNull(payment);
+        var language = context.Language;
+        string? method = null;
+        if (payment.PaymentMethodId is not null)
+        {
+            try
+            {
+                method = PaymentMethods.NameOf(payment.PaymentMethodId, await context.Api.GetPaymentMethodsAsync(includeInactive: true).ConfigureAwait(true), language);
+            }
+            catch (Exception ex) when (ex is GymApiException or System.Net.Http.HttpRequestException or TaskCanceledException)
+            {
+                method = null;
+            }
+        }
+
+        var slip = PaymentReceipt.For(payment, member.FullName, member.MemberNoText, language, ExchangeRates.Current.RoundingStep, method);
+        var paper = ReceiptView.Create(slip, ReceiptView.PaperWidth);
+        paper.HorizontalAlignment = HorizontalAlignment.Center;
+        paper.VerticalAlignment = VerticalAlignment.Top;
+        var frame = new Border
+        {
+            CornerRadius = new CornerRadius(14),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(12, 16, 12, 16),
+            Child = paper,
+        };
+        frame.SetResourceReference(Border.BackgroundProperty, "Brush.Background");
+        frame.SetResourceReference(Border.BorderBrushProperty, "Brush.Line");
+        await context.Ui.ShowDialogAsync(new DialogRequest
+        {
+            Title = ReceptionReceiptText.DialogTitle,
+            Message = ReceptionReceiptText.DialogText,
+            Content = frame,
+            PrimaryText = ReceptionReceiptText.Print,
+            SecondaryText = CommonText.Close,
+            Width = 460,
+            OnPrimary = () => Task.FromResult(PrintReceipt(context, slip)),
+        }).ConfigureAwait(true);
+    }
+
+    /// <summary>Prints a receipt through the Windows print dialog (72 mm wide, at the top of the page). True when done.</summary>
+    private static bool PrintReceipt(PageContext context, ReceiptSlip slip)
+    {
+        if (context.IsSample)
+        {
+            context.Ui.Toast(ReceptionReceiptText.SampleNotPrinted, ToastKind.Warning);
+            return true;
+        }
+
+        var dialog = new PrintDialog();
+        if (dialog.ShowDialog() != true)
+        {
+            return false;
+        }
+
+        try
+        {
+            var width = dialog.PrintableAreaWidth > 0 ? dialog.PrintableAreaWidth : ReceiptView.PaperWidth;
+            var receipt = ReceiptView.Create(slip, Math.Min(width, ReceiptView.PrintWidth));
+            receipt.HorizontalAlignment = HorizontalAlignment.Center;
+            receipt.VerticalAlignment = VerticalAlignment.Top;
+            var page = new Border { Width = width, Background = Brushes.White, Child = receipt };
+            page.Measure(new Size(width, double.PositiveInfinity));
+            var height = Math.Max(page.DesiredSize.Height, 1);
+            page.Arrange(new Rect(0, 0, width, height));
+            page.UpdateLayout();
+            dialog.PrintVisual(page, "TITANFIT " + ReceptionReceiptText.DialogTitle.For(slip.Language));
+            context.Ui.Toast(ReceptionReceiptText.Printed);
+            return true;
+        }
+#pragma warning disable CA1031 // Any printer problem is shown to the staff instead of closing the app.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            context.Ui.Toast(ReceptionText.PrintFailed.Format(context.Language, ex.Message), ToastKind.Error);
+            return false;
+        }
     }
 
     /// <summary>Shows the member QR again (copy, save, print) and can issue a new one. True when a new QR was issued.</summary>

@@ -161,11 +161,20 @@ internal static class TestData
 {
     public static readonly byte[] TinyJpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0xFF, 0xD9];
 
+    /// <summary>
+    /// The default plan that was sold as <paramref name="months"/> months before v0.8, now in days (1 / 3 / 6 / 12 months =
+    /// 30 / 90 / 180 / 365 days, <see cref="SubscriptionRules.DaysForMonths"/>).
+    /// </summary>
     public static async Task<int> PlanIdAsync(this GymApiClient client, int months) =>
-        (await client.GetPlansAsync()).First(p => p.Months == months).Id;
+        await client.PlanIdByDaysAsync(SubscriptionRules.DaysForMonths(months));
+
+    /// <summary>The first active plan of <paramref name="days"/> days.</summary>
+    public static async Task<int> PlanIdByDaysAsync(this GymApiClient client, int days) =>
+        (await client.GetPlansAsync()).First(p => p.Days == days).Id;
 
     public static string NationalNo() => "0" + Random.Shared.NextInt64(1_000_000_000, 9_999_999_999);
 
+    /// <param name="planMonths">The default plan of that many months before v0.8 (now 30 / 90 / 180 / 365 days).</param>
     public static async Task<MemberDto> NewMemberAsync(
         this GymApiClient client, int? planMonths = 1, MemberType type = MemberType.Regular, string firstName = "Sami", string lastName = "Haddad")
     {

@@ -182,8 +182,8 @@ public sealed class RepeatCheckInServiceTests : IDisposable
         {
             MemberId = memberId,
             Kind = SubscriptionKind.Membership,
-            Months = 1,
-            StartDate = end.AddMonths(-1),
+            Days = 30,
+            StartDate = end.AddDays(-29),
             EndDate = end,
             PricePaid = 20m,
             PaidAmount = 20m,

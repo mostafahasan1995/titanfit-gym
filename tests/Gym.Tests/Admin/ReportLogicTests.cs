@@ -118,8 +118,8 @@ public sealed class ReportLogicTests
             4,
             270m,
             [
-                new SubscriptionReportRow(SubscriptionKind.Membership, 1, 2, 40m),
-                new SubscriptionReportRow(SubscriptionKind.Membership, 12, 1, 180m),
+                new SubscriptionReportRow(SubscriptionKind.Membership, 0, 2, 40m, Days: 30),
+                new SubscriptionReportRow(SubscriptionKind.Membership, 0, 1, 180m, Days: 365),
                 new SubscriptionReportRow(SubscriptionKind.PrivateTraining, 2, 1, 50m),
             ],
             [new DayAmount(from, 3, 220m), new DayAmount(from.AddDays(1), 1, 50m)],
@@ -133,7 +133,7 @@ public sealed class ReportLogicTests
         Assert.Equal("$270.00", en.Totals[1].Display);
         Assert.Equal("2,070,000 SYP", en.Totals[4].Display);
         Assert.Equal(4, en.Tables.Count);
-        Assert.Equal(new[] { "Membership · 1 month", "Membership · 12 months", "Private training · 2 months" }, en.Tables[1].Rows.Select(r => r[0].Display));
+        Assert.Equal(new[] { "Membership · 30 days", "Membership · 365 days", "Private training · 2 months" }, en.Tables[1].Rows.Select(r => r[0].Display));
         Assert.Equal("2026-11-01", en.Tables[0].Rows[0][0].Raw);
         Assert.Equal("220.00", en.Tables[0].Rows[0][2].Raw);
 
@@ -145,7 +145,9 @@ public sealed class ReportLogicTests
         Assert.Equal(new[] { "Syrian pounds", "1", "2070000", "180.00" }, byCurrency.Rows[1].Select(c => c.Raw));
 
         var ar = ReportTables.Subscriptions(report, AppLanguage.Arabic);
-        Assert.Equal("اشتراك · 12 شهرًا", ar.Tables[1].Rows[1][0].Display);
+        Assert.Equal("اشتراك · 30 يومًا", ar.Tables[1].Rows[0][0].Display);
+        Assert.Equal("اشتراك · 365 يومًا", ar.Tables[1].Rows[1][0].Display);
+        Assert.Equal("تدريب خاص · شهران", ar.Tables[1].Rows[2][0].Display);
         Assert.Equal("270.00", ar.Totals[1].Raw);
         Assert.Equal("2,070,000 ل.س", ar.Totals[4].Display);
         var csv = CsvExport.Build(ar, AppLanguage.Arabic);

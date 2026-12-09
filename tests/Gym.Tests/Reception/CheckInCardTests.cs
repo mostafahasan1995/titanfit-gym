@@ -192,28 +192,65 @@ public sealed class CheckInCardTests
         Assert.Equal(arabic, ReceptionFormat.Months(months, AppLanguage.Arabic));
     }
 
+    [Theory]
+    [InlineData(1, "1 day", "يوم واحد")]
+    [InlineData(2, "2 days", "يومان")]
+    [InlineData(7, "7 days", "7 أيام")]
+    [InlineData(10, "10 days", "10 أيام")]
+    [InlineData(15, "15 days", "15 يومًا")]
+    [InlineData(30, "30 days", "30 يومًا")]
+    [InlineData(90, "90 days", "90 يومًا")]
+    [InlineData(100, "100 days", "100 يوم")]
+    [InlineData(103, "103 days", "103 أيام")]
+    [InlineData(180, "180 days", "180 يومًا")]
+    [InlineData(365, "365 days", "365 يومًا")]
+    [InlineData(3650, "3,650 days", "3,650 يومًا")]
+    public void Plan_days_are_counted_correctly(int days, string english, string arabic)
+    {
+        Assert.Equal(english, PlanLengthText.Days(days, AppLanguage.English));
+        Assert.Equal(arabic, PlanLengthText.Days(days, AppLanguage.Arabic));
+    }
+
+    [Fact]
+    public void A_payment_shows_a_membership_in_days_and_the_private_service_in_months()
+    {
+        var membership = new SubscriptionDto(1, Guid.NewGuid(), SubscriptionKind.Membership, 1, 0, D("2026-12-09"), D("2026-12-15"), 12m, 2, "Sara", DateTime.UtcNow, Days: 7);
+        var beforeV08 = membership with { Months = 3, Days = 0 };
+        var service = membership with { Kind = SubscriptionKind.PrivateTraining, PlanId = null, Months = 3, Days = 0 };
+
+        Assert.Equal("7 days", PlanLengthText.Of(membership, AppLanguage.English));
+        Assert.Equal("7 أيام", PlanLengthText.Of(membership, AppLanguage.Arabic));
+        Assert.Equal("90 days", PlanLengthText.Of(beforeV08, AppLanguage.English)); // its months in days
+        Assert.Equal("3 أشهر", PlanLengthText.Of(service, AppLanguage.Arabic));
+    }
+
     [Fact]
     public void Early_renewal_starts_the_day_after_the_current_end()
     {
-        // PLAN example: 1 month bought on 26 Nov is valid up to 26 Dec; renewed on 20 Dec for 1 month: 27 Dec to 27 Jan.
-        var preview = RenewPreview.For(D("2026-12-26"), D("2026-12-20"), 1);
+        // PLAN example: 30 days bought on 26 Nov are valid up to 25 Dec; renewed on 20 Dec for 30 days: 26 Dec to 24 Jan.
+        var preview = RenewPreview.For(D("2026-12-25"), D("2026-12-20"), 30);
 
-        Assert.Equal(new PeriodPreview(D("2026-12-27"), D("2027-01-27"), ContinuesCurrent: true), preview);
+        Assert.Equal(new PeriodPreview(D("2026-12-26"), D("2027-01-24"), ContinuesCurrent: true), preview);
     }
 
     [Fact]
     public void Renewal_after_expiry_or_a_first_payment_starts_today()
     {
-        Assert.Equal(new PeriodPreview(D("2027-01-05"), D("2027-02-05"), false), RenewPreview.For(D("2026-12-26"), D("2027-01-05"), 1));
-        Assert.Equal(new PeriodPreview(D("2026-11-27"), D("2027-02-27"), false), RenewPreview.For(null, D("2026-11-27"), 3));
+        Assert.Equal(new PeriodPreview(D("2027-01-05"), D("2027-02-03"), false), RenewPreview.For(D("2026-12-25"), D("2027-01-05"), 30));
+        Assert.Equal(new PeriodPreview(D("2026-11-27"), D("2027-02-24"), false), RenewPreview.For(null, D("2026-11-27"), 90));
+        Assert.Equal(new PeriodPreview(D("2026-11-27"), D("2026-11-27"), false), RenewPreview.For(null, D("2026-11-27"), 1)); // today only
     }
 
     [Fact]
     public void Renewal_on_the_last_day_and_month_ends_follow_the_server_rules()
     {
-        Assert.Equal(D("2026-11-28"), RenewPreview.For(D("2026-11-27"), D("2026-11-27"), 1).Start);
-        Assert.Equal(D("2028-02-29"), RenewPreview.For(null, D("2028-01-31"), 1).End); // leap year
-        Assert.Equal(D("2027-02-28"), RenewPreview.For(null, D("2027-01-31"), 1).End);
+        Assert.Equal(D("2026-11-28"), RenewPreview.For(D("2026-11-27"), D("2026-11-27"), 30).Start);
+        Assert.Equal(D("2028-03-01"), RenewPreview.For(null, D("2028-01-31"), 31).End); // 29 days in February 2028
+        Assert.Equal(D("2027-03-02"), RenewPreview.For(null, D("2027-01-31"), 31).End);
+
+        // The private training service keeps its calendar months.
+        Assert.Equal(D("2028-02-29"), RenewPreview.For(null, D("2028-01-31"), SubscriptionKind.PrivateTraining, 1).End);
+        Assert.Equal(D("2027-02-28"), RenewPreview.For(null, D("2027-01-31"), SubscriptionKind.PrivateTraining, 1).End);
     }
 
     [Theory]

@@ -160,7 +160,7 @@ public partial class ReceiptsPage : PageView
 
     private void ShowReceipt()
     {
-        Paper.Child = shown is null ? null : ReceiptView.Create(ReceiptLayout.ForSale(shown, Context.Language, MethodName(shown)), ReceiptView.PaperWidth);
+        Paper.Child = shown is null ? null : ReceiptView.Create(ReceiptLayout.ForSale(shown, Context.Language, MethodName(shown), ExchangeRates.Current.RoundingStep), ReceiptView.PaperWidth);
         Paper.Visibility = shown is null ? Visibility.Collapsed : Visibility.Visible;
         ReprintButton.IsEnabled = shown is not null && !Context.IsSample;
     }
@@ -255,7 +255,7 @@ public partial class ReceiptsPage : PageView
     {
         if (shown is not null && !Context.IsSample)
         {
-            Print(ReceiptLayout.ForSale(shown, Context.Language, MethodName(shown)), Context.Station.PrinterName);
+            Print(ReceiptLayout.ForSale(shown, Context.Language, MethodName(shown), ExchangeRates.Current.RoundingStep), Context.Station.PrinterName);
         }
     }
 
