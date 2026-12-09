@@ -36,14 +36,15 @@ public sealed class PlansInDaysMigrationTests : IAsyncLifetime
 
             var m = member.Id.ToString("D");
             var s = staff.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            await db.Database.ExecuteSqlRawAsync(
+            var seed =
                 "INSERT INTO plans (id, months, price, price_currency, is_active) VALUES " +
                 "(1, 1, 20, 'Usd', true), (2, 3, 55, 'Usd', true), (3, 6, 100, 'Usd', true), (4, 12, 180, 'Usd', true), (5, 24, 300, 'Usd', false), (6, 2, 38, 'Usd', true);" +
                 "SELECT setval(pg_get_serial_sequence('plans', 'id'), 20);" +
                 "INSERT INTO subscriptions (member_id, kind, plan_id, months, start_date, end_date, price_paid, paid_amount, created_by_id, created_at) VALUES " +
                 $"('{m}', 'Membership', 1, 1, '2026-01-31', '2026-02-28', 20, 20, {s}, now())," +
                 $"('{m}', 'Membership', 4, 12, '2026-03-01', '2027-03-01', 180, 180, {s}, now())," +
-                $"('{m}', 'PrivateTraining', NULL, 2, '2026-01-31', '2026-03-31', 50, 50, {s}, now());");
+                $"('{m}', 'PrivateTraining', NULL, 2, '2026-01-31', '2026-03-31', 50, 50, {s}, now());";
+            await db.Database.ExecuteSqlRawAsync(seed); // test data only (ids made here)
             planVersionBefore = await db.Database.SqlQueryRaw<long>("SELECT row_version AS \"Value\" FROM plans WHERE id = 1").SingleAsync();
         }
 
