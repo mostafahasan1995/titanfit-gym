@@ -106,7 +106,7 @@ public sealed class DataResetTests
 
         var en = ResetDataView.Summary(result, AppLanguage.English);
         Assert.Contains("24 members, 31 payments, 1,200 check-ins and 45 sales deleted (3,512 records in all)", en, StringComparison.Ordinal);
-        var ar = ResetDataView.Summary(result, AppLanguage.Arabic);
+        var ar = ResetDataView.Summary(result, AppLanguage.Arabic).Replace("\u200E", "", StringComparison.Ordinal).Replace("\u200F", "", StringComparison.Ordinal);
         Assert.Contains("مشتركًا", ar, StringComparison.Ordinal);
         Assert.Contains("1,200", ar, StringComparison.Ordinal);
     }

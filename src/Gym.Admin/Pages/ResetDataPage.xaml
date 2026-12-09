@@ -20,7 +20,7 @@
                             Content="{ui:Loc {x:Static pages:ResetDataText.ResetButton}}" Click="OnResetClick" />
                     <controls:FormField x:Name="PasswordField" Label="{ui:Loc {x:Static pages:ResetDataText.Password}}"
                                         Hint="{ui:Loc {x:Static pages:ResetDataText.PasswordHint}}" MaxWidth="460" HorizontalAlignment="Left">
-                        <PasswordBox x:Name="PasswordInput" FlowDirection="LeftToRight" PasswordChanged="OnPasswordChanged" />
+                        <PasswordBox x:Name="PasswordInput" FlowDirection="LeftToRight" MinWidth="300" PasswordChanged="OnPasswordChanged" />
                     </controls:FormField>
                 </DockPanel>
                 <TextBlock x:Name="BarError" Style="{DynamicResource Text.Strong}" FontSize="14" Margin="0,8,0,0" Foreground="{DynamicResource Brush.Bad}"

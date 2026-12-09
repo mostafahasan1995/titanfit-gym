@@ -1175,7 +1175,7 @@
     -->
     <Style x:Key="Nav.Group" TargetType="Button">
         <Setter Property="MinHeight" Value="44" />
-        <Setter Property="Padding" Value="14,6,12,6" />
+        <Setter Property="Padding" Value="10,6,8,6" />
         <Setter Property="FontFamily" Value="{StaticResource Font.Body}" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="FontWeight" Value="Bold" />
@@ -1201,6 +1201,12 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <!-- 1366 x 768 at 125 %: the slimmer sidebar; a smaller name keeps "Members & subscriptions" on one line. -->
+            <Trigger Property="ui:Responsive.IsNarrow" Value="True">
+                <Setter Property="FontSize" Value="13" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- EN / عربي segmented toggle. -->

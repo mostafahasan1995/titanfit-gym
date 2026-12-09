@@ -628,7 +628,7 @@ public partial class AppShell : UserControl
             item.HeaderVisibility = entry.ShowsHeader ? Visibility.Visible : Visibility.Collapsed;
             item.ItemVisibility = entry.ShowsItem ? Visibility.Visible : Visibility.Collapsed;
             item.GroupOpen = entry.GroupOpen;
-            item.ItemMargin = App.Pages[i].Group is null ? new Thickness(0, 0, 0, 4) : new Thickness(12, 0, 0, 4);
+            item.ItemMargin = App.Pages[i].Group is null ? new Thickness(0, 0, 0, 4) : new Thickness(10, 0, 0, 4);
         }
     }
 

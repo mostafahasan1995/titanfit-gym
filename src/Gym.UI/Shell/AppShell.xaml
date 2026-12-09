@@ -82,10 +82,10 @@
                                             AutomationProperties.Name="{Binding GroupLabel}">
                                         <DockPanel>
                                             <controls:Icon x:Name="GroupChevron" DockPanel.Dock="Right" Data="{Binding Chevron}" Size="15" StrokeThickness="2"
-                                                           VerticalAlignment="Center" Margin="6,0,0,0" Foreground="{DynamicResource Brush.TextSecondary}" />
+                                                           VerticalAlignment="Center" Margin="4,0,0,0" Foreground="{DynamicResource Brush.TextSecondary}" />
                                             <controls:Icon x:Name="GroupIcon" DockPanel.Dock="Left" Data="{Binding GroupIcon}" Size="19"
                                                            VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextSecondary}" />
-                                            <TextBlock Text="{Binding GroupLabel}" Margin="11,0,0,0" VerticalAlignment="Center"
+                                            <TextBlock Text="{Binding GroupLabel}" Margin="9,0,0,0" VerticalAlignment="Center"
                                                        TextWrapping="Wrap" TextTrimming="None" />
                                         </DockPanel>
                                     </Button>
