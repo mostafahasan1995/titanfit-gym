@@ -28,20 +28,22 @@
                 </DockPanel>
                 <DataGrid x:Name="PlansGrid" MouseDoubleClick="OnGridDoubleClick">
                     <DataGrid.Columns>
-                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PlansText.Plan}}" Width="1.1*" MinWidth="80">
+                        <!-- v0.8: the plan's days ("30 يومًا"); the name wraps instead of being cut on a narrow screen. -->
+                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PlansText.Plan}}" Width="1.5*" MinWidth="96">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource Brush.AccentSoft}">
+                                    <DockPanel VerticalAlignment="Center" LastChildFill="True">
+                                        <Border DockPanel.Dock="Left" Width="34" Height="34" CornerRadius="10" Background="{DynamicResource Brush.AccentSoft}">
                                             <controls:Icon Data="{x:Static ui:UiIcons.Calendar}" Size="18" Foreground="{DynamicResource Brush.Accent}"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
-                                        <TextBlock Text="{Binding Name}" Style="{DynamicResource Text.Strong}" Margin="12,0,0,0" VerticalAlignment="Center" />
-                                    </StackPanel>
+                                        <TextBlock Text="{Binding Name}" Style="{DynamicResource Text.Strong}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                   TextWrapping="Wrap" TextTrimming="None" />
+                                    </DockPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PlansText.Price}}" Width="1.2*" MinWidth="92">
+                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PlansText.Price}}" Width="1.1*" MinWidth="92">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel VerticalAlignment="Center">
@@ -51,14 +53,14 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PlansText.PerDay}}" Width="*" MinWidth="84">
+                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PlansText.PerDay}}" Width="0.8*" MinWidth="72">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <controls:MoneyText Amount="{Binding PerDay}" Style="{DynamicResource Text.Caption}" />
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PlansText.Status}}" Width="*" MinWidth="96">
+                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PlansText.Status}}" Width="0.9*" MinWidth="96">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <controls:StatusPill Tone="{Binding Tone}" Text="{Binding StatusText}" HorizontalAlignment="Left" />

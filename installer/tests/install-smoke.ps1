@@ -771,7 +771,7 @@ try {
     $badKey = Send-Json '/api/backups/fingerprint-key' @{ file = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('not a key')) } $token 'Put'
     Assert-True ($badKey.Status -eq 400 -and "$($badKey.Body)" -match 'fingerprint_key_invalid') "another file is refused (HTTP $($badKey.Status))"
 
-    $marker = Send-Json '/api/plans' @{ months = 7; price = 777000; isActive = $true } $token
+    $marker = Send-Json '/api/plans' @{ days = 77; price = 777000; isActive = $true } $token
     Assert-True ($marker.Status -eq 201) "a plan added after the backup (HTTP $($marker.Status))"
     $restoreScript = Join-Path $appDir 'Setup\restore-backup.ps1'
     Add-ProgressLine "> restore-backup.ps1 -Force"
@@ -780,7 +780,7 @@ try {
     Assert-ServerRunning 'after the restore'
     $plansAfter = Get-Json '/api/plans?includeInactive=true' $token
     $plansAfter = @($plansAfter)
-    Assert-True (-not ($plansAfter | Where-Object { $_.months -eq 7 })) "restored: the plan added after the backup is gone ($($plansAfter.Count) plans)"
+    Assert-True (-not ($plansAfter | Where-Object { $_.days -eq 77 })) "restored: the plan added after the backup is gone ($($plansAfter.Count) plans)"
     Assert-Login 'after the restore'
     Assert-True (@(Get-ChildItem $backupDir -Filter 'titanfit-before-restore-*.dump').Count -eq 1) 'the restore saved the data from before it'
     Assert-True ((Get-Content -Raw (Join-Path $dataRoot 'logs\restore.log')) -match 'Fingerprint key copied to') 'restore.log: the backup''s key copy handed to the server'
