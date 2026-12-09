@@ -1,5 +1,6 @@
 using System.Net;
 using Gym.Contracts;
+using Gym.Domain;
 
 namespace Gym.Client.Sample;
 
