@@ -29,7 +29,7 @@
                 <DataGrid x:Name="PlansGrid" MouseDoubleClick="OnGridDoubleClick">
                     <DataGrid.Columns>
                         <!-- v0.8: the plan's days ("30 يومًا"); the name wraps instead of being cut on a narrow screen. -->
-                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PlansText.Plan}}" Width="1.5*" MinWidth="96">
+                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PlansText.Plan}}" Width="1.5*" MinWidth="84">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <DockPanel VerticalAlignment="Center" LastChildFill="True">
