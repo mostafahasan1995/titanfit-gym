@@ -28,14 +28,15 @@ public sealed class PlansInDaysMigrationTests : IAsyncLifetime
         {
             await db.GetService<IMigrator>().MigrateAsync(LastV07Migration);
 
-            // Members and staff did not change in v0.8: written through the model.
-            var staff = new StaffMember { FullName = "Sara", Type = StaffType.Reception, CreatedAt = DateTime.UtcNow };
-            db.Staff.Add(staff);
+            // Members did not change in v0.8: written through the model. Staff did (v0.8 part 3: staff.photo_file, a later
+            // migration), so the v0.7 staff row is written in SQL.
             db.Members.Add(member);
             await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlRawAsync(
+                "INSERT INTO staff (id, full_name, type, is_active, security_stamp, created_at) VALUES (900, 'Sara', 'Reception', true, gen_random_uuid(), now())");
 
             var m = member.Id.ToString("D");
-            var s = staff.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            const string s = "900";
             var seed =
                 "INSERT INTO plans (id, months, price, price_currency, is_active) VALUES " +
                 "(1, 1, 20, 'Usd', true), (2, 3, 55, 'Usd', true), (3, 6, 100, 'Usd', true), (4, 12, 180, 'Usd', true), (5, 24, 300, 'Usd', false), (6, 2, 38, 'Usd', true);" +

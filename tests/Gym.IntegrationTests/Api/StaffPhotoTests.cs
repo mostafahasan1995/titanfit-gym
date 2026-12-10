@@ -88,8 +88,11 @@ public sealed class StaffPhotoTests(ApiFactory fx) : IClassFixture<ApiFactory>
         Assert.Equal(TestData.TinyJpeg, await reception.GetStaffPhotoAsync(person.Id)); // the Reception PC's sync and kiosk card
         Assert.Equal(TestData.TinyJpeg, await admin.GetStaffPhotoAsync(person.Id));
 
-        // The server PC kiosk's photo: only from the server PC itself (the test server has no client address).
-        var kiosk = await Assert.ThrowsAsync<GymApiException>(() => fx.Anonymous().GetKioskStaffPhotoAsync(person.Id));
+        // The server PC kiosk's photo: without a login from the server PC itself, refused from another PC.
+        Assert.Equal(TestData.TinyJpeg, await fx.Anonymous().GetKioskStaffPhotoAsync(person.Id));
+        var http = fx.CreateClient();
+        http.DefaultRequestHeaders.Add(TestClientAddress.Header, "192.168.1.20");
+        var kiosk = await Assert.ThrowsAsync<GymApiException>(() => new GymApiClient(http).GetKioskStaffPhotoAsync(person.Id));
         Assert.Equal((HttpStatusCode.Forbidden, "local_only"), (kiosk.StatusCode, kiosk.Code));
     }
 
