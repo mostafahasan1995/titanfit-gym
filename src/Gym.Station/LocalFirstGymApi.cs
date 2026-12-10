@@ -44,6 +44,7 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
     private StaffDto? me;
     private string? currentUsername;
     private StationLive? live;
+    private IGymApi? serverApi;
 
     private LocalFirstGymApi(StationStore store, SyncEngine engine, GymApiClient remote, string appPermission, TimeProvider time)
     {
@@ -71,6 +72,9 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
     }
 
     public StationStore Store => store;
+
+    /// <inheritdoc />
+    public IGymApi Server => serverApi ??= OnlineGymApi.Create(remote, engine);
 
     public SyncEngine Engine => engine;
 

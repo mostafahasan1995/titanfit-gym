@@ -15,7 +15,7 @@ namespace Gym.Reception;
 /// The Reception app's <c>--self-test</c> checks (see <see cref="SelfTest"/>), without a camera, scanner or sound:
 /// the OpenCV native library (when it does not load, the camera card says "Camera not available"), a camera-like frame
 /// through OpenCV and ZXing back to the member code, the member QR image (QRCoder PNG read back by ZXing) and the
-/// embedded check-in sounds (read, not played).
+/// embedded check-in sounds (read, not played); v0.8 part 4: the chart libraries of the Management group's Admin pages.
 /// </summary>
 internal static class ReceptionSelfTest
 {
@@ -28,6 +28,11 @@ internal static class ReceptionSelfTest
 
         // Local-first: this PC's encrypted database (SQLCipher, the DPAPI key, a wrong key refused, the folder locked).
         new("Local database (encrypted)", () => Gym.Station.StationApp.SelfTest(Gym.Infrastructure.Persistence.ModelScope.Reception)),
+
+        // v0.8 part 4: the Admin pages of the Management group draw their charts with SkiaSharp (the profit chart).
+        new("SkiaSharp native library", Gym.Admin.ChartSelfTest.SkiaSharpLibrary),
+        new("HarfBuzz native library (text shaping)", Gym.Admin.ChartSelfTest.HarfBuzzLibrary),
+        new("Dashboard chart (LiveCharts2 on SkiaSharp, offscreen)", Gym.Admin.ChartSelfTest.DashboardChart),
     ];
 
     internal static string OpenCvLibrary() => CameraSelfTest.OpenCvLibrary();

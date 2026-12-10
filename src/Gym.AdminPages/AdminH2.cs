@@ -35,7 +35,7 @@ public static class H2Icons
 /// <summary>
 /// H2 stage 2 (docs/PLAN.md "Dynamic staff, lists and network (H2)"): the pay rules and the weekly report in the Finance
 /// group, the Setup group (permissions, lists, custom fields), and their smoke screenshot states. Spread into
-/// <see cref="AdminApp"/>; which login sees which page is in <see cref="AdminAccess"/>.
+/// <see cref="AdminPages"/>; which login sees which page is in <see cref="AdminAccess"/>.
 /// </summary>
 internal static class AdminH2
 {

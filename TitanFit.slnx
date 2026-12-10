@@ -8,6 +8,7 @@
     <Project Path="src/Gym.Station/Gym.Station.csproj" />
     <Project Path="src/Gym.UI/Gym.UI.csproj" />
     <Project Path="src/Gym.Camera/Gym.Camera.csproj" />
+    <Project Path="src/Gym.AdminPages/Gym.AdminPages.csproj" />
     <Project Path="src/Gym.Admin/Gym.Admin.csproj" />
     <Project Path="src/Gym.Reception/Gym.Reception.csproj" />
     <Project Path="src/Gym.Cafeteria/Gym.Cafeteria.csproj" />

@@ -14,12 +14,13 @@ internal static class AdminEndpoints
 
         // Date ranges are local days, both ends included (yyyy-MM-dd).
         var reports = api.MapGroup("/reports").WithTags("Reports").RequireAuthorization(Policies.AnyStaff);
+        // v0.8 part 4: the dashboard's month figures come from the subscriptions and sales reports.
         reports.MapGet("/subscriptions", (DateOnly from, DateOnly to, ReportService service, CancellationToken ct) => service.SubscriptionsAsync(from, to, ct))
-            .RequirePermission(PermissionNames.Reports);
+            .RequirePermission(PermissionNames.Reports, PermissionNames.Dashboard);
         reports.MapGet("/attendance", (DateOnly from, DateOnly to, ReportService service, CancellationToken ct) => service.AttendanceAsync(from, to, ct))
             .RequirePermission(PermissionNames.Reports);
         reports.MapGet("/sales", (DateOnly from, DateOnly to, ReportService service, CancellationToken ct) => service.SalesAsync(from, to, ct))
-            .RequirePermission(PermissionNames.Reports);
+            .RequirePermission(PermissionNames.Reports, PermissionNames.Dashboard);
 
         var settings = api.MapGroup("/settings").WithTags("Settings");
         settings.MapGet("/", (SettingsService service, CancellationToken ct) => service.GetDtoAsync(ct)).RequireAuthorization(Policies.AnyStaff);

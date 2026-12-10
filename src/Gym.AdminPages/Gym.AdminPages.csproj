@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- v0.8 part 4: the Admin pages (dashboard, members, plans, staff and HR, payroll and finance, reports, settings,
+         permissions, lists, documents, backups, reset data), their logic, strings and sidebar groups, in one library shared
+         by the Admin app and the Reception app's Management group (docs/PLAN.md "v0.8", part 4). Namespaces stay Gym.Admin.*. -->
+    <RootNamespace>Gym.Admin</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The profit chart (SkiaSharp rendering, MIT). -->
+    <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" Version="2.2.0" />
+    <!-- The staff attendance QR card (H1), the same generator as the member QR in the Reception app (MIT). -->
+    <PackageReference Include="QRCoder" Version="1.9.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The two apps that show these pages and the unit tests use the internal page blocks and logic. -->
+    <InternalsVisibleTo Include="Gym.Admin" />
+    <InternalsVisibleTo Include="Gym.Reception" />
+    <InternalsVisibleTo Include="Gym.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Gym.UI\Gym.UI.csproj" />
+    <ProjectReference Include="..\Gym.Client\Gym.Client.csproj" />
+    <!-- The staff photo with the webcam (v0.8 part 3). -->
+    <ProjectReference Include="..\Gym.Camera\Gym.Camera.csproj" />
+  </ItemGroup>
+
+</Project>

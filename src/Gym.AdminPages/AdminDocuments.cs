@@ -8,7 +8,7 @@ namespace Gym.Admin;
 /// <summary>
 /// Documents &amp; contracts (H3, docs/PLAN.md "Documents and contracts (H3)"): the sidebar group (templates, staff
 /// contracts, acceptances; permissions <c>documents</c> and <c>documents.contracts</c>) and its smoke screenshot states.
-/// Spread into <see cref="AdminApp"/>.
+/// Spread into <see cref="AdminPages"/>.
 /// </summary>
 internal static class AdminDocuments
 {

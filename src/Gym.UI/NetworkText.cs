@@ -92,4 +92,17 @@ public static class NetworkText
     public static LocalText ChipWaitingSince { get; } = new("Waiting since {0}", "بالانتظار منذ {0}");
 
     public static LocalText ChipTapHint { get; } = new("Tap to choose the server", "انقر لاختيار الخادم");
+
+    // v0.8 part 4: the Management group of a station (the Admin pages work on the server's data)
+
+    /// <summary>The sidebar group of the Admin pages a station login may open (Reception).</summary>
+    public static LocalText Management { get; } = new("Management", "إدارة");
+
+    public static LocalText NeedsServerTitle { get; } = new("Needs a connection to the server", "يحتاج اتصالًا بالخادم");
+
+    public static LocalText NeedsServerText { get; } = new(
+        "This page works on the server's data, and the server cannot be reached now. It comes back by itself when the connection returns; the rest of the work goes on on this PC.",
+        "تعمل هذه الصفحة على بيانات الخادم، ولا يمكن الوصول إليه الآن. تعود وحدها عند عودة الاتصال، وباقي العمل مستمر على هذا الجهاز.");
+
+    public static LocalText TryAgain { get; } = new("Try again", "إعادة المحاولة");
 }

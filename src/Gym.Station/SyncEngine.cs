@@ -23,7 +23,7 @@ namespace Gym.Station;
 /// </list>
 /// A pull runs on a live event from the server, on a reconnect, every minute and after each change made here.
 /// </summary>
-public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
+public sealed class SyncEngine : ISyncStatus, IOnlineGate, IAsyncDisposable
 {
     public const int PushBatch = 100;
     public const int PageSize = 500;

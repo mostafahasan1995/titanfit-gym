@@ -7,7 +7,7 @@ namespace Gym.Admin;
 /// <summary>
 /// The HR group of the Admin sidebar (H1, docs/PLAN.md "HR, attendance and finance (H1)"): staff and ratings, positions
 /// and shifts, the work schedule, staff attendance, overtime, leave and absence; and their smoke screenshot states.
-/// <see cref="AdminApp"/> adds these blocks to its pages and states.
+/// <see cref="AdminPages"/> adds these blocks to its pages and states.
 /// </summary>
 internal static class AdminHr
 {

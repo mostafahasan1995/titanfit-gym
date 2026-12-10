@@ -147,7 +147,7 @@
                                             Content="{ui:Loc {x:Static local:ReceptionText.EditPhone}}" />
                                     <Button x:Name="PhotoButton" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnPhotoClick" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Camera}"
                                             Content="{ui:Loc {x:Static local:ReceptionText.ChangePhoto}}" />
-                                    <!-- H1: the member's fingerprint (enrol with the reader; an admin may remove one). -->
+                                    <!-- H1: the member's fingerprint (enrol with the reader; v0.8 part 4: members.edit may also remove one). -->
                                     <Button x:Name="EnrollFingerButton" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnEnrollFingerClick"
                                             ui:ThemeAssist.Icon="{x:Static att:KioskIcons.Fingerprint}" Content="{ui:Loc {x:Static local:ReceptionHrText.Enroll}}" />
                                     <Button x:Name="FingerprintsButton" Margin="0,0,8,8" Padding="14,0" FontSize="14" Click="OnFingerprintsClick" Visibility="Collapsed"

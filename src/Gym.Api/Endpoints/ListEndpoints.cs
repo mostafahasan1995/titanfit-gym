@@ -57,9 +57,10 @@ internal static class ListEndpoints
             return Results.NoContent();
         });
 
-        var staff = api.MapGroup("/staff").WithTags("Staff").RequireAuthorization(Policies.AnyStaff).RequirePermission(PermissionNames.Staff);
-        staff.MapGet("/{id:int}/fields", (int id, ListService service, CancellationToken ct) => service.StaffFieldsAsync(id, ct));
+        var staff = api.MapGroup("/staff").WithTags("Staff").RequireAuthorization(Policies.AnyStaff);
+        staff.MapGet("/{id:int}/fields", (int id, ListService service, CancellationToken ct) => service.StaffFieldsAsync(id, ct))
+            .RequirePermission(Readers.StaffDetails);
         staff.MapPut("/{id:int}/fields", (int id, IReadOnlyList<CustomFieldValueDto> fields, ListService service, CancellationToken ct) =>
-            service.SetStaffFieldsAsync(id, fields, ct));
+            service.SetStaffFieldsAsync(id, fields, ct)).RequirePermission(PermissionNames.Staff);
     }
 }

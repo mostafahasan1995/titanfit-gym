@@ -24,6 +24,8 @@
     <ProjectReference Include="..\Gym.Client\Gym.Client.csproj" />
     <!-- Local-first: the encrypted station database, the outbox and the sync (docs/PLAN.md, "Local-first storage and sync"). -->
     <ProjectReference Include="..\Gym.Station\Gym.Station.csproj" />
+    <!-- v0.8 part 4: the Admin pages a login may open appear in the Management group (the same pages as the Admin app's). -->
+    <ProjectReference Include="..\Gym.AdminPages\Gym.AdminPages.csproj" />
   </ItemGroup>
 
   <ItemGroup>

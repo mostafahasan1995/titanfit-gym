@@ -27,33 +27,10 @@ internal static class AdminApp
 
         // v0.8: the ZKTeco reader at the admin desk, opened only to enrol a staff finger (the kiosk window may hold it).
         FingerprintReader = Gym.UI.Hardware.FingerprintReaderUse.OnDemand,
-        // v0.8 (owner, 2026-12-09): the sidebar in collapsible groups, in the owner's order (AdminNav).
-        Pages = AdminNav.Arrange(
-        [
-            new("dashboard", UiIcons.Dashboard, AdminText.Dashboard, context => new DashboardPage(context)),
-            new("members", UiIcons.Users, AdminText.Members, context => new MembersPage(context)),
-            new("plans", UiIcons.Tag, AdminText.Plans, context => new PlansPage(context)),
-            new("cafeteria-items", UiIcons.Box, AdminText.CafeteriaItems, context => new CafeteriaItemsPage(context)),
-            new("settings", UiIcons.Settings, AdminText.Settings, context => new SettingsPage(context)),
-            new("reports", UiIcons.Reports, AdminText.Reports, context => new ReportsPage(context)),
-            new("backups", UiIcons.Database, AdminText.Backups, context => new BackupsPage(context)),
-
-            // HR (H1): staff, positions and shifts, schedule, attendance, overtime, leave.
-            .. AdminHr.Pages,
-
-            // Finance (H1): penalties, bonuses and deductions, payroll, expenses, profit; H2: pay rules, weekly report.
-            .. AdminFinance.Pages,
-            .. AdminH2.FinancePages,
-
-            // H2 Setup: permissions, lists, custom fields.
-            .. AdminH2.SetupPages,
-
-            // Documents & contracts (H3): templates, staff contracts, acceptances.
-            .. AdminDocuments.Pages,
-
-            // v0.8: Reset data (administrators only), in the Settings group.
-            new(ResetDataPage.Id, UiIcons.Trash, ResetDataText.Nav, context => new ResetDataPage(context)),
-        ]),
+        // v0.8 (owner, 2026-12-09): the sidebar in collapsible groups, in the owner's order (AdminNav). v0.8 part 4: the pages
+        // live in Gym.AdminPages, shared with the Reception app's Management group.
+        Pages = AdminPages.All,
+        TextAssemblies = [typeof(AdminPages).Assembly],
 
         // H2: the sidebar shows only the pages the login may open (docs/PLAN.md "Dynamic staff, lists and network (H2)").
         CanOpenPage = AdminAccess.CanOpen,

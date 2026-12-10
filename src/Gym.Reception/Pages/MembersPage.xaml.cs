@@ -742,7 +742,7 @@ public partial class MembersPage : PageView
         }
     }).ConfigureAwait(true);
 
-    /// <summary>"Fingerprint: not enrolled / N fingers enrolled", Enroll (needs the reader and members.edit), Fingerprints (admin).</summary>
+    /// <summary>"Fingerprint: not enrolled / N fingers enrolled", Enroll (needs the reader and members.edit), Fingerprints (members.edit).</summary>
     private void ShowFingerprint()
     {
         var language = Context.Language;
@@ -756,7 +756,8 @@ public partial class MembersPage : PageView
         EnrollFingerButton.ToolTip = !edit ? ReceptionHrText.ActionNotAllowed.For(language)
             : !ready ? KioskText.ReaderNotConnected.For(language)
             : null;
-        FingerprintsButton.Visibility = Context.Session.IsAdmin && count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        // v0.8 part 4: the enrolled fingers (and their removal) follow members.edit like the enrolment, not the admin role.
+        FingerprintsButton.Visibility = edit && count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async Task RunAsync(Func<MemberDto, Task> action)

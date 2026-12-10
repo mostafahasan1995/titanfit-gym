@@ -122,7 +122,7 @@ public static class SmokeScreenshot
         var dpiAwareness = DpiAwareness.Current();
         Console.WriteLine($"DPI awareness: {dpiAwareness}");
 
-        var assemblies = new[] { Assembly.GetEntryAssembly(), typeof(CommonText).Assembly }.OfType<Assembly>().Distinct();
+        var assemblies = new[] { Assembly.GetEntryAssembly(), typeof(CommonText).Assembly }.Concat(definition.TextAssemblies).OfType<Assembly>().Distinct();
         var textProblems = assemblies.SelectMany(LocalTextAudit.FindProblems).ToList();
         var texts = assemblies.Sum(a => LocalTextAudit.FindTexts(a).Count);
         Console.WriteLine($"Strings checked: {texts}, problems: {textProblems.Count}");
@@ -235,7 +235,7 @@ public static class SmokeScreenshot
             throw new InvalidOperationException($"The sample login as {username} failed: {refused?.En}");
         }
 
-        foreach (var page in definition.Pages)
+        foreach (var page in definition.Pages.Where(p => p.InPageScreenshots))
         {
             var error = await shell.ShowPageAsync(page).ConfigureAwait(true);
             await CaptureAsync(page.Id, error).ConfigureAwait(true);

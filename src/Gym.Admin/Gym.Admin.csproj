@@ -13,13 +13,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Check-ins by hour on the dashboard (SkiaSharp rendering, MIT). -->
-    <PackageReference Include="LiveChartsCore.SkiaSharpView.WPF" Version="2.2.0" />
-    <!-- The staff attendance QR card (H1), the same generator as the member QR in the Reception app (MIT). -->
-    <PackageReference Include="QRCoder" Version="1.9.0" />
-  </ItemGroup>
-
-  <ItemGroup>
     <!-- The unit tests check the sidebar blocks (AdminApp, AdminHr). -->
     <InternalsVisibleTo Include="Gym.Tests" />
   </ItemGroup>
@@ -29,6 +22,8 @@
     <ProjectReference Include="..\Gym.Client\Gym.Client.csproj" />
     <!-- v0.8: the staff photo with the webcam (the Reception app's camera and photo dialog). -->
     <ProjectReference Include="..\Gym.Camera\Gym.Camera.csproj" />
+    <!-- v0.8 part 4: the Admin pages live in this library, shared with the Reception app's Management group. -->
+    <ProjectReference Include="..\Gym.AdminPages\Gym.AdminPages.csproj" />
   </ItemGroup>
 
   <!-- OpenCV's FFmpeg plug-in left out (Gym.Camera.targets). -->

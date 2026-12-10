@@ -16,7 +16,8 @@
     3. Station setup, silent: a bad /SERVERURL is refused; a good one writes station.json; apps and shortcuts; the
        Visual C++ runtime step in its log (ran with exit code 0 / 1638 / 3010, or skipped because the installed
        runtime is at least the bundled one) and the runtime registered; the installed Reception (OpenCV, ZXing,
-       QRCoder, sounds) and Cafeteria (receipt drawing, XPS print document) apps' --self-test. Then the Station setup
+       QRCoder, sounds; v0.8 part 4: SkiaSharp, HarfBuzz and the chart of the Management pages) and Cafeteria
+       (receipt drawing, XPS print document) apps' --self-test. Then the Station setup
        again over it (upgrade) with the Cafeteria app running: the setup closes it (close-apps.ps1, only our own apps).
     Our running apps are closed by the setups and uninstallers themselves (close-apps.ps1): the Server upgrade with the
        attendance kiosk and the rate reminder running, the Station upgrade with the Cafeteria app, the Station uninstall
@@ -873,7 +874,7 @@ try {
     Assert-True (($localSids -join ',') -eq 'S-1-5-18,S-1-5-32-544,S-1-5-4') "the local folder: only SYSTEM, Administrators and Interactive ($($localSids -join ','))"
     Assert-True (-not ($localSids | Where-Object { $_ -in 'S-1-1-0', 'S-1-5-11', 'S-1-5-32-545', 'S-1-5-2' })) 'the local folder: not Everyone, Authenticated Users, Users or Network'
 
-    Assert-SelfTest "$appDir\Reception\Gym.Reception.exe" @('OpenCV native library', 'Camera frame to member code', 'Member QR image', 'Check-in sounds', 'Local database (encrypted)')
+    Assert-SelfTest "$appDir\Reception\Gym.Reception.exe" @('OpenCV native library', 'Camera frame to member code', 'Member QR image', 'Check-in sounds', 'Local database (encrypted)', 'SkiaSharp native library', 'HarfBuzz native library', 'Dashboard chart')
     Assert-SelfTest "$appDir\Cafeteria\Gym.Cafeteria.exe" @('Receipt drawing', 'Receipt print document', 'Local database (encrypted)')
     $plainHeader = [Text.Encoding]::ASCII.GetBytes("SQLite format 3`0")
     foreach ($db in 'reception.db', 'cafeteria.db') {

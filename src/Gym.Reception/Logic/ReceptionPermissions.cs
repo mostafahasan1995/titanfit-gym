@@ -21,6 +21,18 @@ public static class ReceptionPermissions
         _ => null,
     };
 
+    /// <summary>
+    /// Whether the login may open a sidebar page (H2; v0.8 part 4): a Reception page by its permission (<see cref="ForPage"/>);
+    /// a page of the Management group (the Admin pages) by the permission that opens it in the Admin app.
+    /// </summary>
+    public static bool CanOpenPage(string pageId, AccessDto access)
+    {
+        ArgumentNullException.ThrowIfNull(access);
+        return Gym.Admin.StationManagement.Contains(pageId)
+            ? Gym.Admin.StationManagement.CanOpen(pageId, access)
+            : ForPage(pageId) is not { } name || access.Allows(name);
+    }
+
     public static bool Allows(AccessDto access, string name)
     {
         ArgumentNullException.ThrowIfNull(access);

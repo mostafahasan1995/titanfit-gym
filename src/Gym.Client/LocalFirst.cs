@@ -22,6 +22,13 @@ public interface ILocalFirstApi : IGymApi
     /// </summary>
     ILiveConnection WrapLive(ILiveConnection server);
 
+    /// <summary>
+    /// v0.8 part 4: the server's own API for the pages that work on the server's data (the Reception app's Management group,
+    /// the Admin pages): every call goes to the server, never to this PC's copy, with this station's login and token (a
+    /// login made offline signs in on the server first). Without a server it throws <c>offline</c> or the connection error.
+    /// </summary>
+    IGymApi Server { get; }
+
     /// <summary>The first sync of a new station (everything, with the photos): call after login; quick when done before.</summary>
     Task<bool> EnsureInitialSyncAsync(IProgress<string>? progress = null, CancellationToken ct = default);
 

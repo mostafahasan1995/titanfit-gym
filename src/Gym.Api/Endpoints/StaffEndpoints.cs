@@ -13,10 +13,10 @@ internal static class StaffEndpoints
 
         // H2: the deleted staff are left out, unless deleted=true (only them, with who deleted them).
         staff.MapGet("/", (StaffType? type, bool? includeInactive, bool? deleted, StaffService service, CancellationToken ct) =>
-            service.ListAsync(type, includeInactive ?? true, ct, deleted ?? false)).RequirePermission(PermissionNames.AppAdmin, PermissionNames.Staff);
+            service.ListAsync(type, includeInactive ?? true, ct, deleted ?? false)).RequirePermission(Readers.Staff);
 
         staff.MapGet("/{id:int}", (int id, StaffService service, CancellationToken ct) => service.GetAsync(id, ct))
-            .RequirePermission(PermissionNames.AppAdmin, PermissionNames.Staff);
+            .RequirePermission(Readers.Staff);
 
         staff.MapPost("/", async (CreateStaffRequest request, StaffService service, LiveUpdates live, CancellationToken ct) =>
         {
@@ -87,13 +87,13 @@ internal static class StaffEndpoints
 
         // Club trainers' monthly ratings (1-5 stars + note). Setting a month again replaces that month's rating.
         staff.MapGet("/{id:int}/ratings", (int id, StaffService service, CancellationToken ct) => service.GetRatingsAsync(id, ct))
-            .RequirePermission(PermissionNames.Staff);
+            .RequirePermission(Readers.StaffDetails);
 
         staff.MapPut("/{id:int}/ratings/{year:int}/{month:int}", (int id, int year, int month, SetRatingRequest request, ClaimsPrincipal user, StaffService service, CancellationToken ct) =>
             service.SetRatingAsync(id, year, month, request, user.StaffId(), ct)).RequirePermission(PermissionNames.Staff);
 
         staff.MapGet("/ratings", (int year, int month, StaffService service, CancellationToken ct) => service.GetMonthRatingsAsync(year, month, ct))
-            .RequirePermission(PermissionNames.Staff);
+            .RequirePermission(Readers.StaffDetails);
 
         // H2: the audit log (deletes, restores, permission changes).
         api.MapGet("/audit-log", (DateTime? from, DateTime? to, string? entity, string? entityId, AuditService service, CancellationToken ct) =>

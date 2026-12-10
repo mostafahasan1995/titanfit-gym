@@ -43,16 +43,35 @@ public sealed class UserSession(LoginResponse login)
 /// <summary>Everything a page needs. Passed to <see cref="ShellPage.Create"/>; one per login.</summary>
 public sealed class PageContext
 {
+    private readonly PageContext? origin;
+    private StationSettings station;
+
     public PageContext(AppDefinition app, IGymApi api, ILiveConnection live, UserSession session, StationSettings station, IShellUi ui, bool isSample)
     {
         App = app;
         Api = api;
         Live = live;
         Session = session;
-        Station = station;
+        this.station = station;
         Ui = ui;
         IsSample = isSample;
     }
+
+    /// <summary>The same login, window and PC with another API (<see cref="ForServer"/>); the station settings stay the window's.</summary>
+    private PageContext(PageContext origin, IGymApi api)
+        : this(origin.App, api, origin.Live, origin.Session, origin.Station, origin.Ui, origin.IsSample)
+    {
+        this.origin = origin;
+        Sync = origin.Sync;
+    }
+
+    /// <summary>
+    /// v0.8 part 4: the context for a page that works on the server's data on a station PC (the Reception app's Management
+    /// group: the Admin pages): the same login, window, live events and sync state, with <see cref="Api"/> going straight to
+    /// the server (<see cref="ILocalFirstApi.Server"/>) instead of this PC's copy. In the Admin app and the smoke screenshots
+    /// (no station copy) it is this context.
+    /// </summary>
+    public PageContext ForServer() => Api is ILocalFirstApi local ? new PageContext(this, local.Server) : this;
 
     public AppDefinition App { get; }
 
@@ -65,7 +84,21 @@ public sealed class PageContext
     public UserSession Session { get; }
 
     /// <summary>This PC's settings (station name, camera, printer). Updated when the server settings are saved.</summary>
-    public StationSettings Station { get; internal set; }
+    public StationSettings Station
+    {
+        get => origin?.Station ?? station;
+        internal set
+        {
+            if (origin is not null)
+            {
+                origin.Station = value;
+            }
+            else
+            {
+                station = value;
+            }
+        }
+    }
 
     /// <summary>
     /// Changes this PC's settings and saves station.json, e.g. <c>Context.SaveStation(s =&gt; s with { PrinterName = name })</c>
@@ -75,6 +108,11 @@ public sealed class PageContext
     public bool SaveStation(Func<StationSettings, StationSettings> change)
     {
         ArgumentNullException.ThrowIfNull(change);
+        if (origin is not null)
+        {
+            return origin.SaveStation(change);
+        }
+
         if (StationSaver is { } save)
         {
             return save(change);

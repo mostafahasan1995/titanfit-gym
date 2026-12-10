@@ -146,6 +146,12 @@ public sealed class AppDefinition
     /// </summary>
     public Func<string, AccessDto, bool>? CanOpenPage { get; init; }
 
+    /// <summary>
+    /// v0.8 part 4: more assemblies whose strings the smoke screenshots check (<see cref="LocalTextAudit"/>), besides the app's
+    /// own and Gym.UI: the shared Admin pages (Gym.AdminPages) of the Admin app and the Reception app's Management group.
+    /// </summary>
+    public IReadOnlyList<System.Reflection.Assembly> TextAssemblies { get; init; } = [];
+
     /// <summary>"Reception": the prefix of the screenshot files.</summary>
     public string Id => App.ToString();
 }
@@ -171,6 +177,13 @@ public sealed record ShellPage(string Id, Geometry Icon, LocalText Label, Func<P
     /// (one group at a time, see <see cref="SidebarLayout"/>). Pages without a group are always listed (Reception, Cafeteria).
     /// </summary>
     public NavGroup? Group { get; init; }
+
+    /// <summary>
+    /// v0.8 part 4: false leaves the page out of the smoke screenshots' page round (every page at every screen size): the
+    /// Reception app's Management pages are the Admin app's own pages, shot there; the Reception app shoots one of them in
+    /// its smoke states (<see cref="AppDefinition.SmokeStates"/>), which may still show it.
+    /// </summary>
+    public bool InPageScreenshots { get; init; } = true;
 }
 
 /// <summary>

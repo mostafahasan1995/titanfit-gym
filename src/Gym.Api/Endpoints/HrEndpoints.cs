@@ -33,7 +33,7 @@ internal static class HrEndpoints
         var positions = api.MapGroup("/positions").WithTags("HR").RequireAuthorization(Policies.AnyStaff);
         positions.MapGet("/", async (bool? includeInactive, HttpContext http, HrService service, CancellationToken ct) =>
             WithoutPayUnless(await http.AllowsAsync(PermissionNames.FinancePay), await service.ListPositionsAsync(includeInactive ?? false, ct)))
-            .RequirePermission(PermissionNames.AppAdmin, PermissionNames.Positions);
+            .RequirePermission(Readers.Positions);
         positions.MapPost("/", async (SavePositionRequest request, HttpContext http, HrService service, CancellationToken ct) =>
         {
             var position = WithoutPayUnless(await http.AllowsAsync(PermissionNames.FinancePay), [await service.CreatePositionAsync(request, ct)])[0];
@@ -64,10 +64,10 @@ internal static class HrEndpoints
         var staff = api.MapGroup("/staff").WithTags("HR").RequireAuthorization(Policies.AnyStaff);
         staff.MapGet("/hr", async (bool? includeInactive, HttpContext http, HrService service, CancellationToken ct) =>
             WithoutPayUnless(await http.AllowsAsync(PermissionNames.FinancePay), await service.ListEmployeesAsync(includeInactive ?? true, ct)))
-            .RequirePermission(PermissionNames.AppAdmin, PermissionNames.Staff);
+            .RequirePermission(Readers.Staff);
         staff.MapGet("/{id:int}/hr", async (int id, HttpContext http, HrService service, CancellationToken ct) =>
             WithoutPayUnless(await http.AllowsAsync(PermissionNames.FinancePay), [await service.GetEmployeeAsync(id, ct)])[0])
-            .RequirePermission(PermissionNames.AppAdmin, PermissionNames.Staff);
+            .RequirePermission(Readers.Staff);
         staff.MapPut("/{id:int}/hr", async (int id, UpdateEmploymentRequest request, HttpContext http, HrService service, LiveUpdates live, CancellationToken ct) =>
         {
             var employee = await service.UpdateEmploymentAsync(id, request, ct);
@@ -158,23 +158,24 @@ internal static class HrEndpoints
             return path is null ? Results.NotFound() : Results.File(path, PhotoStore.ContentTypeFor(path));
         }).AllowAnonymous();
 
-        var overtime = api.MapGroup("/overtime").WithTags("Attendance").RequireAuthorization(Policies.AnyStaff).RequirePermission(PermissionNames.Overtime);
+        // v0.8 part 4: the Attendance page shows the overtime next to the days, so reading it needs overtime or attendance.
+        var overtime = api.MapGroup("/overtime").WithTags("Attendance").RequireAuthorization(Policies.AnyStaff);
         overtime.MapGet("/", (DateOnly from, DateOnly to, int? staffId, AttendanceService service, CancellationToken ct) =>
-            service.OvertimeAsync(from, to, staffId, ct));
+            service.OvertimeAsync(from, to, staffId, ct)).RequirePermission(PermissionNames.Overtime, PermissionNames.Attendance);
         overtime.MapPost("/requests", (CreateOvertimeRequest request, ClaimsPrincipal user, AttendanceService service, CancellationToken ct) =>
-            service.RequestOvertimeAsync(request, user.StaffId(), ct));
+            service.RequestOvertimeAsync(request, user.StaffId(), ct)).RequirePermission(PermissionNames.Overtime);
         overtime.MapDelete("/requests/{id:int}", async (int id, AttendanceService service, CancellationToken ct) =>
         {
             await service.DeleteOvertimeRequestAsync(id, ct);
             return Results.NoContent();
-        });
+        }).RequirePermission(PermissionNames.Overtime);
         overtime.MapPut("/approvals/{staffId:int}/{date}", (int staffId, DateOnly date, ApproveOvertimeRequest request, ClaimsPrincipal user, AttendanceService service, CancellationToken ct) =>
-            service.ApproveOvertimeAsync(staffId, date, request, user.StaffId(), ct));
+            service.ApproveOvertimeAsync(staffId, date, request, user.StaffId(), ct)).RequirePermission(PermissionNames.Overtime);
         overtime.MapDelete("/approvals/{staffId:int}/{date}", async (int staffId, DateOnly date, AttendanceService service, CancellationToken ct) =>
         {
             await service.RemoveApprovalAsync(staffId, date, ct);
             return Results.NoContent();
-        });
+        }).RequirePermission(PermissionNames.Overtime);
 
         var absences = api.MapGroup("/absences").WithTags("Attendance").RequireAuthorization(Policies.AnyStaff).RequirePermission(PermissionNames.Leave);
         absences.MapGet("/", (DateOnly from, DateOnly to, int? staffId, AttendanceService service, CancellationToken ct) =>
@@ -242,13 +243,18 @@ internal static class HrEndpoints
 
     private static void MapPayrollAndFinance(RouteGroupBuilder api)
     {
-        var payroll = api.MapGroup("/payroll").WithTags("Payroll").RequireAuthorization(Policies.AnyStaff).RequirePermission(PermissionNames.FinancePayroll);
-        payroll.MapGet("/", (PayrollService service, CancellationToken ct) => service.ListAsync(ct));
-        payroll.MapGet("/{year:int}/{month:int}", (int year, int month, PayrollService service, CancellationToken ct) => service.GetAsync(year, month, ct));
+        // v0.8 part 4: the Bonuses & deductions page reads the months' list for which are paid (frozen); without
+        // finance.payroll its totals are left out.
+        var payroll = api.MapGroup("/payroll").WithTags("Payroll").RequireAuthorization(Policies.AnyStaff);
+        payroll.MapGet("/", async (HttpContext http, PayrollService service, CancellationToken ct) =>
+            WithoutTotalsUnless(await http.AllowsAsync(PermissionNames.FinancePayroll), await service.ListAsync(ct)))
+            .RequirePermission(PermissionNames.FinancePayroll, PermissionNames.FinanceAdjustments);
+        payroll.MapGet("/{year:int}/{month:int}", (int year, int month, PayrollService service, CancellationToken ct) => service.GetAsync(year, month, ct))
+            .RequirePermission(PermissionNames.FinancePayroll);
         payroll.MapPost("/{year:int}/{month:int}/pay", (int year, int month, PayPayrollRequest request, ClaimsPrincipal user, PayrollService service, CancellationToken ct) =>
-            service.PayAsync(year, month, request, user.StaffId(), ct));
+            service.PayAsync(year, month, request, user.StaffId(), ct)).RequirePermission(PermissionNames.FinancePayroll);
         payroll.MapGet("/{year:int}/{month:int}/staff/{staffId:int}", (int year, int month, int staffId, PayrollService service, CancellationToken ct) =>
-            service.PayslipAsync(year, month, staffId, ct));
+            service.PayslipAsync(year, month, staffId, ct)).RequirePermission(PermissionNames.FinancePayroll);
 
         var categories = api.MapGroup("/expense-categories").WithTags("Expenses").RequireAuthorization(Policies.AnyStaff);
         categories.MapGet("/", (bool? includeInactive, FinanceService service, CancellationToken ct) => service.CategoriesAsync(includeInactive ?? false, ct))
@@ -341,6 +347,10 @@ internal static class HrEndpoints
     /// <summary>Positions without their pay terms unless the login has <c>finance.pay</c> (H2).</summary>
     private static IReadOnlyList<PositionDto> WithoutPayUnless(bool allowed, IReadOnlyList<PositionDto> positions) =>
         allowed ? positions : positions.Select(p => p with { Terms = null, UpcomingTerms = null }).ToList();
+
+    /// <summary>v0.8 part 4: the payroll months without their totals unless the login has <c>finance.payroll</c>.</summary>
+    private static IReadOnlyList<PayrollSummaryDto> WithoutTotalsUnless(bool allowed, IReadOnlyList<PayrollSummaryDto> months) =>
+        allowed ? months : months.Select(m => m with { TotalNet = 0 }).ToList();
 
     /// <summary>Employees without their pay extras unless the login has <c>finance.pay</c> (H2).</summary>
     private static IReadOnlyList<EmployeeDto> WithoutPayUnless(bool allowed, IReadOnlyList<EmployeeDto> employees) =>

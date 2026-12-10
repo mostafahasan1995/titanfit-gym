@@ -44,11 +44,16 @@ internal static class ReceptionApp
 
             // H1: the staff attendance kiosk (every employee clocks in and out here, the receptionist too).
             new("staff-attendance", KioskIcons.Fingerprint, KioskText.Title, context => new StaffAttendancePage(context)),
+
+            // v0.8 part 4 (owner, 2026-12-09): the Admin pages the manager gave this login, in the group إدارة / Management
+            // (the Admin app's own pages, order and names; on the server's data; hidden when none is allowed).
+            .. Gym.Admin.StationManagement.Pages,
         ],
+        TextAssemblies = [typeof(Gym.Admin.StationManagement).Assembly],
 
         // H2 stage 2: the sidebar shows the pages the login's permissions allow (and follows a live change); a page that is
-        // not allowed any more also says so in its place.
-        CanOpenPage = (pageId, access) => ReceptionPermissions.ForPage(pageId) is not { } name || access.Allows(name),
+        // not allowed any more also says so in its place. v0.8 part 4: the Management pages by their Admin app permission.
+        CanOpenPage = ReceptionPermissions.CanOpenPage,
 
         // H2: the sample receptionist may delete and restore members (the manager ticked it for her), so the screenshots
         // show Delete and Restore.
@@ -93,6 +98,16 @@ internal static class ReceptionApp
             new("members-renew-terms", "members", view => ((MembersPage)view).ShowRenewTermsSampleAsync()),
             new("new-member-terms", "new-member", view => ((NewMemberPage)view).ShowTermsSampleAsync()),
 
+            // v0.8 part 4: the Management group. The manager gives the sample receptionist the plans, the reports, the weekly
+            // report, the expenses and today's exchange rate (her own overrides); the group opened over the check-in; the
+            // Plans page and the Reports inside the Reception app; the Plans page while the server cannot be reached; then
+            // the grants taken away again: the group goes at once (the live PermissionsChanged).
+            new("management-group", "check-in", view => ManagementForSmokeAsync(view, ManagementSampleGrants)),
+            new("management-plans", "plans", _ => Task.CompletedTask),
+            new("management-reports", "reports", _ => Task.CompletedTask),
+            new("management-offline", "plans", ServerOfflineForSmokeAsync),
+            new("management-removed", "check-in", view => ManagementForSmokeAsync(view, [])),
+
             // The exchange rate states: the chip in the header turns amber (an older rate) or goes away (no rate). The
             // station apps show no warning banner (owner, 2026-12-01); the Admin app and the 11:00 reminder do.
             new("rate-stale", "check-in", view => SimulateRateAsync(view, ExchangeRateState.Stale)),
@@ -114,6 +129,52 @@ internal static class ReceptionApp
         // Local-first (owner, 2026-12-01): this PC works on its own encrypted copy, also when the server cannot be reached.
         OpenLocalFirst = settings => StationApp.Open(settings.ServerUri, ModelScope.Reception),
     };
+
+    /// <summary>The Admin pages the sample receptionist is given for the Management smoke states (v0.8 part 4).</summary>
+    internal static IReadOnlyList<string> ManagementSampleGrants { get; } =
+    [
+        PermissionNames.Plans, PermissionNames.Reports, PermissionNames.ReportsWeekly, PermissionNames.FinanceExpenses,
+        PermissionNames.ExchangeRate,
+    ];
+
+    /// <summary>
+    /// Smoke screenshots (v0.8 part 4): the manager gives the signed-in receptionist <paramref name="grants"/> as her own
+    /// overrides (Admin > Permissions; she keeps Delete members, the sample setup's), the sidebar follows at once, and the
+    /// Management group is opened when it has pages.
+    /// </summary>
+    private static async Task ManagementForSmokeAsync(FrameworkElement view, IReadOnlyList<string> grants)
+    {
+        if (view is not PageView page)
+        {
+            return;
+        }
+
+        if (page.Context.Sync is SampleSyncStatus { IsOnline: false } sync)
+        {
+            sync.SimulateOnline();
+        }
+
+        var overrides = grants.Prepend(PermissionNames.MembersDelete).Select(name => new PermissionOverrideDto(name, true)).ToList();
+        await page.Context.Api.SetStaffPermissionsAsync(page.Context.Session.Staff.Id, new SetStaffPermissionsRequest(overrides)).ConfigureAwait(true);
+        await ReceptionAccess.For(page.Context).RefreshAsync(CancellationToken.None).ConfigureAwait(true);
+        if (grants.Count > 0)
+        {
+            await Gym.Admin.AdminNav.OpenGroupForSmokeAsync(view, Gym.Admin.StationManagement.GroupId).ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>
+    /// Smoke screenshots (v0.8 part 4): the server cannot be reached (the station works offline, one change waiting) and the
+    /// Management page is opened: "Needs a connection to the server" in its place. The next state is online again.
+    /// </summary>
+    private static async Task ServerOfflineForSmokeAsync(FrameworkElement view)
+    {
+        if (view is ServerPage page && page.ServerContext.Sync is SampleSyncStatus sync)
+        {
+            sync.SimulateOffline(1);
+            await page.OnShownAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+    }
 
     /// <summary>
     /// Smoke screenshots: the manager unticks these permissions of the Reception role (Admin > Permissions); the pages

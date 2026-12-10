@@ -6,7 +6,7 @@ namespace Gym.Admin;
 
 /// <summary>
 /// Finance (H1): the "Finance" group of the sidebar (penalties, bonuses and deductions, payroll, expenses, profit) and its
-/// smoke screenshot states. Spread into <see cref="AdminApp"/> (H2 adds the pay rules and the weekly report, AdminH2).
+/// smoke screenshot states. Spread into <see cref="AdminPages"/> (H2 adds the pay rules and the weekly report, AdminH2).
 /// </summary>
 internal static class AdminFinance
 {

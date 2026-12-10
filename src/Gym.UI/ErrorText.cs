@@ -114,6 +114,26 @@ public static class ErrorText
         };
     }
 
+    /// <summary>
+    /// v0.8 part 4: true when the error only means the server cannot be reached now (no answer, a time-out, the station's
+    /// <c>offline</c>, a gateway error while it restarts), not that the server refused or failed. <paramref name="ct"/>: a
+    /// cancellation of the caller's own is not one.
+    /// </summary>
+    public static bool IsConnectionFailure(Exception error, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        return error switch
+        {
+            GymApiException { Code: "offline" } => true,
+            GymApiException { StatusCode: HttpStatusCode.BadGateway or HttpStatusCode.GatewayTimeout } => true,
+            GymApiException { StatusCode: HttpStatusCode.ServiceUnavailable, Code: null } => true,
+            GymApiException => false,
+            HttpRequestException or TimeoutException or System.Net.Sockets.SocketException or System.IO.IOException => true,
+            OperationCanceledException => !ct.IsCancellationRequested,
+            _ => false,
+        };
+    }
+
     /// <summary>True when the error only means "not logged in any more" (the shell already goes back to the login).</summary>
     public static bool IsSessionExpired(Exception error) =>
         error is GymApiException { StatusCode: HttpStatusCode.Unauthorized };
