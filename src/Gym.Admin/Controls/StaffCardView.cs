@@ -322,12 +322,11 @@ internal static class StaffCardVisual
         {
             Text = layout.Code,
             FontFamily = body,
-            FontSize = 5.5,
+            FontSize = 5.2,
             Foreground = Muted,
             HorizontalAlignment = HorizontalAlignment.Center,
             FlowDirection = FlowDirection.LeftToRight,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = StaffCardLayout.QrSide,
+            Margin = new Thickness(-8, 1, -8, 0), // the whole code under the QR (a little wider than it)
         };
         var qrPanel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         qrPanel.Children.Add(qrImage);

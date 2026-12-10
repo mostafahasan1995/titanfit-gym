@@ -28,8 +28,13 @@
                 </DockPanel>
                 <DataGrid x:Name="PlansGrid" MouseDoubleClick="OnGridDoubleClick">
                     <DataGrid.Columns>
-                        <!-- v0.8: the plan's days ("30 يومًا"); the name wraps instead of being cut on a narrow screen. -->
-                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PlansText.Plan}}" Width="1.5*" MinWidth="84">
+                        <!-- v0.8: the plan's days ("30 يومًا"); the name wraps instead of being cut on a narrow screen.
+                             The star columns' weights are in the same proportion as their MinWidths (104 : 102 : 70 : 106), so on a
+                             narrow table they reach their minimum together. WPF's DataGrid gives the minimum to the columns that are
+                             under it once, shares the rest, then raises a column that fell under its minimum in that second share
+                             without taking it back from the others: with other weights the table needed 472 / 477 px of 470 at
+                             1366x768 125 % (v0.8 part 2 red run). Sum of the minimums + the Edit column = 468 px. -->
+                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PlansText.Plan}}" Width="1.04*" MinWidth="104">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <DockPanel VerticalAlignment="Center" LastChildFill="True">
@@ -37,13 +42,13 @@
                                             <controls:Icon Data="{x:Static ui:UiIcons.Calendar}" Size="18" Foreground="{DynamicResource Brush.Accent}"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
-                                        <TextBlock Text="{Binding Name}" Style="{DynamicResource Text.Strong}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                        <TextBlock Text="{Binding Name}" Style="{DynamicResource Text.Strong}" Margin="8,0,0,0" VerticalAlignment="Center"
                                                    TextWrapping="Wrap" TextTrimming="None" />
                                     </DockPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PlansText.Price}}" Width="1.1*" MinWidth="92">
+                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PlansText.Price}}" Width="1.02*" MinWidth="102">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel VerticalAlignment="Center">
@@ -53,23 +58,22 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PlansText.PerDay}}" Width="0.8*" MinWidth="72">
+                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PlansText.PerDay}}" Width="0.7*" MinWidth="70">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <controls:MoneyText Amount="{Binding PerDay}" Style="{DynamicResource Text.Caption}" />
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PlansText.Status}}" Width="0.9*" MinWidth="96">
+                        <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:PlansText.Status}}" Width="1.06*" MinWidth="106">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <controls:StatusPill Tone="{Binding Tone}" Text="{Binding StatusText}" HorizontalAlignment="Left" />
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <!-- A fixed width (the Edit button in English and Arabic): an Auto column grows when its rows are drawn, after the
-                             star columns were shared out, and the table then needed 2 px more than it had at 1366x768 125 % (v0.8). -->
-                        <DataGridTemplateColumn Width="100" CanUserResize="False">
+                        <!-- A fixed width: the Edit button (56 px in Arabic) and the cell's padding. -->
+                        <DataGridTemplateColumn Width="86" CanUserResize="False">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <Button Style="{DynamicResource Button.Ghost}" Content="{ui:Loc {x:Static ui:CommonText.Edit}}"
