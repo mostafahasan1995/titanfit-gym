@@ -10,8 +10,8 @@ using Gym.UI.Shell;
 namespace Gym.Admin;
 
 /// <summary>
-/// The Admin app for the shared shell: name, default station name and the sidebar pages (in order).
-/// To add a page: a PageView in Pages/, its strings in AdminText, one line below. The smoke screenshots pick it up.
+/// The Admin app for the shared shell: name, default station name, the sidebar pages (in order; since v0.8 part 4 in
+/// Gym.AdminPages, <see cref="AdminPages"/>, shared with the Reception app's Management group) and the smoke states.
 /// </summary>
 internal static class AdminApp
 {

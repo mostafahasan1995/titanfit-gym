@@ -20,6 +20,13 @@ namespace Gym.Reception;
 /// </summary>
 internal static class ReceptionApp
 {
+    /// <summary>The Admin pages the sample receptionist is given for the Management smoke states (v0.8 part 4).</summary>
+    internal static IReadOnlyList<string> ManagementSampleGrants { get; } =
+    [
+        PermissionNames.Plans, PermissionNames.Reports, PermissionNames.ReportsWeekly, PermissionNames.FinanceExpenses,
+        PermissionNames.ExchangeRate,
+    ];
+
     public static AppDefinition Definition { get; } = new()
     {
         App = GymApp.Reception,
@@ -129,13 +136,6 @@ internal static class ReceptionApp
         // Local-first (owner, 2026-12-01): this PC works on its own encrypted copy, also when the server cannot be reached.
         OpenLocalFirst = settings => StationApp.Open(settings.ServerUri, ModelScope.Reception),
     };
-
-    /// <summary>The Admin pages the sample receptionist is given for the Management smoke states (v0.8 part 4).</summary>
-    internal static IReadOnlyList<string> ManagementSampleGrants { get; } =
-    [
-        PermissionNames.Plans, PermissionNames.Reports, PermissionNames.ReportsWeekly, PermissionNames.FinanceExpenses,
-        PermissionNames.ExchangeRate,
-    ];
 
     /// <summary>
     /// Smoke screenshots (v0.8 part 4): the manager gives the signed-in receptionist <paramref name="grants"/> as her own
