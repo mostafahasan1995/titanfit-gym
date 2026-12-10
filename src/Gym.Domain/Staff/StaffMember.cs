@@ -35,6 +35,7 @@ public class StaffMember
     public const int PasswordMinLength = 6;
     public const int PasswordMaxLength = 128;
     public const int DeleteNoteMaxLength = 300;
+    public const int PhotoFileMaxLength = 200;
 
     public int Id { get; set; }
 
@@ -83,6 +84,12 @@ public class StaffMember
     public string? DeleteNote { get; set; }
 
     public bool IsDeleted => DeletedAt is not null;
+
+    /// <summary>
+    /// v0.8: file name of his photo in the server's photo folder (webcam or file, JPEG or PNG up to 5 MB, like the members'),
+    /// or null. Synced to the stations; a Reception PC keeps the bytes for the attendance kiosk card (also offline).
+    /// </summary>
+    public string? PhotoFile { get; set; }
 
     /// <summary>A username is the login (H2: the role is optional; the permissions say what it may do).</summary>
     public bool HasLogin => Username is not null;

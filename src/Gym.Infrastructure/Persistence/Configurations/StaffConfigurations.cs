@@ -27,6 +27,9 @@ internal sealed class StaffMemberConfiguration : IEntityTypeConfiguration<StaffM
         b.Property(s => s.DeleteNote).HasMaxLength(StaffMember.DeleteNoteMaxLength);
         b.HasOne<StaffMember>().WithMany().HasForeignKey(s => s.DeletedById).OnDelete(DeleteBehavior.Restrict);
         b.Ignore(s => s.IsDeleted);
+
+        // v0.8: the staff photo (a file in the photos folder, like the members').
+        b.Property(s => s.PhotoFile).HasMaxLength(StaffMember.PhotoFileMaxLength);
     }
 }
 
