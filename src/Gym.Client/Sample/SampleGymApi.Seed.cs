@@ -170,6 +170,7 @@ public sealed partial class SampleGymApi
         SeedCafeNet();
         SeedListData();
         SeedDocuments();
+        SeedStaffPhotos();
     }
 
     private void SeedCafeteria(Random random)

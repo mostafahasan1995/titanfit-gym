@@ -3,6 +3,7 @@ using System.Windows.Media.Imaging;
 using Gym.Admin;
 using Gym.Admin.Logic;
 using Gym.Admin.Pages;
+using Gym.Camera;
 using Gym.Client.Sample;
 using Gym.Contracts;
 using Gym.Domain;

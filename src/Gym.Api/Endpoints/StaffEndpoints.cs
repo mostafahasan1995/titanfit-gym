@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Gym.Api.Auth;
 using Gym.Api.Live;
+using Gym.Infrastructure.Storage;
 
 namespace Gym.Api.Endpoints;
 
@@ -53,6 +54,36 @@ internal static class StaffEndpoints
             await service.RestoreAsync(id, user.StaffId(), ct);
             return await service.GetAsync(id, ct);
         }).RequirePermission(PermissionNames.StaffDelete);
+
+        // v0.8: the staff photo (webcam or file in the Admin app). Body: the image bytes with Content-Type image/jpeg or
+        // image/png (max 5 MB), like a member photo. A deleted staff member keeps his photo. The Reception PCs download it
+        // with the sync (app.reception) for the attendance kiosk card, also offline.
+        staff.MapPut("/{id:int}/photo", async (int id, HttpRequest request, StaffService service, PhotoStore photos, CancellationToken ct) =>
+        {
+            var extension = PhotoStore.ExtensionFor(request.ContentType)
+                ?? throw new DomainException("unsupported_photo_type", "Send the photo as image/jpeg or image/png.");
+            if (request.ContentLength > PhotoStore.MaxBytes)
+            {
+                throw new DomainException("photo_too_large", "The photo can be at most 5 MB.");
+            }
+
+            await service.EnsureExistsAsync(id, ct);
+            var file = await photos.SaveStaffAsync(id, request.Body, extension, ct);
+            photos.Delete(await service.SetPhotoAsync(id, file, ct));
+            return await service.GetAsync(id, ct);
+        }).RequirePermission(PermissionNames.Staff);
+
+        staff.MapDelete("/{id:int}/photo", async (int id, StaffService service, PhotoStore photos, CancellationToken ct) =>
+        {
+            photos.Delete(await service.RemovePhotoAsync(id, ct));
+            return await service.GetAsync(id, ct);
+        }).RequirePermission(PermissionNames.Staff);
+
+        staff.MapGet("/{id:int}/photo", async (int id, StaffService service, PhotoStore photos, CancellationToken ct) =>
+        {
+            var path = photos.GetPath(await service.GetPhotoFileAsync(id, ct));
+            return path is null ? Results.NotFound() : Results.File(path, PhotoStore.ContentTypeFor(path));
+        }).RequirePermission(PermissionNames.AppAdmin, PermissionNames.Staff, PermissionNames.AppReception, PermissionNames.StaffAttendance);
 
         // Club trainers' monthly ratings (1-5 stars + note). Setting a month again replaces that month's rating.
         staff.MapGet("/{id:int}/ratings", (int id, StaffService service, CancellationToken ct) => service.GetRatingsAsync(id, ct))

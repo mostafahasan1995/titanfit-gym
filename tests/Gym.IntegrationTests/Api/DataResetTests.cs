@@ -23,6 +23,9 @@ public sealed class DataResetTests(ApiFactory fx) : IClassFixture<ApiFactory>
         fx.Time.Set(TestTimeProvider.DefaultStart);
         var admin = await fx.AdminAsync();
         var (staff, product) = await ActivityAsync(admin);
+
+        // v0.8 part 3: the staff keep their photos (setup); only the members' photos go.
+        var staffPhoto = await admin.UploadStaffPhotoAsync(staff.Id, TestData.TinyJpeg, "image/jpeg");
         var before = await CountsAsync();
         foreach (var table in new[]
         {
@@ -35,8 +38,10 @@ public sealed class DataResetTests(ApiFactory fx) : IClassFixture<ApiFactory>
         }
 
         var epoch = await EpochAsync();
-        var photos = Directory.GetFiles(Path.Combine(fx.DataPath, "photos"));
+        var photos = Directory.GetFiles(Path.Combine(fx.DataPath, "photos")).Where(f => !Path.GetFileName(f).StartsWith("staff-", StringComparison.Ordinal)).ToArray();
         Assert.NotEmpty(photos);
+        var staffFiles = Directory.GetFiles(Path.Combine(fx.DataPath, "photos"), "staff-*");
+        Assert.NotEmpty(staffFiles);
 
         var result = await admin.ResetDataAsync(new ResetDataRequest(ApiFactory.AdminPassword));
 
@@ -78,8 +83,11 @@ public sealed class DataResetTests(ApiFactory fx) : IClassFixture<ApiFactory>
         Assert.Equal(newEpoch, (await admin.GetSyncChangesAsync("reception", 0, 10)).Epoch);
         Assert.Equal(newEpoch, (await admin.GetSyncChangesAsync("cafeteria", 0, 10)).Epoch);
 
-        // The members' photos are deleted from the photos folder.
+        // The members' photos are deleted from the photos folder; the staff photos stay with the staff.
         Assert.All(photos, file => Assert.False(File.Exists(file), $"{file} is still there"));
+        Assert.All(staffFiles, file => Assert.True(File.Exists(file), $"{file} was deleted"));
+        Assert.Equal(staffPhoto.PhotoUrl, (await admin.GetStaffMemberAsync(staff.Id)).PhotoUrl);
+        Assert.Equal(TestData.TinyJpeg, await admin.GetStaffPhotoAsync(staff.Id));
 
         // The numbers start again from 1; the item's stock is 0; the setup works as before (logins, plans, items).
         var first = await admin.NewMemberAsync(firstName: "After", lastName: "Reset");

@@ -48,6 +48,8 @@ public static class AppHost
             theme = null;
         }
 
+        // v0.8: the PC's fingerprint reader (ZKTeco SDK when installed), before the pages that follow it.
+        Hardware.FingerprintDevice.UseInstalledReader(definition.FingerprintReader);
         var window = new StationWindow(definition, StationServices.ForServer(app: definition), language, theme);
 
         // An unexpected error in a screen shows as a red toast instead of closing the app.

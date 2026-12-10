@@ -43,7 +43,12 @@
                         <DataGridTemplateColumn Header="{ui:Loc {x:Static pages:StaffText.ColumnName}}" Width="2.5*" MinWidth="84">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding Name}" Style="{DynamicResource Text.Strong}" FontSize="14" VerticalAlignment="Center" />
+                                    <!-- v0.8: the staff photo (a person icon without one). -->
+                                    <DockPanel VerticalAlignment="Center">
+                                        <controls:Avatar DockPanel.Dock="Left" Source="{Binding Photo}" Width="32" Height="32" ui:ThemeAssist.CornerRadius="10"
+                                                         Margin="0,0,10,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Name}" Style="{DynamicResource Text.Strong}" FontSize="14" VerticalAlignment="Center" />
+                                    </DockPanel>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
@@ -92,11 +97,15 @@
                 <ScrollViewer x:Name="DetailPanel" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                     <StackPanel Margin="0,0,8,0">
                         <DockPanel>
-                            <Border DockPanel.Dock="Left" Width="48" Height="48" CornerRadius="14" Background="{DynamicResource Brush.AccentSoft}"
-                                    VerticalAlignment="Top">
-                                <controls:Icon x:Name="DetailIcon" Data="{x:Static ui:UiIcons.User}" Size="24" Foreground="{DynamicResource Brush.Accent}"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
+                            <!-- v0.8: his photo over the icon tile (the tile shows when he has none). -->
+                            <Grid DockPanel.Dock="Left" Width="72" Height="72" VerticalAlignment="Top">
+                                <Border CornerRadius="18" Background="{DynamicResource Brush.AccentSoft}">
+                                    <controls:Icon x:Name="DetailIcon" Data="{x:Static ui:UiIcons.User}" Size="30" Foreground="{DynamicResource Brush.Accent}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <Border x:Name="DetailPhoto" CornerRadius="18" BorderThickness="1" BorderBrush="{DynamicResource Brush.GlassBorderStrong}"
+                                        Visibility="Collapsed" />
+                            </Grid>
                             <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
                                 <TextBlock x:Name="DetailName" Style="{DynamicResource Text.H2}" HorizontalAlignment="Left" TextWrapping="Wrap" TextTrimming="None" />
                                 <WrapPanel Margin="0,6,0,0">
@@ -160,6 +169,10 @@
                         <WrapPanel Margin="0,16,0,0">
                             <Button Style="{DynamicResource Button.Secondary}" Padding="16,0" Margin="0,0,10,8"
                                     Content="{ui:Loc {x:Static ui:CommonText.Edit}}" Click="OnEditClick" />
+                            <Button x:Name="PhotoButton" Style="{DynamicResource Button.Secondary}" Padding="14,0" Margin="0,0,10,8"
+                                    ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Camera}" Click="OnPhotoClick" />
+                            <Button x:Name="RemovePhotoButton" Style="{DynamicResource Button.Ghost}" Padding="14,0" Margin="0,0,10,8"
+                                    Content="{ui:Loc {x:Static pages:StaffHrText.RemovePhoto}}" Click="OnRemovePhotoClick" />
                             <Button x:Name="ResetButton" Style="{DynamicResource Button.Secondary}" Padding="16,0" Margin="0,0,10,8" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Lock}"
                                     Content="{ui:Loc {x:Static pages:StaffText.ResetPassword}}" Click="OnResetClick" />
                             <Button x:Name="DeleteButton" Style="{DynamicResource Button.Ghost}" Padding="14,0" Margin="0,0,0,8" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Trash}"

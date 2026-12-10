@@ -3,17 +3,16 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
-using Gym.Reception.Hardware;
 using Gym.UI;
 
-namespace Gym.Reception.Views;
+namespace Gym.Camera;
 
 public enum CameraMode
 {
     /// <summary>Check-in: the scan frame and "Show your QR code".</summary>
     Scan,
 
-    /// <summary>Member photo: the face oval.</summary>
+    /// <summary>Member or staff photo: the face oval.</summary>
     Photo,
 }
 
@@ -108,16 +107,16 @@ public partial class CameraView : UserControl
         var language = UiLanguage.Current;
         var camera = BidiText.Ltr(feed?.CameraLabel);
         var (text, brush) = sample
-            ? (ReceptionText.CameraSample.For(language), "Brush.TextSecondary")
+            ? (CameraText.CameraSample.For(language), "Brush.TextSecondary")
             : state switch
             {
-                CameraState.Starting => (ReceptionText.CameraStarting.For(language), "Brush.Warning"),
-                CameraState.Running => (mode == CameraMode.Scan ? ReceptionText.CameraScanning.Format(language, camera) : camera, "Brush.Good"),
-                CameraState.NoCamera => (ReceptionText.CameraNone.For(language), "Brush.Bad"),
+                CameraState.Starting => (CameraText.CameraStarting.For(language), "Brush.Warning"),
+                CameraState.Running => (mode == CameraMode.Scan ? CameraText.CameraScanning.Format(language, camera) : camera, "Brush.Good"),
+                CameraState.NoCamera => (CameraText.CameraNone.For(language), "Brush.Bad"),
                 CameraState.Failed => (feed?.Error is { Length: > 0 } error
-                    ? ReceptionText.CameraFailedWithError.Format(language, error)
-                    : ReceptionText.CameraFailed.For(language), "Brush.Bad"),
-                _ => (ReceptionText.CameraOff.For(language), "Brush.TextSecondary"),
+                    ? CameraText.CameraFailedWithError.Format(language, error)
+                    : CameraText.CameraFailed.For(language), "Brush.Bad"),
+                _ => (CameraText.CameraOff.For(language), "Brush.TextSecondary"),
             };
         StatusText.Text = BidiText.FixNumbers(text, language);
         StatusDot.SetResourceReference(Shape.FillProperty, brush);
@@ -125,12 +124,12 @@ public partial class CameraView : UserControl
         var broken = !sample && state is CameraState.NoCamera or CameraState.Failed;
         if (mode == CameraMode.Scan)
         {
-            HintTitle.Text = (broken ? ReceptionText.ScanHintNoCamera : ReceptionText.ScanHintTitle).For(language);
-            HintText.Text = (broken ? ReceptionText.ScanHintNoCameraText : ReceptionText.ScanHintText).For(language);
+            HintTitle.Text = (broken ? CameraText.ScanHintNoCamera : CameraText.ScanHintTitle).For(language);
+            HintText.Text = (broken ? CameraText.ScanHintNoCameraText : CameraText.ScanHintText).For(language);
         }
         else
         {
-            HintText.Text = (broken ? ReceptionText.PhotoHintNoCamera : ReceptionText.PhotoHint).For(language);
+            HintText.Text = (broken ? CameraText.PhotoHintNoCamera : CameraText.PhotoHint).For(language);
         }
     }
 

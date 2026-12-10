@@ -68,6 +68,10 @@ public sealed class SelfTestTests
         Assert.Contains("libSkiaSharp.dll", AdminSelfTest.SkiaSharpLibrary(), StringComparison.Ordinal);
         Assert.Contains("libHarfBuzzSharp.dll", AdminSelfTest.HarfBuzzLibrary(), StringComparison.Ordinal);
         Assert.Contains("column pixels", AdminSelfTest.DashboardChart(), StringComparison.Ordinal);
+
+        // v0.8: the webcam of the staff photo (the Reception app's OpenCV, shared in Gym.Camera).
+        var openCv = Assert.Single(AdminSelfTest.Checks, c => c.Name.StartsWith("OpenCV native library", StringComparison.Ordinal));
+        Assert.StartsWith("OpenCV 4.", openCv.Run(), StringComparison.Ordinal);
     }
 
     [Fact]

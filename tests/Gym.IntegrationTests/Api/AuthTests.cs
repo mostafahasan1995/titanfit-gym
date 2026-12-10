@@ -36,6 +36,7 @@ public sealed class AuthTests(ApiFactory fx) : IClassFixture<ApiFactory>
     [
         "/health", "/api/auth/login", "/api/setup/status", "/api/setup/admin", "/api/exchange-rates/reminder",
         "/api/attendance/kiosk/punch", "/api/attendance/kiosk/today", "/api/attendance/kiosk/fingerprints",
+        "/api/attendance/kiosk/staff/{id:int}/photo",
     ];
 
     [Fact]

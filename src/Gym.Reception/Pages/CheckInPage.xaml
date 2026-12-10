@@ -11,6 +11,7 @@
                 xmlns:shell="clr-namespace:Gym.UI.Shell;assembly=Gym.UI"
                 xmlns:controls="clr-namespace:Gym.UI.Controls;assembly=Gym.UI"
                 xmlns:views="clr-namespace:Gym.Reception.Views"
+                xmlns:camera="clr-namespace:Gym.Camera;assembly=Gym.Camera"
                 xmlns:att="clr-namespace:Gym.UI.Attendance;assembly=Gym.UI"
                 xmlns:local="clr-namespace:Gym.Reception">
     <shell:PageView.Resources>
@@ -109,7 +110,7 @@
                 <RowDefinition Height="16" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <views:CameraView x:Name="Camera" Grid.Row="0" />
+            <camera:CameraView x:Name="Camera" Grid.Row="0" />
 
             <!-- Manual entry, compact so the camera keeps its height: the label (and the fingerprint state at the end), then the
                  member number, Check in and the camera picker in one row (the picker goes below on a narrow card). -->

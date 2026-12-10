@@ -30,6 +30,30 @@ public static class KioskText
 
     public static LocalText ReaderError { get; } = new("Fingerprint reader error", "خطأ في قارئ البصمة");
 
+    // v0.8: what the ZKTeco reader says when an enrolment does not work.
+
+    public static LocalText ReaderBusy { get; } = new(
+        "The fingerprint reader is in use by another TITANFIT window (the attendance kiosk). Close it and try again.",
+        "قارئ البصمة مستخدم في نافذة أخرى من TITANFIT (جهاز الحضور). أغلقها ثم حاول مرة أخرى.");
+
+    public static LocalText EnrollDifferentFinger { get; } = new(
+        "The presses were not of the same finger. Start again and press the same finger 3 times.",
+        "لم تكن الضغطات للإصبع نفسه. ابدأ من جديد وضع الإصبع نفسه 3 مرات.");
+
+    public static LocalText EnrollMergeFailed { get; } = new(
+        "The reader could not read this finger well enough. Clean the sensor and start again.",
+        "لم يتمكن القارئ من قراءة هذا الإصبع جيدًا. نظّف سطح القارئ وابدأ من جديد.");
+
+    /// <summary>The message for a reader exception (not connected, busy, a failed enrolment), or null for another one.</summary>
+    public static LocalText? ReaderProblem(Exception error) => error switch
+    {
+        Hardware.FingerprintReaderNotConnectedException => ReaderNotConnected,
+        Hardware.FingerprintReaderBusyException => ReaderBusy,
+        Hardware.FingerprintEnrollmentException { Problem: Hardware.FingerprintEnrollmentProblem.DifferentFinger } => EnrollDifferentFinger,
+        Hardware.FingerprintEnrollmentException => EnrollMergeFailed,
+        _ => null,
+    };
+
     public static LocalText FullScreen { get; } = new("Full screen", "ملء الشاشة");
 
     public static LocalText ExitFullScreen { get; } = new("Exit full screen (Esc)", "إنهاء ملء الشاشة (Esc)");
@@ -105,6 +129,11 @@ public static class KioskText
     public static LocalText FingerNotRecognisedNote { get; } = new(
         "Try again, or use your staff QR card or ID card.",
         "حاول مرة أخرى، أو استخدم بطاقة الموظف أو البطاقة الشخصية.");
+
+    /// <summary>v0.8, at the member check-in: an unknown finger.</summary>
+    public static LocalText FingerNotRecognisedCheckIn { get; } = new(
+        "Try again, or use the member QR code or number.",
+        "حاول مرة أخرى، أو استخدم رمز QR أو رقم المشترك.");
 
     public static LocalText NotAllowed { get; } = new("Not allowed", "غير مسموح");
 

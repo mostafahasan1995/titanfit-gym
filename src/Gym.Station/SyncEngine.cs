@@ -670,54 +670,80 @@ public sealed class SyncEngine : ISyncStatus, IAsyncDisposable
         }
     }
 
-    /// <summary>Downloads the member photos this PC does not have yet (Reception), up to <paramref name="limit"/>.</summary>
+    /// <summary>
+    /// Downloads the member photos and (v0.8) the staff photos this PC does not have yet (Reception), up to
+    /// <paramref name="limit"/> of each kind. Returns how many arrived.
+    /// </summary>
     public async Task<int> DownloadPhotosAsync(int limit, CancellationToken ct = default)
     {
-        IReadOnlyList<(Guid MemberId, string File)> missing;
+        IReadOnlyList<(Guid MemberId, string File)> members;
+        IReadOnlyList<(int StaffId, string File)> staff;
         await using (var connection = store.OpenConnection())
         {
-            missing = await Bookkeeping.MissingPhotosAsync(connection, limit, ct);
+            members = await Bookkeeping.MissingPhotosAsync(connection, limit, ct);
+            staff = await Bookkeeping.MissingStaffPhotosAsync(connection, limit, ct);
         }
 
-        var done = 0;
         var renewed = false;
-        foreach (var (memberId, file) in missing)
+        var done = 0;
+        foreach (var (memberId, file) in members)
         {
-            byte[]? bytes;
+            if (await DownloadAsync(c => transport.GetMemberPhotoAsync(memberId, c)) is not { } bytes)
+            {
+                return done;
+            }
+
+            await using var connection = store.OpenConnection();
+            await Bookkeeping.PutPhotoAsync(connection, null, memberId, file, bytes, ct);
+            done++;
+        }
+
+        foreach (var (staffId, file) in staff)
+        {
+            if (await DownloadAsync(c => transport.GetStaffPhotoAsync(staffId, c)) is not { } bytes)
+            {
+                return done;
+            }
+
+            await using var connection = store.OpenConnection();
+            await Bookkeeping.PutStaffPhotoAsync(connection, null, staffId, file, bytes, ct);
+            done++;
+        }
+
+        return done;
+
+        // The photo's bytes (empty when the server has none: not asked again until it changes); null when the server
+        // cannot be reached or the login is gone (the PC counts as offline and the rest waits for the next round).
+        async Task<byte[]?> DownloadAsync(Func<CancellationToken, Task<byte[]?>> get)
+        {
             try
             {
-                bytes = await transport.GetMemberPhotoAsync(memberId, ct);
+                return await get(ct) ?? [];
             }
             catch (GymApiException e) when (e.StatusCode == HttpStatusCode.Unauthorized && !renewed)
             {
                 renewed = true;
                 if (!await RenewTokenAsync(ct))
                 {
-                    break;
+                    return null;
                 }
 
                 try
                 {
-                    bytes = await transport.GetMemberPhotoAsync(memberId, ct);
+                    return await get(ct) ?? [];
                 }
                 catch (Exception again) when (IsServerFailure(again, ct) || again is GymApiException { StatusCode: HttpStatusCode.Unauthorized })
                 {
                     SetOnline(false);
-                    break;
+                    return null;
                 }
             }
             catch (Exception e) when (IsServerFailure(e, ct) || e is GymApiException { StatusCode: HttpStatusCode.Unauthorized })
             {
                 SetOnline(false);
-                break;
+                return null;
             }
-
-            await using var connection = store.OpenConnection();
-            await Bookkeeping.PutPhotoAsync(connection, null, memberId, file, bytes ?? [], ct);
-            done++;
         }
-
-        return done;
     }
 
     /// <summary>A token for the push and pull: the current one, or a new login with this session's credentials.</summary>

@@ -96,6 +96,9 @@ public static class KioskSmoke
 
         await view.LoadAsync().ConfigureAwait(true);
         view.ShowResult(result);
+
+        // v0.8: the staff member's photo on the card.
+        await view.PhotoLoading.ConfigureAwait(true);
     }
 
     /// <summary>The active staff with a QR card and a shift today (not a day off, no leave), earliest shift first.</summary>

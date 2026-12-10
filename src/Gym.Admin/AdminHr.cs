@@ -28,6 +28,10 @@ internal static class AdminHr
         new("staff-pay", "staff", view => ((StaffPage)view).PayForSmokeAsync()),
         new("staff-card", "staff", view => ((StaffPage)view).CardForSmokeAsync()),
         new("staff-fingerprints", "staff", view => ((StaffPage)view).FingerprintsForSmokeAsync()),
+
+        // v0.8: the staff photo (a file chosen in the photo dialog) and a person without one.
+        new("staff-photo", "staff", view => ((StaffPage)view).PhotoForSmokeAsync()),
+        new("staff-no-photo", "staff", view => ((StaffPage)view).ShowWithoutPhotoForSmokeAsync()),
         new("positions-upcoming", "positions", view => ((PositionsPage)view).ShowUpcomingForSmokeAsync()),
         new("positions-terms", "positions", view => ((PositionsPage)view).TermsForSmokeAsync()),
         new("positions-shifts", "positions", view => Open(((PositionsPage)view).ShowShiftsForSmoke)),

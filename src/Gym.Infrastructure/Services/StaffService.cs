@@ -313,8 +313,45 @@ public sealed class StaffService(GymDbContext db, GymClock clock, IPasswordHashe
         ArgumentNullException.ThrowIfNull(s);
         return new(
             s.Id, s.FullName, s.Phone, s.Type, s.IsActive, s.Username, s.Role, s.CanLogIn, s.CreatedAt, s.LastLoginAt, s.PositionId,
-            s.DeletedAt is { } at ? new DeletedInfoDto(at, s.DeletedById, deletedBy, s.DeleteNote) : null);
+            s.DeletedAt is { } at ? new DeletedInfoDto(at, s.DeletedById, deletedBy, s.DeleteNote) : null,
+            Dto.StaffPhotoUrl(s.Id, s.PhotoFile));
     }
+
+    /// <summary>
+    /// v0.8: stores the new photo file name (the file is saved by the caller) and returns the old one to delete, or null.
+    /// A deleted staff member keeps his photo; a photo can be changed while he is deleted too.
+    /// </summary>
+    public async Task<string?> SetPhotoAsync(int id, string photoFile, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(photoFile);
+        var staff = await FindAsync(id, ct);
+        var old = staff.PhotoFile;
+        staff.PhotoFile = photoFile;
+        await db.SaveChangesAsync(ct);
+        return old;
+    }
+
+    /// <summary>v0.8: removes the photo; returns the old file name to delete (null when he had none: nothing changes).</summary>
+    public async Task<string?> RemovePhotoAsync(int id, CancellationToken ct = default)
+    {
+        var staff = await FindAsync(id, ct);
+        var old = staff.PhotoFile;
+        if (old is not null)
+        {
+            staff.PhotoFile = null;
+            await db.SaveChangesAsync(ct);
+        }
+
+        return old;
+    }
+
+    /// <summary>v0.8: the staff member's photo file name, or null (also a deleted staff member's); 404 for an unknown id.</summary>
+    public async Task<string?> GetPhotoFileAsync(int id, CancellationToken ct = default) =>
+        (await db.Staff.AsNoTracking().Where(s => s.Id == id).Select(s => new { s.PhotoFile }).FirstOrDefaultAsync(ct)
+            ?? throw new NotFoundException("staff_not_found", $"Staff member {id} does not exist.")).PhotoFile;
+
+    /// <summary>404 <c>staff_not_found</c> for an unknown id (before a photo file is written).</summary>
+    public async Task EnsureExistsAsync(int id, CancellationToken ct = default) => await FindAsync(id, ct);
 
     /// <summary>Whether a position is the built-in Administrator (its logins are full administrators).</summary>
     public Task<bool> IsAdministratorPositionAsync(int? positionId, CancellationToken ct = default) => IsAdministratorPositionAsync(db, positionId, ct);

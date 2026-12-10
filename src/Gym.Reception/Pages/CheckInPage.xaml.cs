@@ -6,11 +6,11 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Gym.Camera;
 using Gym.Client;
 using Gym.Client.Sample;
 using Gym.Contracts;
 using Gym.Domain;
-using Gym.Reception.Hardware;
 using Gym.Reception.Logic;
 using Gym.Reception.Views;
 using Gym.UI;
@@ -35,6 +35,7 @@ public partial class CheckInPage : PageView
     private readonly SemaphoreSlim checkInGate = new(1, 1);
     private readonly ObservableCollection<RecentCheckIn> recent = [];
     private readonly PageGate gate;
+    private readonly FingerprintScanLoop fingerLoop;
     private CheckInResultDto? shown;
     private MemberDto? shownMember;
     private SubscriptionDto? shownSubscription;
@@ -71,15 +72,24 @@ public partial class CheckInPage : PageView
             }
         };
         FingerprintDevice.Reader.StateChanged += (_, _) => Dispatcher.InvokeAsync(ShowFingerprintMethod);
+
+        // v0.8: a finger on the reader (only while one is plugged in), matched on this PC against the members' templates.
+        fingerLoop = new FingerprintScanLoop(
+            FingerprintDevice.Reader,
+            ct => Context.Api.GetFingerprintTemplatesAsync(FingerprintOwner.Member, ct),
+            id => Dispatcher.InvokeAsync(() => OnFingerAsync(id)).Task.Unwrap());
         ApplyTexts();
     }
 
-    /// <summary>How a member was identified at the door. A fingerprint reader can be added here later (new server check-in method).</summary>
+    /// <summary>How a member was identified at the door.</summary>
     public enum CheckInSource
     {
         Camera,
         BarcodeScanner,
         Typed,
+
+        /// <summary>v0.8: his finger on the ZKTeco reader (the server's check-in method <c>Fingerprint</c>).</summary>
+        Fingerprint,
     }
 
     public override async Task OnShownAsync(CancellationToken cancellationToken)
@@ -87,6 +97,7 @@ public partial class CheckInPage : PageView
         if (!await gate.CheckAsync(cancellationToken).ConfigureAwait(true))
         {
             StopCamera();
+            await fingerLoop.StopAsync().ConfigureAwait(true);
             return;
         }
 
@@ -105,6 +116,7 @@ public partial class CheckInPage : PageView
         }
 
         StartCamera();
+        fingerLoop.Start();
         ManualBox.Focus();
     }
 
@@ -197,14 +209,41 @@ public partial class CheckInPage : PageView
         RenderCard();
     }
 
-    /// <summary>The fingerprint as a way in: waiting for the reader until one is connected (H1).</summary>
+    /// <summary>The fingerprint as a way in (v0.8): "ready" only while a reader is plugged in, else "not connected".</summary>
     private void ShowFingerprintMethod()
     {
-        var ready = FingerprintDevice.Reader.State == FingerprintReaderState.Ready;
-        FingerprintMethodText.Text = (ready ? ReceptionHrText.CheckInFingerprintReady : ReceptionHrText.CheckInFingerprintWaiting).For(Context.Language);
-        var brush = ready ? "Brush.Good" : "Brush.TextSecondary";
+        var (text, brush) = FingerprintDevice.Reader.State switch
+        {
+            FingerprintReaderState.Ready => (ReceptionHrText.CheckInFingerprintReady, "Brush.Good"),
+            FingerprintReaderState.Error => (KioskText.ReaderError, "Brush.Bad"),
+            _ => (KioskText.ReaderNotConnected, "Brush.TextSecondary"),
+        };
+        FingerprintMethodText.Text = text.For(Context.Language);
         FingerprintMethodText.SetResourceReference(TextBlock.ForegroundProperty, brush);
         FingerprintMethodIcon.SetResourceReference(Icon.ForegroundProperty, brush);
+    }
+
+    /// <summary>A finger was read: the member whose template matched checks in; an unknown finger is told (nothing is recorded).</summary>
+    private async Task OnFingerAsync(long? templateId)
+    {
+        if (!IsVisible)
+        {
+            return;
+        }
+
+        if (templateId is { } id)
+        {
+            await CheckInAsync(null, null, CheckInSource.Fingerprint, debounce: false, fingerprintId: id).ConfigureAwait(true);
+            return;
+        }
+
+        Camera.FlashRead();
+        if (!Context.IsSample)
+        {
+            SoundService.Play(UiSound.Error);
+        }
+
+        Context.Ui.Toast(KioskText.FingerNotRecognised.For(Context.Language) + ". " + KioskText.FingerNotRecognisedCheckIn.For(Context.Language), ToastKind.Warning);
     }
 
     // Camera
@@ -291,6 +330,7 @@ public partial class CheckInPage : PageView
 
         wedge.Reset();
         StopCamera();
+        _ = fingerLoop.StopAsync();
     }
 
     private void OnWindowPreviewKeyDown(object sender, KeyEventArgs e)
@@ -389,7 +429,7 @@ public partial class CheckInPage : PageView
 
     /// <param name="source">Where the code came from. The server logs QR code or member number; a fingerprint reader
     /// would add a source here and a check-in method on the server.</param>
-    private async Task CheckInAsync(string? code, int? memberNo, CheckInSource source, bool debounce)
+    private async Task CheckInAsync(string? code, int? memberNo, CheckInSource source, bool debounce, long? fingerprintId = null)
     {
         _ = source;
         if (debounce && !debouncer.ShouldCheckIn(code ?? "#" + memberNo, DateTime.UtcNow))
@@ -402,7 +442,7 @@ public partial class CheckInPage : PageView
         await checkInGate.WaitAsync().ConfigureAwait(true);
         try
         {
-            var result = await Context.Api.CheckInAsync(new CheckInRequest(Context.StationName, code, memberNo)).ConfigureAwait(true);
+            var result = await Context.Api.CheckInAsync(new CheckInRequest(Context.StationName, code, memberNo, fingerprintId)).ConfigureAwait(true);
             AddRecent(result);
             if (!Context.IsSample)
             {

@@ -187,20 +187,40 @@
                         <!-- On a short window the body scrolls; the strip stays. -->
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                             <StackPanel Margin="26,16,26,18">
-                                <TextBlock x:Name="ResultName" FontFamily="{DynamicResource Font.Heading}" FontWeight="Bold" TextWrapping="Wrap"
-                                           HorizontalAlignment="Left" Foreground="{DynamicResource Brush.Text}">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="FontSize" Value="40" />
-                                            <Style.Triggers>
-                                                <Trigger Property="ui:Responsive.IsShort" Value="True">
-                                                    <Setter Property="FontSize" Value="30" />
-                                                </Trigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                                <TextBlock x:Name="ResultPosition" Style="{DynamicResource Text.Caption}" FontSize="18" Margin="0,4,0,0" HorizontalAlignment="Left" />
+                                <!-- v0.8: the staff member's photo (from the server PC, or this Reception PC's copy: also offline). -->
+                                <DockPanel>
+                                    <Border x:Name="ResultPhoto" DockPanel.Dock="Left" CornerRadius="20" Margin="0,0,18,0" VerticalAlignment="Top"
+                                            BorderThickness="1" BorderBrush="{DynamicResource Brush.GlassBorderStrong}" Visibility="Collapsed">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Width" Value="112" />
+                                                <Setter Property="Height" Value="112" />
+                                                <Style.Triggers>
+                                                    <Trigger Property="ui:Responsive.IsShort" Value="True">
+                                                        <Setter Property="Width" Value="80" />
+                                                        <Setter Property="Height" Value="80" />
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="ResultName" FontFamily="{DynamicResource Font.Heading}" FontWeight="Bold" TextWrapping="Wrap"
+                                                   HorizontalAlignment="Left" Foreground="{DynamicResource Brush.Text}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="FontSize" Value="40" />
+                                                    <Style.Triggers>
+                                                        <Trigger Property="ui:Responsive.IsShort" Value="True">
+                                                            <Setter Property="FontSize" Value="30" />
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock x:Name="ResultPosition" Style="{DynamicResource Text.Caption}" FontSize="18" Margin="0,4,0,0" HorizontalAlignment="Left" />
+                                    </StackPanel>
+                                </DockPanel>
 
                                 <StackPanel x:Name="DirectionRow" Orientation="Horizontal" Margin="0,10,0,0">
                                     <TextBlock x:Name="DirectionText" FontFamily="{DynamicResource Font.Heading}" FontWeight="ExtraBold" VerticalAlignment="Bottom">

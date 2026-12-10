@@ -8,7 +8,8 @@ namespace Gym.Admin;
 
 /// <summary>
 /// The Admin app's <c>--self-test</c> checks (see <see cref="SelfTest"/>): the native libraries of the dashboard chart
-/// (SkiaSharp and HarfBuzz) and a LiveCharts2 column chart like the dashboard's, drawn offscreen.
+/// (SkiaSharp and HarfBuzz), a LiveCharts2 column chart like the dashboard's, drawn offscreen, and (v0.8) the OpenCV
+/// library of the webcam for the staff photo.
 /// </summary>
 public static class AdminSelfTest
 {
@@ -19,6 +20,7 @@ public static class AdminSelfTest
         new("SkiaSharp native library", SkiaSharpLibrary),
         new("HarfBuzz native library (text shaping)", HarfBuzzLibrary),
         new("Dashboard chart (LiveCharts2 on SkiaSharp, offscreen)", DashboardChart),
+        new("OpenCV native library (staff photo webcam)", Gym.Camera.CameraSelfTest.OpenCvLibrary),
     ];
 
     public static string SkiaSharpLibrary()

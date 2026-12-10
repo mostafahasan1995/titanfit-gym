@@ -30,8 +30,11 @@ internal static class AttendanceKioskHost
     /// <summary>The station name of the punches made here when station.json names none.</summary>
     public const string DefaultStation = "Admin desk";
 
-    /// <summary>The reader at the admin desk: not connected until the device model is confirmed (its SDK plugs in here).</summary>
-    public static IFingerprintReader FingerprintReader { get; } = NotConnectedFingerprintReader.Instance;
+    /// <summary>
+    /// The reader at the admin desk (v0.8: the ZKTeco ZK9500 through ZKTeco's SDK when installed, held while the kiosk is
+    /// open; "not connected" without it, and in the smoke screenshots).
+    /// </summary>
+    public static IFingerprintReader FingerprintReader => FingerprintDevice.Reader;
 
     public static bool IsRequested(IReadOnlyList<string> args) => args.Any(a => string.Equals(a, Flag, StringComparison.OrdinalIgnoreCase));
 
@@ -56,6 +59,7 @@ internal static class AttendanceKioskHost
         UiTheme.Current = TryRead(() => AppThemes.FromArgs(args)) ?? settings.Theme;
         var api = new GymApiClient(new HttpClient { BaseAddress = settings.ServerUri, Timeout = TimeSpan.FromSeconds(15) });
         var station = string.IsNullOrWhiteSpace(settings.StationName) ? DefaultStation : settings.StationName.Trim();
+        FingerprintDevice.UseInstalledReader(keepOpen: true);
         var view = CreateView(new ServerPcKioskBackend(api), station, isSample: false, store);
         var window = new KioskWindow(view, UiScale.DefaultReference, closesOnLeave: false);
         window.Loaded += async (_, _) => await view.LoadAsync().ConfigureAwait(true);

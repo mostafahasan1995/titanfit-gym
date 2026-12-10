@@ -1,9 +1,10 @@
 using System.Windows;
+using Gym.Camera;
 using Gym.Client.Sample;
 using Gym.Contracts;
-using Gym.Reception.Hardware;
 using Gym.Reception.Views;
 using Gym.UI.Attendance;
+using Gym.UI.Hardware;
 using Gym.UI.Shell;
 
 namespace Gym.Reception.Pages;

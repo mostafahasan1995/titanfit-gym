@@ -10,6 +10,7 @@
                 xmlns:shell="clr-namespace:Gym.UI.Shell;assembly=Gym.UI"
                 xmlns:controls="clr-namespace:Gym.UI.Controls;assembly=Gym.UI"
                 xmlns:views="clr-namespace:Gym.Reception.Views"
+                xmlns:camera="clr-namespace:Gym.Camera;assembly=Gym.Camera"
                 xmlns:att="clr-namespace:Gym.UI.Attendance;assembly=Gym.UI"
                 xmlns:station="clr-namespace:Gym.UI.Station;assembly=Gym.UI"
                 xmlns:local="clr-namespace:Gym.Reception">
@@ -140,7 +141,7 @@
                                            Text="{ui:Loc {x:Static local:ReceptionText.PhotoTitle}}" />
                             </StackPanel>
                             <Grid Width="220" Height="220" Margin="0,14,0,0" HorizontalAlignment="Center">
-                                <views:CameraView x:Name="PhotoCamera" Mode="Photo" />
+                                <camera:CameraView x:Name="PhotoCamera" Mode="Photo" />
                                 <Border x:Name="PhotoFrame" CornerRadius="16" Visibility="Collapsed" BorderThickness="2"
                                         BorderBrush="{DynamicResource Brush.GoodLine}" Background="{DynamicResource Brush.Panel2}">
                                     <Image x:Name="PhotoImage" Stretch="UniformToFill" FlowDirection="LeftToRight" />

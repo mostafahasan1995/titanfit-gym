@@ -324,7 +324,29 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
         return await Bookkeeping.PhotoAsync(connection, id, ct) is { Bytes.Length: > 0 } photo ? photo.Bytes : null;
     }
 
-    /// <summary>A member photo URL is answered from this PC's photo cache; any other URL from the server.</summary>
+    /// <summary>
+    /// v0.8: a staff photo from this Reception PC's copy (downloaded with the sync, so the kiosk card has it offline too);
+    /// null when he has none or it has not arrived yet. A Cafeteria PC keeps no photos: it asks the server.
+    /// </summary>
+    public async Task<byte[]?> GetStaffPhotoAsync(int id, CancellationToken ct = default)
+    {
+        if (store.Scope != ModelScope.Reception)
+        {
+            return await engine.OnlineAsync(c => remote.GetStaffPhotoAsync(id, c), ct);
+        }
+
+        await using var connection = store.OpenConnection();
+        return await Bookkeeping.StaffPhotoAsync(connection, id, ct) is { Length: > 0 } bytes ? bytes : null;
+    }
+
+    /// <summary>v0.8: the staff photo is set in the Admin app (needs the server).</summary>
+    public Task<StaffDto> UploadStaffPhotoAsync(int id, byte[] image, string contentType, CancellationToken ct = default) =>
+        OnlineThenSync(c => remote.UploadStaffPhotoAsync(id, image, contentType, c), ct);
+
+    public Task<StaffDto> DeleteStaffPhotoAsync(int id, CancellationToken ct = default) =>
+        OnlineThenSync(c => remote.DeleteStaffPhotoAsync(id, c), ct);
+
+    /// <summary>A member or staff photo URL is answered from this PC's photo cache; any other URL from the server.</summary>
     public async Task<byte[]> GetBytesAsync(string relativeUrl, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(relativeUrl);
@@ -332,6 +354,14 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
         {
             return await GetMemberPhotoAsync(memberId, ct)
                 ?? throw new GymApiException(HttpStatusCode.NotFound, "photo_not_found", "This member has no photo on this PC yet.");
+        }
+
+        if (store.Scope == ModelScope.Reception
+            && StaffPhotoUrl().Match(relativeUrl) is { Success: true } staffMatch
+            && int.TryParse(staffMatch.Groups[1].Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var staffId))
+        {
+            return await GetStaffPhotoAsync(staffId, ct)
+                ?? throw new GymApiException(HttpStatusCode.NotFound, "photo_not_found", "This staff member has no photo on this PC yet.");
         }
 
         return await engine.OnlineAsync(c => remote.GetBytesAsync(relativeUrl, c), ct);
@@ -850,4 +880,7 @@ public sealed partial class LocalFirstGymApi : ILocalFirstApi, IAsyncDisposable
 
     [GeneratedRegex(@"^/?api/members/([0-9a-fA-F-]{36})/photo", RegexOptions.CultureInvariant)]
     private static partial Regex PhotoUrl();
+
+    [GeneratedRegex(@"^/?api/staff/([0-9]{1,9})/photo", RegexOptions.CultureInvariant)]
+    private static partial Regex StaffPhotoUrl();
 }

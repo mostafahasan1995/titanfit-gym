@@ -1,13 +1,13 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 
-namespace Gym.Reception.Hardware;
+namespace Gym.Camera;
 
 /// <summary>
 /// The webcams of this PC by their Windows names, in DirectShow order (the same order OpenCV's DirectShow backend uses
 /// for its camera index). Two cameras with the same name get "(2)", "(3)" after the name.
 /// </summary>
-internal static class CameraDevices
+public static class CameraDevices
 {
     private static readonly Guid SystemDeviceEnum = new("62BE5D10-60EB-11D0-BD3B-00A0C911CE86");
     private static readonly Guid VideoInputDeviceCategory = new("860BB310-5D01-11D0-BD3B-00A0C911CE86");

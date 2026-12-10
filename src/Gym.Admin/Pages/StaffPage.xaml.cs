@@ -9,6 +9,7 @@ using Gym.Client;
 using Gym.Contracts;
 using Gym.Domain;
 using Gym.UI;
+using Gym.UI.Attendance;
 using Gym.UI.Controls;
 using Gym.UI.Hardware;
 using Gym.UI.Shell;
@@ -170,6 +171,7 @@ public partial class StaffPage : PageView
     private IReadOnlyList<StaffDto> deleted = [];
     private IReadOnlyList<CustomFieldDto> fieldDefinitions = [];
     private IReadOnlyList<CustomFieldValueDto> fieldValues = [];
+    private readonly Dictionary<int, System.Windows.Media.ImageSource?> photos = [];
     private bool showDeleted;
     private int? deletedId;
     private IReadOnlyList<PositionDto> positions = [];
@@ -187,10 +189,10 @@ public partial class StaffPage : PageView
     }
 
     /// <summary>
-    /// The fingerprint reader at the admin desk (decision 8). Until the reader model is confirmed it is the "not connected"
-    /// one: enrolment is off and the kiosk works with the QR card and the ID card.
+    /// The fingerprint reader at the admin desk (v0.8: the ZKTeco ZK9500, opened only to enrol; "not connected" without it,
+    /// and in the smoke screenshots): enrolment is on only while it is plugged in.
     /// </summary>
-    internal static IFingerprintReader FingerprintReader { get; set; } = NotConnectedFingerprintReader.Instance;
+    internal static IFingerprintReader FingerprintReader => FingerprintDevice.Reader;
 
     private EmployeeDto? SelectedEmployee => employees.FirstOrDefault(e => e.Staff.Id == selectedId);
 
@@ -207,6 +209,7 @@ public partial class StaffPage : PageView
         shifts = await Context.Api.GetWorkShiftsAsync(includeInactive: false, ct: cancellationToken).ConfigureAwait(true);
         deleted = await Context.Api.GetDeletedStaffAsync(cancellationToken).ConfigureAwait(true);
         fieldDefinitions = await Context.Api.GetCustomFieldsAsync(CustomFieldEntity.Staff, includeInactive: false, ct: cancellationToken).ConfigureAwait(true);
+        await LoadPhotosAsync(cancellationToken).ConfigureAwait(true);
         deletedId = deleted.Any(s => s.Id == deletedId) ? deletedId : deleted.FirstOrDefault()?.Id;
         if (firstLoad)
         {
@@ -277,7 +280,19 @@ public partial class StaffPage : PageView
         }
     }
 
-    private static StaffRow ToRow(EmployeeDto e, AppLanguage language)
+    /// <summary>v0.8: the staff photos of the list and the details (kept for the session by their URL; a new photo has a new one).</summary>
+    private async Task LoadPhotosAsync(CancellationToken cancellationToken)
+    {
+        photos.Clear();
+        foreach (var person in employees.Select(e => e.Staff).Concat(deleted))
+        {
+            photos[person.Id] = await PhotoCache.GetAsync(Context.Api, person.PhotoUrl, cancellationToken).ConfigureAwait(true);
+        }
+    }
+
+    private System.Windows.Media.ImageSource? PhotoOf(int staffId) => photos.GetValueOrDefault(staffId);
+
+    private StaffRow ToRow(EmployeeDto e, AppLanguage language)
     {
         var s = e.Staff;
         var hasLogin = s.Username is not null;
@@ -294,7 +309,8 @@ public partial class StaffPage : PageView
             fullAdmin ? Visibility.Visible : Visibility.Collapsed,
             PhoneText.Format(s.Phone),
             (s.IsActive ? AdminText.Active : AdminText.Inactive).For(language),
-            s.IsActive ? PillTone.Good : PillTone.Neutral);
+            s.IsActive ? PillTone.Good : PillTone.Neutral,
+            PhotoOf(s.Id));
     }
 
     /// <summary>H2: the deleted staff (the Deleted filter), with the red "Deleted" mark.</summary>
@@ -313,7 +329,8 @@ public partial class StaffPage : PageView
                 Visibility.Collapsed,
                 PhoneText.Format(s.Phone),
                 StaffH2Text.Deleted.For(language),
-                PillTone.Bad))
+                PillTone.Bad,
+                PhotoOf(s.Id)))
             .ToList();
         showing = true;
         StaffGrid.ItemsSource = rows;
@@ -363,6 +380,7 @@ public partial class StaffPage : PageView
         var language = Context.Language;
         BidiText.SetText(DetailName, person.FullName);
         DetailIcon.Data = person.Type == StaffType.ClubTrainer ? UiIcons.Dumbbell : UiIcons.User;
+        ShowPhoto(person, language);
         DetailJob.Text = JobOf(employee, language);
         DetailStatus.Tone = person.IsActive ? PillTone.Good : PillTone.Neutral;
         DetailStatus.Text = (person.IsActive ? AdminText.Active : AdminText.Inactive).For(language);
@@ -422,6 +440,86 @@ public partial class StaffPage : PageView
             StaffText.RatedBy.Format(language, r.RatedBy, DateText.ShortDate(DateOnly.FromDateTime(r.UpdatedAt.ToLocalTime()), language))))
             .ToList();
         RatingsEmpty.Visibility = ratings.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>v0.8: his photo over the icon tile; Add / Change photo and Remove photo (with the staff permission).</summary>
+    private void ShowPhoto(StaffDto person, AppLanguage language)
+    {
+        var photo = PhotoOf(person.Id);
+        DetailPhoto.Background = photo is null ? null : new System.Windows.Media.ImageBrush(photo) { Stretch = System.Windows.Media.Stretch.UniformToFill };
+        DetailPhoto.Visibility = photo is null ? Visibility.Collapsed : Visibility.Visible;
+        var may = Allows(PermissionNames.Staff);
+        PhotoButton.Content = (person.HasPhoto ? StaffHrText.ChangePhoto : StaffHrText.AddPhoto).For(language);
+        PhotoButton.Visibility = may ? Visibility.Visible : Visibility.Collapsed;
+        RemovePhotoButton.Visibility = may && person.HasPhoto ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// v0.8: a new photo with the webcam or from a file (JPEG or PNG up to 5 MB, cut to a 480 px square like a member
+    /// photo), saved on the server; the Reception PCs get it with the sync for the kiosk card.
+    /// </summary>
+    private async Task ChangePhotoAsync(StaffDto person, byte[]? smokeFile = null)
+    {
+        var language = Context.Language;
+        var view = new Gym.Camera.PhotoCaptureView(Context.Station.CameraName, Context.IsSample, allowFile: true);
+        if (smokeFile is not null)
+        {
+            view.UseFile(smokeFile, "photo.png");
+        }
+
+        var saved = await Context.Ui.ShowDialogAsync(new DialogRequest
+        {
+            Title = Named(StaffHrText.PhotoTitle, person.FullName),
+            Message = StaffHrText.PhotoHint,
+            Content = view,
+            PrimaryText = StaffHrText.SavePhoto,
+            Width = 480,
+            OnPrimary = async () =>
+            {
+                if (!view.Validate() || view.Photo is not { } photo)
+                {
+                    return false;
+                }
+
+                try
+                {
+                    await Context.Api.UploadStaffPhotoAsync(person.Id, photo, "image/jpeg").ConfigureAwait(true);
+                    return true;
+                }
+                catch (GymApiException ex)
+                {
+                    Context.Ui.Toast(AdminErrors.Describe(ex, language), ToastKind.Error);
+                    return false;
+                }
+            },
+        }).ConfigureAwait(true);
+        if (saved)
+        {
+            Context.Ui.Toast(StaffHrText.PhotoSaved);
+            await ReloadAsync().ConfigureAwait(true);
+        }
+    }
+
+    /// <summary>v0.8: removes the photo after asking (the card and the kiosk show the initials instead).</summary>
+    private async Task RemovePhotoAsync(StaffDto person)
+    {
+        if (!await Context.Ui.ConfirmAsync(StaffHrText.RemovePhotoTitle, StaffHrText.RemovePhotoText, StaffHrText.RemovePhoto, danger: true).ConfigureAwait(true))
+        {
+            return;
+        }
+
+        try
+        {
+            await Context.Api.DeleteStaffPhotoAsync(person.Id).ConfigureAwait(true);
+        }
+        catch (GymApiException ex)
+        {
+            Context.Ui.Toast(AdminErrors.Describe(ex, Context.Language), ToastKind.Error);
+            return;
+        }
+
+        Context.Ui.Toast(StaffHrText.PhotoRemoved);
+        await ReloadAsync().ConfigureAwait(true);
     }
 
     /// <summary>The salary line (from the position, read only) and the person's own extras; hidden without finance.pay (H2).</summary>
@@ -919,7 +1017,7 @@ public partial class StaffPage : PageView
             none.Visibility = shown is null ? Visibility.Visible : Visibility.Collapsed;
             if (shown is not null)
             {
-                view.Show(employee.Staff.Id, employee.Staff.FullName, position, shown.Code);
+                view.Show(employee.Staff.Id, employee.Staff.FullName, position, shown.Code, PhotoOf(employee.Staff.Id));
             }
         }
 
@@ -1041,29 +1139,44 @@ public partial class StaffPage : PageView
 
         await LoadAsync().ConfigureAwait(true);
 
-        var connected = reader.State == FingerprintReaderState.Ready;
         var finger = Forms.Pick(
             StaffHrText.FingerLabel,
             Enum.GetValues<FingerPosition>().Select(f => new Choice(f, StaffHrText.FingerName(f).For(language))),
             FingerPosition.RightIndex);
-        finger.Box.IsEnabled = connected;
-        var enroll = new Button { Content = StaffHrText.Enroll.For(language), IsEnabled = connected, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 2) };
+        var enroll = new Button { Content = StaffHrText.Enroll.For(language), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 2) };
         enroll.SetResourceReference(StyleProperty, "Button.Secondary");
         ThemeAssist.SetIcon(enroll, HrIcons.Fingerprint);
-        var state = Forms.Note(reader.State switch
-        {
-            FingerprintReaderState.Ready => StaffHrText.ReaderReady.Format(language, reader.Name),
-            FingerprintReaderState.Error => StaffHrText.ReaderError.For(language),
-            _ => HrErrors.ReaderNotConnected.For(language) + ". " + StaffHrText.ReaderNotConnectedHint.For(language),
-        });
-        state.SetResourceReference(TextBlock.ForegroundProperty, connected ? "Brush.Good" : "Brush.Warning");
+        ToolTipService.SetShowOnDisabled(enroll, true);
+        var state = Forms.Note("");
         var progress = Forms.Note("");
+        var enrolling = false;
+
+        // v0.8: enrolment only while a reader is really plugged in; the dialog follows the reader (plugged in or out).
+        void ShowReader()
+        {
+            var connected = reader.State == FingerprintReaderState.Ready;
+            finger.Box.IsEnabled = connected && !enrolling;
+            enroll.IsEnabled = connected && !enrolling;
+            enroll.ToolTip = connected ? null : KioskText.ReaderNotConnected.For(language);
+            state.Text = reader.State switch
+            {
+                FingerprintReaderState.Ready => StaffHrText.ReaderReady.Format(language, reader.Name),
+                FingerprintReaderState.Error => StaffHrText.ReaderError.For(language),
+                _ => HrErrors.ReaderNotConnected.For(language) + ". " + StaffHrText.ReaderNotConnectedHint.For(language),
+            };
+            state.SetResourceReference(TextBlock.ForegroundProperty, connected ? "Brush.Good" : "Brush.Warning");
+        }
+
+        void OnReaderChanged(object? sender, FingerprintReaderState changed) => Dispatcher.InvokeAsync(ShowReader);
+        ShowReader();
         enroll.Click += async (_, _) =>
         {
-            enroll.IsEnabled = false;
+            enrolling = true;
+            ShowReader();
             try
             {
                 var done = new Progress<int>(presses => progress.Text = StaffHrText.EnrollProgress.Format(language, presses));
+                progress.Text = StaffHrText.EnrollHint.For(language);
                 var enrollment = await reader.EnrollAsync(done).ConfigureAwait(true);
                 await Context.Api.EnrollStaffFingerprintAsync(
                     employee.Staff.Id,
@@ -1074,11 +1187,16 @@ public partial class StaffPage : PageView
                 await LoadAsync().ConfigureAwait(true);
                 await ReloadAsync().ConfigureAwait(true);
             }
-            catch (FingerprintReaderNotConnectedException)
+            catch (Exception ex) when (KioskText.ReaderProblem(ex) is { } problem)
             {
-                Context.Ui.Toast(HrErrors.ReaderNotConnected, ToastKind.Warning);
+                progress.Text = "";
+                Context.Ui.Toast(problem, ToastKind.Warning);
             }
-#pragma warning disable CA1031 // Any reader or server failure is shown as a toast; the dialog stays open.
+            catch (OperationCanceledException)
+            {
+                progress.Text = "";
+            }
+#pragma warning disable CA1031 // Any server failure is shown as a toast; the dialog stays open.
             catch (Exception ex)
 #pragma warning restore CA1031
             {
@@ -1086,19 +1204,28 @@ public partial class StaffPage : PageView
             }
             finally
             {
-                enroll.IsEnabled = reader.State == FingerprintReaderState.Ready;
+                enrolling = false;
+                ShowReader();
             }
         };
 
         var enrollRow = Forms.Columns(finger.Field, enroll);
-        await Context.Ui.ShowDialogAsync(new DialogRequest
+        reader.StateChanged += OnReaderChanged;
+        try
         {
-            Title = Named(StaffHrText.FingerprintsTitle, employee.Staff.FullName),
-            Content = Forms.Stack(list, empty, enrollRow, state, Forms.Note(StaffHrText.EnrollHint.For(language)), progress),
-            PrimaryText = CommonText.Close,
-            SecondaryText = null,
-            Width = 600,
-        }).ConfigureAwait(true);
+            await Context.Ui.ShowDialogAsync(new DialogRequest
+            {
+                Title = Named(StaffHrText.FingerprintsTitle, employee.Staff.FullName),
+                Content = Forms.Stack(list, empty, enrollRow, state, Forms.Note(StaffHrText.EnrollHint.For(language)), progress),
+                PrimaryText = CommonText.Close,
+                SecondaryText = null,
+                Width = 600,
+            }).ConfigureAwait(true);
+        }
+        finally
+        {
+            reader.StateChanged -= OnReaderChanged;
+        }
     }
 
     /// <summary>Smoke screenshots: the edit dialog of the chosen person (not awaited: the dialog stays open).</summary>
@@ -1138,6 +1265,19 @@ public partial class StaffPage : PageView
             _ = ShowCardAsync(employee);
         }
     }
+
+    /// <summary>Smoke screenshots (v0.8): the photo dialog of a person, a file chosen (the camera is off in the sample).</summary>
+    internal async Task PhotoForSmokeAsync()
+    {
+        await SelectForSmokeAsync(e => e.Staff.IsActive && e.Staff.HasPhoto && e.HasAttendanceCard).ConfigureAwait(true);
+        if (Selected is { } person)
+        {
+            _ = ChangePhotoAsync(person, Gym.Client.Sample.PlaceholderPhoto.Create(person.Id + 40, 640));
+        }
+    }
+
+    /// <summary>Smoke screenshots (v0.8): a person without a photo (the icon tile, Add photo).</summary>
+    internal Task ShowWithoutPhotoForSmokeAsync() => SelectForSmokeAsync(e => !e.Staff.HasPhoto);
 
     /// <summary>Smoke screenshots: the fingerprints of a person with enrolled fingers (the reader is not connected).</summary>
     internal async Task FingerprintsForSmokeAsync()
@@ -1498,6 +1638,22 @@ public partial class StaffPage : PageView
     }
 
     /// <summary>H3: the person's contracts and the policies he acknowledged (the contracts page opens from there).</summary>
+    private async void OnPhotoClick(object sender, RoutedEventArgs e)
+    {
+        if (Selected is { } person)
+        {
+            await ChangePhotoAsync(person).ConfigureAwait(true);
+        }
+    }
+
+    private async void OnRemovePhotoClick(object sender, RoutedEventArgs e)
+    {
+        if (Selected is { } person)
+        {
+            await RemovePhotoAsync(person).ConfigureAwait(true);
+        }
+    }
+
     private async void OnDocumentsClick(object sender, RoutedEventArgs e)
     {
         if (Selected is { } person)
@@ -1529,7 +1685,8 @@ public partial class StaffPage : PageView
         Visibility RoleVisibility,
         string Phone,
         string StatusText,
-        PillTone Tone);
+        PillTone Tone,
+        System.Windows.Media.ImageSource? Photo = null);
 
     /// <summary>A month in the ratings history: 5 stars (true = given).</summary>
     public sealed record RatingRow(string MonthText, IReadOnlyList<bool> Stars, string Note, Visibility NoteVisibility, string ByText);

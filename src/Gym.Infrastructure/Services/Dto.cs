@@ -6,6 +6,12 @@ internal static class Dto
     public static string? PhotoUrl(Guid memberId, string? photoFile) =>
         photoFile is null ? null : $"api/members/{memberId}/photo?v={Uri.EscapeDataString(Path.GetFileNameWithoutExtension(photoFile))}";
 
+    /// <summary>v0.8: relative URL of a staff photo (the file name in it changes with every new photo). Null without a photo.</summary>
+    public static string? StaffPhotoUrl(int staffId, string? photoFile) =>
+        photoFile is null
+            ? null
+            : FormattableString.Invariant($"api/staff/{staffId}/photo?v={Uri.EscapeDataString(Path.GetFileNameWithoutExtension(photoFile))}");
+
     public static SubscriptionStatusDto? Status(DateOnly? endDate, DateOnly today, int expiringSoonDays)
     {
         if (endDate is not { } end)

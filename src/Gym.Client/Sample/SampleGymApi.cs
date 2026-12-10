@@ -273,6 +273,11 @@ public sealed partial class SampleGymApi : IGymApi
             return Task.FromResult(photo);
         }
 
+        if (StaffPhotoAt(parts) is { } staffPhoto)
+        {
+            return Task.FromResult(staffPhoto);
+        }
+
         throw NotFound("not_found", $"Nothing at {relativeUrl}.");
     }
 

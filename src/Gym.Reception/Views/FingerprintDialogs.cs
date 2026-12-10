@@ -19,8 +19,8 @@ namespace Gym.Reception.Views;
 /// </summary>
 internal static class FingerprintDialogs
 {
-    /// <summary>The presses a reader usually asks for (the progress text; the SDK decides).</summary>
-    public const int Presses = 3;
+    /// <summary>The presses the ZKTeco reader merges into one template (the progress text).</summary>
+    public const int Presses = ZkfpCodes.EnrollPresses;
 
     /// <summary>Asks for the finger and reads it. Null when cancelled or the reader is not connected.</summary>
     public static async Task<(FingerPosition Finger, FingerprintEnrollment Enrollment)?> ReadAsync(PageContext context, IFingerprintReader reader)
@@ -61,9 +61,10 @@ internal static class FingerprintDialogs
                     read = (choice.Finger, enrollment);
                     return true;
                 }
-                catch (FingerprintReaderNotConnectedException)
+                catch (Exception ex) when (KioskText.ReaderProblem(ex) is { } problem)
                 {
-                    status.Text = KioskText.ReaderNotConnected.For(language);
+                    // v0.8: not connected (also pulled out meanwhile), or the presses did not give one template.
+                    status.Text = problem.For(language);
                     return false;
                 }
                 catch (OperationCanceledException)

@@ -471,9 +471,14 @@ public sealed class StationStore : IDisposable
         INSERT OR IGNORE INTO local_meta (key, value) VALUES ('bookkeeping_version', '1');
         """;
 
-    /// <summary>The member photo cache: on a Reception PC only (a Cafeteria PC holds no member data at all).</summary>
+    /// <summary>
+    /// The member photo cache and (v0.8) the staff photo cache for the attendance kiosk card: on a Reception PC only (a
+    /// Cafeteria PC holds no member data and no photos at all). A cached photo counts only while its file name is the one
+    /// in the synced row, so a changed or removed photo is never shown.
+    /// </summary>
     private const string PhotoSchema = """
         CREATE TABLE IF NOT EXISTS local_photos (member_id TEXT NOT NULL PRIMARY KEY, photo_file TEXT NOT NULL, bytes BLOB NOT NULL);
+        CREATE TABLE IF NOT EXISTS local_staff_photos (staff_id INTEGER NOT NULL PRIMARY KEY, photo_file TEXT NOT NULL, bytes BLOB NOT NULL);
         """;
 }
 

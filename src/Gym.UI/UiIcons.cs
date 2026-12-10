@@ -108,6 +108,9 @@ public static class UiIcons
     /// <summary>Live (a dot in a ring).</summary>
     public static Geometry Live { get; } = Make("M9,12 A3,3 0 1 0 15,12 A3,3 0 1 0 9,12 Z M4.5,12 A7.5,7.5 0 1 0 19.5,12 A7.5,7.5 0 1 0 4.5,12 Z");
 
+    /// <summary>A file to upload (v0.8: a staff photo from a file).</summary>
+    public static Geometry Upload { get; } = Make("M12,15 V4 M7.5,8.5 L12,4 L16.5,8.5 M4,15 v3.5 A1.5,1.5 0 0 0 5.5,20 h13 a1.5,1.5 0 0 0 1.5,-1.5 V15");
+
     /// <summary>Icons that point somewhere (log out, chevrons left and right): mirrored in Arabic, the others are not.</summary>
     public static bool IsDirectional(Geometry geometry) =>
         ReferenceEquals(geometry, Logout) || ReferenceEquals(geometry, ChevronLeft) || ReferenceEquals(geometry, ChevronRight);

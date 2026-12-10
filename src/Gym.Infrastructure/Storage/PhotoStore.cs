@@ -3,10 +3,13 @@ using Microsoft.Extensions.Options;
 
 namespace Gym.Infrastructure.Storage;
 
-/// <summary>Member photos on the server disk (JPEG or PNG, up to 5 MB).</summary>
+/// <summary>Member and staff photos (v0.8) on the server disk (JPEG or PNG, up to 5 MB).</summary>
 public sealed class PhotoStore(IOptions<StorageOptions> options)
 {
     public const int MaxBytes = 5 * 1024 * 1024;
+
+    /// <summary>The start of every staff photo's file name (v0.8).</summary>
+    public const string StaffPrefix = "staff-";
 
     private string Folder => options.Value.PhotosPath;
 
@@ -23,7 +26,14 @@ public sealed class PhotoStore(IOptions<StorageOptions> options)
         Path.GetExtension(fileName).Equals(".png", StringComparison.OrdinalIgnoreCase) ? "image/png" : "image/jpeg";
 
     /// <summary>Saves the photo under a new file name and returns that name.</summary>
-    public async Task<string> SaveAsync(Guid memberId, Stream content, string extension, CancellationToken ct = default)
+    public Task<string> SaveAsync(Guid memberId, Stream content, string extension, CancellationToken ct = default) =>
+        SaveAsync(memberId.ToString("N"), content, extension, ct);
+
+    /// <summary>v0.8: saves a staff photo under a new file name ("staff-12-…") and returns that name.</summary>
+    public Task<string> SaveStaffAsync(int staffId, Stream content, string extension, CancellationToken ct = default) =>
+        SaveAsync(StaffPrefix + staffId.ToString(System.Globalization.CultureInfo.InvariantCulture), content, extension, ct);
+
+    private async Task<string> SaveAsync(string owner, Stream content, string extension, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(content);
         var bytes = await ReadLimitedAsync(content, ct);
@@ -33,7 +43,7 @@ public sealed class PhotoStore(IOptions<StorageOptions> options)
         }
 
         Directory.CreateDirectory(Folder);
-        var name = $"{memberId:N}-{RandomNumberGenerator.GetHexString(12, lowercase: true)}{extension}";
+        var name = $"{owner}-{RandomNumberGenerator.GetHexString(12, lowercase: true)}{extension}";
         var path = Path.Combine(Folder, name);
         var temp = path + ".tmp";
         await File.WriteAllBytesAsync(temp, bytes, ct);

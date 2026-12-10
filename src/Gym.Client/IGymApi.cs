@@ -107,6 +107,15 @@ public partial interface IGymApi
 
     Task ResetStaffPasswordAsync(int id, string newPassword, CancellationToken ct = default);
 
+    /// <summary>v0.8: a new staff photo (image/jpeg or image/png, max 5 MB; permission <c>staff</c>). Returns him with the new <c>PhotoUrl</c>.</summary>
+    Task<StaffDto> UploadStaffPhotoAsync(int id, byte[] image, string contentType, CancellationToken ct = default);
+
+    /// <summary>v0.8: removes the staff photo (permission <c>staff</c>).</summary>
+    Task<StaffDto> DeleteStaffPhotoAsync(int id, CancellationToken ct = default);
+
+    /// <summary>v0.8: the staff photo, or null when he has none (a Reception PC answers from its own copy, also offline).</summary>
+    Task<byte[]?> GetStaffPhotoAsync(int id, CancellationToken ct = default);
+
     Task<IReadOnlyList<RatingDto>> GetRatingsAsync(int staffId, CancellationToken ct = default);
 
     Task<RatingDto> SetRatingAsync(int staffId, int year, int month, SetRatingRequest request, CancellationToken ct = default);
@@ -346,6 +355,9 @@ public partial interface IGymApi
     /// <summary>The staff fingerprint templates for matching at the kiosk on the server PC (no login, server PC only).</summary>
     Task<IReadOnlyList<FingerprintTemplateDto>> GetKioskFingerprintsAsync(CancellationToken ct = default);
 
+    /// <summary>v0.8: a staff photo for the kiosk card on the server PC (no login, server PC only); null without a photo.</summary>
+    Task<byte[]?> GetKioskStaffPhotoAsync(int id, CancellationToken ct = default);
+
     // Overtime
 
     /// <summary>The days with overtime recorded or requested, by day then name (A).</summary>
@@ -483,6 +495,9 @@ public interface ISyncTransport
 
     /// <summary>A member's photo by its server URL, or null when he has none.</summary>
     Task<byte[]?> GetMemberPhotoAsync(Guid id, CancellationToken ct = default);
+
+    /// <summary>v0.8: a staff photo (for the Reception PC's kiosk card), or null when he has none.</summary>
+    Task<byte[]?> GetStaffPhotoAsync(int id, CancellationToken ct = default) => Task.FromResult<byte[]?>(null);
 
     Task<LoginResponse> LoginAsync(string username, string password, CancellationToken ct = default);
 

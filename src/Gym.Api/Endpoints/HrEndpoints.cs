@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Gym.Api.Auth;
 using Gym.Api.Live;
+using Gym.Infrastructure.Storage;
 
 namespace Gym.Api.Endpoints;
 
@@ -147,6 +148,14 @@ internal static class HrEndpoints
         {
             EnsureLocal(http);
             return service.TemplatesAsync(FingerprintOwner.Staff, ct);
+        }).AllowAnonymous();
+
+        // v0.8: the photo on the kiosk card after a punch (the server PC kiosk has no login).
+        attendance.MapGet("/kiosk/staff/{id:int}/photo", async (int id, HttpContext http, StaffService service, PhotoStore photos, CancellationToken ct) =>
+        {
+            EnsureLocal(http);
+            var path = photos.GetPath(await service.GetPhotoFileAsync(id, ct));
+            return path is null ? Results.NotFound() : Results.File(path, PhotoStore.ContentTypeFor(path));
         }).AllowAnonymous();
 
         var overtime = api.MapGroup("/overtime").WithTags("Attendance").RequireAuthorization(Policies.AnyStaff).RequirePermission(PermissionNames.Overtime);

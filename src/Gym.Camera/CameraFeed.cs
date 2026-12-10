@@ -4,10 +4,9 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using Gym.Reception.Logic;
 using OpenCvSharp;
 
-namespace Gym.Reception.Hardware;
+namespace Gym.Camera;
 
 public enum CameraState
 {
@@ -25,7 +24,8 @@ public enum CameraState
 /// <summary>
 /// The webcam, read with OpenCvSharp (DirectShow). A background thread reads the frames, shows them in
 /// <see cref="Preview"/> and, while a page asks for it, looks for a member QR code in them (ZXing.Net).
-/// One camera is open at a time; the check-in and new-member pages share <see cref="Shared"/> (a page
+/// One camera is open at a time; the check-in and new-member pages share <see cref="Shared"/> (v0.8: also the Admin
+/// app's staff photo; a page
 /// <see cref="Acquire"/>s it when shown and <see cref="Release"/>s it when it goes away). Events come on the UI thread.
 /// </summary>
 public sealed class CameraFeed
@@ -325,7 +325,7 @@ public sealed class CameraFeed
     }
 }
 
-/// <summary>The square in the middle of a picture: the member photo is cut to it.</summary>
+/// <summary>The square in the middle of a picture: the member and staff photos are cut to it.</summary>
 public static class PhotoCrop
 {
     public static (int X, int Y, int Side) CenterSquare(int width, int height)

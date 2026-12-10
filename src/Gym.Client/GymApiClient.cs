@@ -112,6 +112,19 @@ public sealed partial class GymApiClient(HttpClient http) : IGymApi, ISyncTransp
         }
     }
 
+    /// <summary>The bytes at a relative URL, or null for a 404 (no photo).</summary>
+    private async Task<byte[]?> GetBytesOrNullAsync(string relativeUrl, CancellationToken ct)
+    {
+        try
+        {
+            return await GetBytesAsync(relativeUrl, ct).ConfigureAwait(false);
+        }
+        catch (GymApiException e) when (e.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Downloads a relative URL returned by the server, such as a <c>PhotoUrl</c>.</summary>
     public async Task<byte[]> GetBytesAsync(string relativeUrl, CancellationToken ct = default)
     {
@@ -169,6 +182,23 @@ public sealed partial class GymApiClient(HttpClient http) : IGymApi, ISyncTransp
 
     public Task ResetStaffPasswordAsync(int id, string newPassword, CancellationToken ct = default) =>
         SendAsync(HttpMethod.Post, $"api/staff/{id}/password", new ResetPasswordRequest(newPassword), ct);
+
+    /// <param name="contentType">image/jpeg or image/png.</param>
+    public async Task<StaffDto> UploadStaffPhotoAsync(int id, byte[] image, string contentType, CancellationToken ct = default)
+    {
+        using var content = new ByteArrayContent(image);
+        content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+        using var response = await SendCoreAsync(HttpMethod.Put, FormattableString.Invariant($"api/staff/{id}/photo"), content, ct).ConfigureAwait(false);
+        return await response.Content.ReadFromJsonAsync<StaffDto>(GymJson.Options, ct).ConfigureAwait(false)
+            ?? throw new GymApiException(response.StatusCode, "empty_response", "The server returned an empty response.");
+    }
+
+    public Task<StaffDto> DeleteStaffPhotoAsync(int id, CancellationToken ct = default) =>
+        SendAsync<StaffDto>(HttpMethod.Delete, FormattableString.Invariant($"api/staff/{id}/photo"), null, ct);
+
+    /// <summary>The staff photo, or null when he has none.</summary>
+    public Task<byte[]?> GetStaffPhotoAsync(int id, CancellationToken ct = default) =>
+        GetBytesOrNullAsync(FormattableString.Invariant($"api/staff/{id}/photo"), ct);
 
     public Task<IReadOnlyList<RatingDto>> GetRatingsAsync(int staffId, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<RatingDto>>($"api/staff/{staffId}/ratings", ct);
@@ -428,6 +458,9 @@ public sealed partial class GymApiClient(HttpClient http) : IGymApi, ISyncTransp
 
     public Task<IReadOnlyList<FingerprintTemplateDto>> GetKioskFingerprintsAsync(CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<FingerprintTemplateDto>>("api/attendance/kiosk/fingerprints", ct);
+
+    public Task<byte[]?> GetKioskStaffPhotoAsync(int id, CancellationToken ct = default) =>
+        GetBytesOrNullAsync(FormattableString.Invariant($"api/attendance/kiosk/staff/{id}/photo"), ct);
 
     public Task<IReadOnlyList<OvertimeDayDto>> GetOvertimeAsync(DateOnly from, DateOnly to, int? staffId = null, CancellationToken ct = default) =>
         GetAsync<IReadOnlyList<OvertimeDayDto>>("api/overtime" + Query(("from", from), ("to", to), ("staffId", staffId)), ct);

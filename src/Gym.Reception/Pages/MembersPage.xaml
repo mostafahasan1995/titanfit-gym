@@ -9,6 +9,7 @@
                 xmlns:shell="clr-namespace:Gym.UI.Shell;assembly=Gym.UI"
                 xmlns:controls="clr-namespace:Gym.UI.Controls;assembly=Gym.UI"
                 xmlns:views="clr-namespace:Gym.Reception.Views"
+                xmlns:camera="clr-namespace:Gym.Camera;assembly=Gym.Camera"
                 xmlns:att="clr-namespace:Gym.UI.Attendance;assembly=Gym.UI"
                 xmlns:local="clr-namespace:Gym.Reception">
     <Grid>
@@ -49,7 +50,7 @@
                 </WrapPanel>
 
                 <Grid x:Name="ScanPanel" DockPanel.Dock="Top" Height="230" Margin="0,12,0,0" Visibility="Collapsed">
-                    <views:CameraView x:Name="ScanCamera" />
+                    <camera:CameraView x:Name="ScanCamera" />
                 </Grid>
 
                 <TextBlock x:Name="CountText" DockPanel.Dock="Top" Style="{DynamicResource Text.Caption}" Margin="4,12,4,6" />

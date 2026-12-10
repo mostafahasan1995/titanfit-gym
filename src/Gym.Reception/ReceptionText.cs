@@ -1,3 +1,4 @@
+using Gym.Camera;
 using Gym.UI;
 
 namespace Gym.Reception;
@@ -177,33 +178,31 @@ public static class ReceptionText
 
     public static LocalText CameraNotSaved { get; } = new("The camera choice could not be saved on this PC.", "تعذّر حفظ اختيار الكاميرا على هذا الجهاز.");
 
-    public static LocalText CameraSample { get; } = new("Camera off · sample data", "الكاميرا متوقفة · بيانات تجريبية");
+    public static LocalText CameraSample => CameraText.CameraSample;
 
-    public static LocalText CameraStarting { get; } = new("Starting the camera…", "جارٍ تشغيل الكاميرا…");
+    public static LocalText CameraStarting => CameraText.CameraStarting;
 
-    public static LocalText CameraScanning { get; } = new("{0} · scanning", "{0} · جارٍ المسح");
+    public static LocalText CameraScanning => CameraText.CameraScanning;
 
-    public static LocalText CameraNone { get; } = new("No camera found", "لم يتم العثور على كاميرا");
+    public static LocalText CameraNone => CameraText.CameraNone;
 
-    public static LocalText CameraFailed { get; } = new("Camera not available", "الكاميرا غير متاحة");
+    public static LocalText CameraFailed => CameraText.CameraFailed;
 
-    public static LocalText CameraFailedWithError { get; } = new("Camera not available: {0}", "الكاميرا غير متاحة: {0}");
+    public static LocalText CameraFailedWithError => CameraText.CameraFailedWithError;
 
-    public static LocalText CameraOff { get; } = new("Camera off", "الكاميرا متوقفة");
+    public static LocalText CameraOff => CameraText.CameraOff;
 
-    public static LocalText ScanHintTitle { get; } = new("Show your QR code to the camera", "اعرض رمز QR أمام الكاميرا");
+    public static LocalText ScanHintTitle => CameraText.ScanHintTitle;
 
-    public static LocalText ScanHintText { get; } = new("Turn your phone brightness up", "ارفع سطوع شاشة هاتفك");
+    public static LocalText ScanHintText => CameraText.ScanHintText;
 
-    public static LocalText ScanHintNoCamera { get; } = new("No camera", "لا توجد كاميرا");
+    public static LocalText ScanHintNoCamera => CameraText.ScanHintNoCamera;
 
-    public static LocalText ScanHintNoCameraText { get; } = new(
-        "Type the member number below, or use the barcode scanner.",
-        "اكتب رقم المشترك في الأسفل، أو استخدم قارئ الباركود.");
+    public static LocalText ScanHintNoCameraText => CameraText.ScanHintNoCameraText;
 
-    public static LocalText PhotoHint { get; } = new("Fit the face inside the oval", "اجعل الوجه داخل الإطار");
+    public static LocalText PhotoHint => CameraText.PhotoHint;
 
-    public static LocalText PhotoHintNoCamera { get; } = new("Connect a camera to take the photo", "صِل كاميرا لالتقاط الصورة");
+    public static LocalText PhotoHintNoCamera => CameraText.PhotoHintNoCamera;
 
     // New member
 
@@ -253,13 +252,13 @@ public static class ReceptionText
 
     public static LocalText PhotoTitle { get; } = new("Photo", "الصورة");
 
-    public static LocalText TakePhoto { get; } = new("Take photo", "التقاط صورة");
+    public static LocalText TakePhoto => CameraText.TakePhoto;
 
-    public static LocalText Retake { get; } = new("Retake photo", "إعادة الالتقاط");
+    public static LocalText Retake => CameraText.Retake;
 
     public static LocalText PhotoTaken { get; } = new("Photo taken. It is saved with the member.", "التُقطت الصورة، وتُحفظ مع المشترك.");
 
-    public static LocalText NoCameraPicture { get; } = new("The camera has no picture yet.", "لا توجد صورة من الكاميرا بعد.");
+    public static LocalText NoCameraPicture => CameraText.NoCameraPicture;
 
     public static LocalText MemberQrTitle { get; } = new("Member QR", "رمز QR للمشترك");
 
@@ -448,7 +447,7 @@ public static class ReceptionText
 
     public static LocalText PhotoSaved { get; } = new("Photo saved.", "تم حفظ الصورة.");
 
-    public static LocalText TakePhotoFirst { get; } = new("Take a photo first.", "التقط صورة أولًا.");
+    public static LocalText TakePhotoFirst => CameraText.TakePhotoFirst;
 
     // Private trainers
 

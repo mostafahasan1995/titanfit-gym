@@ -30,6 +30,9 @@ internal static class ReceptionApp
         // Luxe design: the granted / denied sounds and the Sound / Muted button in the header.
         HasSounds = true,
 
+        // v0.8: the ZKTeco reader at reception (check-in, the staff kiosk, member enrolment), held while plugged in.
+        FingerprintReader = Gym.UI.Hardware.FingerprintReaderUse.KeepOpen,
+
         // Touch screen, check-in read from a distance: drawn larger on big screens than the other apps.
         ScaleReference = UiScale.TouchReference,
         Pages =

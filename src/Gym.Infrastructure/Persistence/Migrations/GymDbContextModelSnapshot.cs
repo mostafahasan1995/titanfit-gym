@@ -3084,6 +3084,11 @@ namespace Gym.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("phone");
 
+                    b.Property<string>("PhotoFile")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("photo_file");
+
                     b.Property<int?>("PositionId")
                         .HasColumnType("integer")
                         .HasColumnName("position_id");

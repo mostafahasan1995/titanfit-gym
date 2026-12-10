@@ -13,16 +13,14 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Webcam (DirectShow through OpenCV; the Windows x64 native library comes with the runtime package). -->
-    <PackageReference Include="OpenCvSharp4" Version="4.13.0.20261107" />
-    <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.13.0.20261107" />
-    <!-- Member QR: read from camera frames (ZXing.Net) and create the image (QRCoder). -->
-    <PackageReference Include="ZXing.Net" Version="0.16.11" />
+    <!-- Member QR: create the image (QRCoder); it is read from camera frames by Gym.Camera (ZXing.Net). -->
     <PackageReference Include="QRCoder" Version="1.9.0" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Gym.UI\Gym.UI.csproj" />
+    <!-- Webcam, QR reader and the photo dialog (OpenCV + ZXing), shared with the Admin app since v0.8. -->
+    <ProjectReference Include="..\Gym.Camera\Gym.Camera.csproj" />
     <ProjectReference Include="..\Gym.Client\Gym.Client.csproj" />
     <!-- Local-first: the encrypted station database, the outbox and the sync (docs/PLAN.md, "Local-first storage and sync"). -->
     <ProjectReference Include="..\Gym.Station\Gym.Station.csproj" />
@@ -32,14 +30,7 @@
     <InternalsVisibleTo Include="Gym.Tests" />
   </ItemGroup>
 
-  <!-- The camera uses DirectShow only: leave out OpenCV's FFmpeg plug-in (video files and streams, about 29 MB). -->
-  <Target Name="DropOpenCvFfmpegPlugin" AfterTargets="ResolvePackageAssets">
-    <ItemGroup>
-      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)"
-                            Condition="'%(NuGetPackageId)' == 'OpenCvSharp4.runtime.win' And $([System.String]::Copy('%(Filename)').StartsWith('opencv_videoio_ffmpeg'))" />
-      <RuntimeTargetsCopyLocalItems Remove="@(RuntimeTargetsCopyLocalItems)"
-                                    Condition="'%(NuGetPackageId)' == 'OpenCvSharp4.runtime.win' And $([System.String]::Copy('%(Filename)').StartsWith('opencv_videoio_ffmpeg'))" />
-    </ItemGroup>
-  </Target>
+  <!-- OpenCV's FFmpeg plug-in left out (Gym.Camera.targets). -->
+  <Import Project="..\Gym.Camera\Gym.Camera.targets" />
 
 </Project>

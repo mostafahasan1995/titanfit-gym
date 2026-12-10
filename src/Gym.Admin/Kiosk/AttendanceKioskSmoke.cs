@@ -87,5 +87,7 @@ internal static class AttendanceKioskSmoke
 
         public Task<IReadOnlyList<FingerprintTemplateDto>> GetFingerprintTemplatesAsync(CancellationToken ct = default) =>
             Task.FromException<IReadOnlyList<FingerprintTemplateDto>>(failure);
+
+        public Task<byte[]?> GetStaffPhotoAsync(int staffId, CancellationToken ct = default) => Task.FromException<byte[]?>(failure);
     }
 }

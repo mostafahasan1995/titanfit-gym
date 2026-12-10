@@ -4,7 +4,7 @@ using System.Text;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Gym.Domain;
-using Gym.Reception.Hardware;
+using Gym.Camera;
 using Gym.Reception.Logic;
 using Gym.UI;
 using OpenCvSharp;
@@ -30,8 +30,7 @@ internal static class ReceptionSelfTest
         new("Local database (encrypted)", () => Gym.Station.StationApp.SelfTest(Gym.Infrastructure.Persistence.ModelScope.Reception)),
     ];
 
-    internal static string OpenCvLibrary() =>
-        $"OpenCV {Cv2.GetVersionString()}, {SelfTest.LoadedModule("OpenCvSharpExtern.dll")}";
+    internal static string OpenCvLibrary() => CameraSelfTest.OpenCvLibrary();
 
     /// <summary>The camera path of <see cref="CameraFeed"/>: a BGR frame, OpenCV's grey conversion, ZXing (camera settings).</summary>
     internal static string FrameToMemberCode()

@@ -141,6 +141,8 @@ public sealed partial class LocalFirstGymApi
 
     public Task<IReadOnlyList<FingerprintTemplateDto>> GetKioskFingerprintsAsync(CancellationToken ct = default) => remote.GetKioskFingerprintsAsync(ct);
 
+    public Task<byte[]?> GetKioskStaffPhotoAsync(int id, CancellationToken ct = default) => remote.GetKioskStaffPhotoAsync(id, ct);
+
     public Task<IReadOnlyList<OvertimeDayDto>> GetOvertimeAsync(DateOnly from, DateOnly to, int? staffId = null, CancellationToken ct = default) =>
         engine.OnlineAsync(c => remote.GetOvertimeAsync(from, to, staffId, c), ct);
 

@@ -67,7 +67,9 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTemplateColumn Width="Auto">
+                        <!-- A fixed width (the Edit button in English and Arabic): an Auto column grows when its rows are drawn, after the
+                             star columns were shared out, and the table then needed 2 px more than it had at 1366x768 125 % (v0.8). -->
+                        <DataGridTemplateColumn Width="100" CanUserResize="False">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <Button Style="{DynamicResource Button.Ghost}" Content="{ui:Loc {x:Static ui:CommonText.Edit}}"

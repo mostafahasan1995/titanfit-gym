@@ -216,6 +216,46 @@ internal static class Bookkeeping
         StationStore.ExecuteAsync(
             connection, transaction, "UPDATE local_photos SET photo_file = $file WHERE member_id = $id;", ct, ("$id", memberId.ToString("D")), ("$file", file));
 
+    /// <summary>v0.8: the cached photo of a staff member, only while it is the one his synced row names; null otherwise.</summary>
+    public static async Task<byte[]?> StaffPhotoAsync(DbConnection connection, int staffId, CancellationToken ct)
+    {
+        await using var command = StationStore.Command(
+            connection, null,
+            "SELECT p.bytes FROM local_staff_photos p JOIN staff s ON s.id = p.staff_id WHERE p.staff_id = $id AND s.photo_file = p.photo_file;",
+            ("$id", staffId));
+        return await command.ExecuteScalarAsync(ct) as byte[];
+    }
+
+    public static Task PutStaffPhotoAsync(DbConnection connection, DbTransaction? transaction, int staffId, string file, byte[] bytes, CancellationToken ct) =>
+        StationStore.ExecuteAsync(
+            connection, transaction, "INSERT OR REPLACE INTO local_staff_photos (staff_id, photo_file, bytes) VALUES ($id, $file, $bytes);", ct,
+            ("$id", staffId), ("$file", file), ("$bytes", bytes));
+
+    /// <summary>
+    /// v0.8: drops the cached staff photos that no row names any more (removed or replaced) and returns the staff whose
+    /// photo is missing or older than the server's (up to <paramref name="limit"/>). Deleted staff keep theirs.
+    /// </summary>
+    public static async Task<IReadOnlyList<(int StaffId, string File)>> MissingStaffPhotosAsync(DbConnection connection, int limit, CancellationToken ct)
+    {
+        await StationStore.ExecuteAsync(
+            connection, null,
+            "DELETE FROM local_staff_photos WHERE NOT EXISTS (SELECT 1 FROM staff s WHERE s.id = local_staff_photos.staff_id AND s.photo_file = local_staff_photos.photo_file);",
+            ct);
+        var list = new List<(int, string)>();
+        await using var command = StationStore.Command(
+            connection, null,
+            "SELECT s.id, s.photo_file FROM staff s LEFT JOIN local_staff_photos p ON p.staff_id = s.id " +
+            "WHERE s.photo_file IS NOT NULL AND p.staff_id IS NULL ORDER BY s.id LIMIT $limit;",
+            ("$limit", limit));
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+        {
+            list.Add((reader.GetInt32(0), reader.GetString(1)));
+        }
+
+        return list;
+    }
+
     /// <summary>Members whose photo on this station is missing or older than the server's (up to <paramref name="limit"/>).</summary>
     public static async Task<IReadOnlyList<(Guid MemberId, string File)>> MissingPhotosAsync(DbConnection connection, int limit, CancellationToken ct)
     {

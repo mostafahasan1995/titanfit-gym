@@ -8,7 +8,7 @@
        the LAN discovery answer (H2: loopback and the LAN address), first admin, login, pg_dump,
        "Back up now" through the API (file in the protected backups folder, H2: with its fingerprint key copy; the key
        export and import) and restore-backup.ps1 (H2: it hands the key copy to the server); the installed
-       Admin app's --self-test (SkiaSharp, HarfBuzz, the dashboard chart); the exchange rate reminder: its logon start
+       Admin app's --self-test (SkiaSharp, HarfBuzz, the dashboard chart, v0.8: OpenCV for the staff photo); the exchange rate reminder: its logon start
        (HKLM Run), the rate status without a login from this PC, "Keep same rate", and Gym.Admin.exe --rate-reminder --check;
        the staff attendance kiosk's Start menu shortcut "TitanFit Attendance" and Gym.Admin.exe --attendance-kiosk --check
        (its local-only endpoints answer this PC without a login).
@@ -688,7 +688,7 @@ try {
     Assert-True (Test-Path $kioskLink) 'Staff attendance kiosk shortcut (Start menu): TitanFit Attendance'
     $kioskShortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($kioskLink)
     Assert-True (($kioskShortcut.TargetPath -eq "$appDir\Admin\Gym.Admin.exe") -and ($kioskShortcut.Arguments -eq '--attendance-kiosk')) "Staff attendance kiosk shortcut runs $($kioskShortcut.TargetPath) $($kioskShortcut.Arguments)"
-    Assert-SelfTest "$appDir\Admin\Gym.Admin.exe" @('SkiaSharp native library', 'HarfBuzz native library', 'Dashboard chart')
+    Assert-SelfTest "$appDir\Admin\Gym.Admin.exe" @('SkiaSharp native library', 'HarfBuzz native library', 'Dashboard chart', 'OpenCV native library')
     Assert-True ((Get-Content -Raw $stationJson | ConvertFrom-Json).serverUrl -eq 'http://localhost:5080') 'station.json for the Admin app on the server: http://localhost:5080'
     $dataRootAcl = Get-Acl $dataRoot
     $script:dataRootSddl = $dataRootAcl.Sddl

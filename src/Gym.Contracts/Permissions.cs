@@ -100,7 +100,7 @@ public static class PermissionNames
 
     // HR
 
-    /// <summary>Staff, logins and passwords, ratings, HR data, attendance cards, staff fingers, staff custom fields.</summary>
+    /// <summary>Staff, logins and passwords, ratings, HR data, photos (v0.8), attendance cards, staff fingers, staff custom fields.</summary>
     public const string Staff = "staff";
 
     /// <summary>Delete a staff member (soft: inactive, login revoked, history kept) and restore him (H2).</summary>

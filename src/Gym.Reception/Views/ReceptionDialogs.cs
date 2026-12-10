@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Gym.Camera;
 using Gym.Client;
 using Gym.Contracts;
 using Gym.Domain;

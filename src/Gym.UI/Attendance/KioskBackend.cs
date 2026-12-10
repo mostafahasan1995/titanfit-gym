@@ -14,6 +14,9 @@ public interface IKioskBackend
 
     /// <summary>The staff fingerprints to match a finger against on this PC.</summary>
     Task<IReadOnlyList<FingerprintTemplateDto>> GetFingerprintTemplatesAsync(CancellationToken ct = default);
+
+    /// <summary>v0.8: the staff member's photo for the card after a punch, or null (none, or not on this PC yet).</summary>
+    Task<byte[]?> GetStaffPhotoAsync(int staffId, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -28,6 +31,9 @@ public sealed class StationKioskBackend(IGymApi api) : IKioskBackend
 
     public Task<IReadOnlyList<FingerprintTemplateDto>> GetFingerprintTemplatesAsync(CancellationToken ct = default) =>
         api.GetFingerprintTemplatesAsync(FingerprintOwner.Staff, ct);
+
+    /// <summary>On a Reception PC from its own copy (synced with the staff), so the card has it offline too.</summary>
+    public Task<byte[]?> GetStaffPhotoAsync(int staffId, CancellationToken ct = default) => api.GetStaffPhotoAsync(staffId, ct);
 }
 
 /// <summary>
@@ -41,6 +47,8 @@ public sealed class ServerPcKioskBackend(IGymApi api) : IKioskBackend
     public Task<AttendanceTodayDto> GetTodayAsync(CancellationToken ct = default) => api.GetKioskTodayAsync(ct);
 
     public Task<IReadOnlyList<FingerprintTemplateDto>> GetFingerprintTemplatesAsync(CancellationToken ct = default) => api.GetKioskFingerprintsAsync(ct);
+
+    public Task<byte[]?> GetStaffPhotoAsync(int staffId, CancellationToken ct = default) => api.GetKioskStaffPhotoAsync(staffId, ct);
 }
 
 /// <summary>

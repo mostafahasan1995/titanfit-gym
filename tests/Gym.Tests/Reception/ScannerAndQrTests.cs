@@ -1,8 +1,8 @@
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Gym.Camera;
 using Gym.Domain;
-using Gym.Reception.Hardware;
 using Gym.Reception.Logic;
 using Gym.UI.Hardware;
 

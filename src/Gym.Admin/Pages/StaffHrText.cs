@@ -102,6 +102,36 @@ public static class StaffHrText
 
     public static LocalText CardPrintTitle { get; } = new("Staff attendance card", "بطاقة دوام الموظف");
 
+    /// <summary>v0.8: the line at the bottom of the printed card (the app login stays username + password).</summary>
+    public static LocalText CardFooter { get; } = new(
+        "For attendance only · scan it at the kiosk", "للحضور والانصراف فقط · امسحها في جهاز الدوام");
+
+    // v0.8: the staff photo (webcam or file) in the details and on the card.
+
+    public static LocalText AddPhoto { get; } = new("Add photo", "إضافة صورة");
+
+    public static LocalText ChangePhoto { get; } = new("Change photo", "تغيير الصورة");
+
+    public static LocalText RemovePhoto { get; } = new("Remove photo", "حذف الصورة");
+
+    public static LocalText PhotoTitle { get; } = new("Photo · {0}", "الصورة · {0}");
+
+    public static LocalText SavePhoto { get; } = new("Save photo", "حفظ الصورة");
+
+    public static LocalText PhotoSaved { get; } = new("Photo saved. It shows on the staff card and at the attendance kiosk.", "حُفظت الصورة. تظهر على بطاقة الموظف وفي جهاز الدوام.");
+
+    public static LocalText RemovePhotoTitle { get; } = new("Remove this photo?", "حذف هذه الصورة؟");
+
+    public static LocalText RemovePhotoText { get; } = new(
+        "The staff card and the attendance kiosk show the initials instead. You can add a photo again at any time.",
+        "تظهر الأحرف الأولى من الاسم بدل الصورة على بطاقة الموظف وفي جهاز الدوام. يمكنك إضافة صورة في أي وقت.");
+
+    public static LocalText PhotoRemoved { get; } = new("Photo removed.", "حُذفت الصورة.");
+
+    public static LocalText PhotoHint { get; } = new(
+        "Take it with the webcam or choose a JPEG or PNG file (up to 5 MB). It is cut to a square.",
+        "التقطها بالكاميرا أو اختر ملف JPEG أو PNG (حتى 5 ميغابايت). تُقصّ على شكل مربع.");
+
     public static LocalText NoCardText { get; } = new(
         "This person has no attendance QR card yet. Issue one, then print it or send the image.",
         "ليس لهذا الموظف بطاقة دوام QR بعد. أصدر بطاقة ثم اطبعها أو أرسل صورتها.");
@@ -157,8 +187,8 @@ public static class StaffHrText
     public static LocalText ReaderError { get; } = new("The fingerprint reader is not working. Check its cable.", "قارئ البصمة لا يعمل. تحقّق من الكابل.");
 
     public static LocalText ReaderNotConnectedHint { get; } = new(
-        "Staff punch with the QR card or the ID card until the reader is installed.",
-        "يسجّل الموظفون الدوام ببطاقة QR أو البطاقة الشخصية حتى تركيب القارئ.");
+        "Plug in the ZKTeco reader (ZKTeco's driver must be installed on this PC). Until then staff punch with the QR card or the ID card.",
+        "صِل قارئ ZKTeco (يجب تثبيت تعريف ZKTeco على هذا الجهاز). حتى ذلك الحين يسجّل الموظفون الدوام ببطاقة QR أو البطاقة الشخصية.");
 
     public static LocalText Enrolled { get; } = new("Fingerprint enrolled.", "سُجّلت البصمة.");
 

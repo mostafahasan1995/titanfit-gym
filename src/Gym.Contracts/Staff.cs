@@ -12,10 +12,14 @@ public sealed record StaffDto(
     DateTime CreatedAt,
     DateTime? LastLoginAt,
     int? PositionId = null,
-    DeletedInfoDto? Deleted = null)
+    DeletedInfoDto? Deleted = null,
+    string? PhotoUrl = null)
 {
     /// <summary>Deleted (soft, H2): hidden from the lists, login refused, kiosk scans not recorded.</summary>
     public bool IsDeleted => Deleted is not null;
+
+    /// <summary>v0.8: he has a photo (<see cref="PhotoUrl"/>: <c>api/staff/{id}/photo?v=…</c>, a new one with every photo).</summary>
+    public bool HasPhoto => PhotoUrl is not null;
 }
 
 /// <summary>

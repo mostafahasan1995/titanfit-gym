@@ -64,6 +64,12 @@ public static class AdminErrors
 
     public static LocalText BackupFailed { get; } = new("The backup failed.", "فشل النسخ الاحتياطي.");
 
+    // v0.8: the staff photo.
+
+    public static LocalText PhotoTooLarge { get; } = new("The photo can be at most 5 MB.", "حجم الصورة 5 ميغابايت على الأكثر.");
+
+    public static LocalText InvalidPhoto { get; } = new("This file is not a JPEG or PNG photo.", "هذا الملف ليس صورة JPEG أو PNG.");
+
     private static readonly Dictionary<string, LocalText> ByCode = new(StringComparer.Ordinal)
     {
         ["last_admin"] = LastAdmin,
@@ -88,6 +94,9 @@ public static class AdminErrors
         ["pg_dump_failed"] = PgDumpFailed,
         ["backup_timeout"] = BackupTimeout,
         ["backup_failed"] = BackupFailed,
+        ["photo_too_large"] = PhotoTooLarge,
+        ["invalid_photo"] = InvalidPhoto,
+        ["unsupported_photo_type"] = InvalidPhoto,
     };
 
     /// <summary>The message for an error code, or null when the code is not an Admin one.</summary>

@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- The webcam (OpenCV through OpenCvSharp, DirectShow), the QR reader (ZXing.Net) and the photo dialog, shared by the
+         Reception app (check-in, member photos) and, since v0.8, the Admin app (staff photos). Not in the Cafeteria app. -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Webcam (DirectShow through OpenCV; the Windows x64 native library comes with the runtime package). -->
+    <PackageReference Include="OpenCvSharp4" Version="4.13.0.20261107" />
+    <PackageReference Include="OpenCvSharp4.runtime.win" Version="4.13.0.20261107" />
+    <!-- QR codes in camera frames. -->
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Gym.UI\Gym.UI.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Gym.Tests" />
+  </ItemGroup>
+
+</Project>

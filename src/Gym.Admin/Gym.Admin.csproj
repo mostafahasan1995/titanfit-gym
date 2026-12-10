@@ -27,6 +27,11 @@
   <ItemGroup>
     <ProjectReference Include="..\Gym.UI\Gym.UI.csproj" />
     <ProjectReference Include="..\Gym.Client\Gym.Client.csproj" />
+    <!-- v0.8: the staff photo with the webcam (the Reception app's camera and photo dialog). -->
+    <ProjectReference Include="..\Gym.Camera\Gym.Camera.csproj" />
   </ItemGroup>
+
+  <!-- OpenCV's FFmpeg plug-in left out (Gym.Camera.targets). -->
+  <Import Project="..\Gym.Camera\Gym.Camera.targets" />
 
 </Project>

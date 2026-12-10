@@ -59,6 +59,7 @@ public partial class StaffKioskView : UserControl
     private readonly WhoIsIn whoIsIn = new();
     private readonly ObservableCollection<PresentRow> rows = [];
     private readonly FingerprintScanLoop fingerLoop;
+    private readonly Dictionary<int, (System.Windows.Media.ImageSource? Photo, DateTime At)> photos = [];
     private PunchResultDto? shownResult;
     private (KioskProblem Problem, string? Detail)? shownProblem;
     private (KioskProblem Problem, string? Detail)? loadProblem;
@@ -166,6 +167,15 @@ public partial class StaffKioskView : UserControl
     /// <summary>The result on the card (null while waiting or for a problem).</summary>
     public PunchResultDto? ShownResult => shownResult;
 
+    /// <summary>v0.8: a staff photo is kept this long, then asked for again (a new photo shows on the next punches).</summary>
+    public static readonly TimeSpan PhotoMaxAge = TimeSpan.FromMinutes(5);
+
+    /// <summary>v0.8: the photo of the result on the card (null: none, or not loaded yet).</summary>
+    public System.Windows.Media.ImageSource? ShownPhoto { get; private set; }
+
+    /// <summary>v0.8: the load of the shown result's photo (the smoke screenshots wait for it).</summary>
+    public Task PhotoLoading { get; private set; } = Task.CompletedTask;
+
     public KioskProblem? ShownProblem => shownProblem?.Problem;
 
     /// <summary>Who is in now (for the hosts' smoke states and tests).</summary>
@@ -256,14 +266,17 @@ public partial class StaffKioskView : UserControl
 
         shownResult = result;
         shownProblem = null;
+        ShownPhoto = null;
         Render();
         Announce(KioskCard.For(result, UiLanguage.Current).Sound);
+        PhotoLoading = ShowPhotoAsync(result);
     }
 
     /// <summary>Shows a problem on the card (nothing was recorded).</summary>
     public void ShowProblem(KioskProblem problem, string? detail = null)
     {
         shownResult = null;
+        ShownPhoto = null;
         shownProblem = (problem, detail);
         Render();
         Announce(KioskCard.For(problem, detail, UiLanguage.Current).Sound);
@@ -284,6 +297,7 @@ public partial class StaffKioskView : UserControl
     {
         resultTimer.Stop();
         shownResult = null;
+        ShownPhoto = null;
         shownProblem = null;
         Render();
     }
@@ -450,6 +464,45 @@ public partial class StaffKioskView : UserControl
         }
     }
 
+    /// <summary>
+    /// v0.8: the staff member's photo on the card after his punch (kept a few minutes per person). A photo that cannot be
+    /// loaded (none, not on this PC yet, the server away) leaves the card without one: the punch is what counts.
+    /// </summary>
+    private async Task ShowPhotoAsync(PunchResultDto result)
+    {
+        if (result.StaffId is not { } staffId)
+        {
+            return;
+        }
+
+        if (!photos.TryGetValue(staffId, out var cached) || DateTime.UtcNow - cached.At > PhotoMaxAge)
+        {
+            System.Windows.Media.ImageSource? photo = null;
+            try
+            {
+                photo = Gym.UI.Controls.Images.FromBytes(await backend.GetStaffPhotoAsync(staffId).ConfigureAwait(true), 320);
+            }
+            catch (Exception ex) when (KioskErrors.IsExpected(ex))
+            {
+            }
+
+            cached = (photo, DateTime.UtcNow);
+            photos[staffId] = cached;
+        }
+
+        if (ReferenceEquals(shownResult, result))
+        {
+            ShownPhoto = cached.Photo;
+            RenderPhoto();
+        }
+    }
+
+    private void RenderPhoto()
+    {
+        ResultPhoto.Background = ShownPhoto is { } photo ? new System.Windows.Media.ImageBrush(photo) { Stretch = System.Windows.Media.Stretch.UniformToFill } : null;
+        ResultPhoto.Visibility = ShownPhoto is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private void Announce(KioskSound sound)
     {
         if (isSample)
@@ -474,6 +527,7 @@ public partial class StaffKioskView : UserControl
         var model = shownResult is { } result ? KioskCard.For(result, language)
             : shownProblem is { } problem ? KioskCard.For(problem.Problem, problem.Detail, language)
             : null;
+        RenderPhoto();
         if (model is null)
         {
             ResultPanel.Visibility = Visibility.Collapsed;

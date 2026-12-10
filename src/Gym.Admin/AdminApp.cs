@@ -24,6 +24,9 @@ internal static class AdminApp
 
         // The amber "today's rate is missing" banner (prices in dollars) stays in the Admin app only; it points to Settings.
         ShowsRateBanner = true,
+
+        // v0.8: the ZKTeco reader at the admin desk, opened only to enrol a staff finger (the kiosk window may hold it).
+        FingerprintReader = Gym.UI.Hardware.FingerprintReaderUse.OnDemand,
         // v0.8 (owner, 2026-12-09): the sidebar in collapsible groups, in the owner's order (AdminNav).
         Pages = AdminNav.Arrange(
         [

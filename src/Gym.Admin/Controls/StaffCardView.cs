@@ -14,79 +14,75 @@ using Microsoft.Win32;
 namespace Gym.Admin.Controls;
 
 /// <summary>
-/// A staff attendance QR card (H1) with Copy image, Save image and Print, like the member QR at reception. The QR tile is
-/// black on white in both themes (<c>Brush.Paper</c>); the print-out is black on white.
+/// The staff attendance card (H1; v0.8: the printed card with the photo, the full name and the position, <see cref="StaffCardLayout"/>):
+/// the card as it prints (white, in both themes), with Copy image, Save image (the card as a PNG) and Print (the real ID-1
+/// size). The QR is never mirrored, also in Arabic.
 /// </summary>
 internal sealed class StaffCardView : UserControl
 {
-    private readonly Image qrImage = new() { Stretch = Stretch.Uniform };
-    private readonly TextBlock nameText = new() { HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock positionText = new() { HorizontalAlignment = HorizontalAlignment.Center, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap };
-    private readonly TextBlock codeText = new() { HorizontalAlignment = HorizontalAlignment.Center, FlowDirection = FlowDirection.LeftToRight };
-    private readonly IShellUi ui;
-    private byte[]? png;
-    private int staffId;
-    private string staffName = "";
-    private string positionName = "";
-    private string code = "";
+    /// <summary>The card image's resolution (Copy, Save): 300 dpi, sharp when printed from the file.</summary>
+    public const double ImageDpi = 300;
 
-    public StaffCardView(IShellUi ui, double qrSize = 200)
+    private readonly Viewbox preview = new() { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.Both, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly IShellUi ui;
+    private StaffCardLayout? layout;
+    private ImageSource? photo;
+    private byte[]? qrPng;
+    private int staffId;
+
+    public StaffCardView(IShellUi ui, double previewWidth = 440)
     {
         this.ui = ui;
-        var tile = new Border
-        {
-            Width = qrSize,
-            Height = qrSize,
-            Padding = new Thickness(6),
-            CornerRadius = new CornerRadius(14),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            FlowDirection = FlowDirection.LeftToRight, // a mirrored QR cannot be read
-            Child = qrImage,
-        };
-        tile.SetResourceReference(Border.BackgroundProperty, "Brush.Paper");
-        tile.SetResourceReference(Border.BorderBrushProperty, "Brush.Line");
-        tile.BorderThickness = new Thickness(1);
-        RenderOptions.SetBitmapScalingMode(qrImage, BitmapScalingMode.NearestNeighbor);
-
-        nameText.SetResourceReference(StyleProperty, "Text.Strong");
-        nameText.FontSize = 18;
-        nameText.Margin = new Thickness(0, 12, 0, 0);
-        positionText.SetResourceReference(StyleProperty, "Text.Caption");
-        positionText.Margin = new Thickness(0, 2, 0, 0);
-        codeText.SetResourceReference(StyleProperty, "Text.Caption");
-        codeText.FontSize = 12;
-        codeText.Margin = new Thickness(0, 6, 0, 0);
-
+        preview.Width = previewWidth;
+        var shadow = new Border { CornerRadius = new CornerRadius(16), Padding = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Center, Child = preview };
         var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
         buttons.Children.Add(MakeButton(StaffHrText.CopyImage, null, OnCopyClick));
         buttons.Children.Add(MakeButton(StaffHrText.SaveImage, null, OnSaveClick));
         buttons.Children.Add(MakeButton(StaffHrText.Print, UiIcons.Printer, OnPrintClick));
-
         var panel = new StackPanel();
-        panel.Children.Add(tile);
-        panel.Children.Add(nameText);
-        panel.Children.Add(positionText);
-        panel.Children.Add(codeText);
+        panel.Children.Add(shadow);
         panel.Children.Add(buttons);
         Content = panel;
     }
 
-    /// <summary>The PNG on screen (black on white, 16 pixels per module).</summary>
-    public byte[]? Png => png;
+    /// <summary>The QR's PNG (black on white, 16 pixels per module).</summary>
+    public byte[]? Png => qrPng;
 
-    public void Show(int id, string name, string position, string cardCode)
+    /// <summary>The card shown (tests, smoke screenshots).</summary>
+    public StaffCardLayout? Layout => layout;
+
+    /// <summary>Shows the card of a staff member: his photo (null: his initials), name, position and card code.</summary>
+    public void Show(int id, string name, string position, string cardCode, ImageSource? staffPhoto)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(cardCode);
         staffId = id;
-        staffName = name ?? "";
-        positionName = position ?? "";
-        code = cardCode;
-        png = StaffCardQr.CreatePng(cardCode);
-        qrImage.Source = Images.FromBytes(png);
-        BidiText.SetText(nameText, staffName);
-        BidiText.SetText(positionText, positionName);
-        codeText.Text = cardCode;
+        photo = staffPhoto;
+        qrPng = StaffCardQr.CreatePng(cardCode);
+        layout = StaffCardLayout.For(name, position, staffPhoto is not null, cardCode, UiLanguage.Current);
+        preview.Child = Build(screen: true);
     }
+
+    /// <summary>The card, drawn at its real size (1/96 inch units): for the screen inside a frame, for paper and the image plain.</summary>
+    private Border Build(bool screen)
+    {
+        var card = StaffCardVisual.Build(layout!, photo, Images.FromBytes(qrPng), Font("Font.Heading"), Font("Font.Body"));
+        if (!screen)
+        {
+            return card;
+        }
+
+        // On screen a soft shadow around the white card, so it reads as a card in the dark theme too.
+        return new Border
+        {
+            Padding = new Thickness(6),
+            Child = card,
+            Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 12, ShadowDepth = 2, Opacity = 0.35, Color = Colors.Black },
+        };
+    }
+
+    // The app's fonts (the view may not be in a window yet: the application's resources then).
+    private FontFamily Font(string key) =>
+        TryFindResource(key) as FontFamily ?? Application.Current?.TryFindResource(key) as FontFamily ?? new FontFamily("Segoe UI");
 
     private static Button MakeButton(LocalText text, Geometry? icon, RoutedEventHandler click)
     {
@@ -97,9 +93,28 @@ internal sealed class StaffCardView : UserControl
         return button;
     }
 
+    /// <summary>The card as a 300 dpi bitmap.</summary>
+    private BitmapSource? RenderImage()
+    {
+        if (layout is null)
+        {
+            return null;
+        }
+
+        var card = Build(screen: false);
+        card.Measure(new Size(layout.Width, layout.Height));
+        card.Arrange(new Rect(0, 0, layout.Width, layout.Height));
+        card.UpdateLayout();
+        var scale = ImageDpi / 96;
+        var bitmap = new RenderTargetBitmap((int)Math.Ceiling(layout.Width * scale), (int)Math.Ceiling(layout.Height * scale), ImageDpi, ImageDpi, PixelFormats.Pbgra32);
+        bitmap.Render(card);
+        bitmap.Freeze();
+        return bitmap;
+    }
+
     private void OnCopyClick(object sender, RoutedEventArgs e)
     {
-        if (qrImage.Source is not BitmapSource image)
+        if (RenderImage() is not { } image)
         {
             return;
         }
@@ -117,7 +132,7 @@ internal sealed class StaffCardView : UserControl
 
     private void OnSaveClick(object sender, RoutedEventArgs e)
     {
-        if (png is null)
+        if (RenderImage() is not { } image)
         {
             return;
         }
@@ -138,7 +153,13 @@ internal sealed class StaffCardView : UserControl
 
         try
         {
-            File.WriteAllBytes(dialog.FileName, png);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(image));
+            using (var file = File.Create(dialog.FileName))
+            {
+                encoder.Save(file);
+            }
+
             ui.Toast(StaffHrText.ImageSaved);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -149,7 +170,7 @@ internal sealed class StaffCardView : UserControl
 
     private void OnPrintClick(object sender, RoutedEventArgs e)
     {
-        if (qrImage.Source is null)
+        if (layout is null)
         {
             return;
         }
@@ -163,7 +184,7 @@ internal sealed class StaffCardView : UserControl
         try
         {
             var page = BuildPrintPage(dialog.PrintableAreaWidth, dialog.PrintableAreaHeight);
-            dialog.PrintVisual(page, "TITANFIT " + staffName);
+            dialog.PrintVisual(page, "TITANFIT " + layout.Name);
         }
 #pragma warning disable CA1031 // Any printer problem is shown to the staff instead of closing the app.
         catch (Exception ex)
@@ -173,57 +194,188 @@ internal sealed class StaffCardView : UserControl
         }
     }
 
-    // Black on white for paper, whatever the screen theme: a card-sized frame with the QR, the name and the position.
+    // The card at its real size (85.6 × 54 mm) near the top of a white page, ready to cut out (or on a card printer).
     private Border BuildPrintPage(double width, double height)
     {
-        var heading = (FontFamily)FindResource("Font.Heading");
-        var body = (FontFamily)FindResource("Font.Body");
-        var direction = UiLanguage.Instance.FlowDirection;
-        TextBlock Line(string text, FontFamily font, double size, FontWeight weight, double top)
-        {
-            var block = new TextBlock
-            {
-                FontFamily = font,
-                FontSize = size,
-                FontWeight = weight,
-                Foreground = Brushes.Black,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                TextAlignment = TextAlignment.Center,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, top, 0, 0),
-                FlowDirection = direction,
-            };
-            BidiText.SetText(block, text);
-            return block;
-        }
-
-        var qr = new Image { Source = qrImage.Source, Width = 230, Height = 230, Stretch = Stretch.Uniform, Margin = new Thickness(0, 14, 0, 0) };
-        RenderOptions.SetBitmapScalingMode(qr, BitmapScalingMode.NearestNeighbor);
-        var card = new StackPanel { Width = 320 };
-        card.Children.Add(Line("TITANFIT", heading, 22, FontWeights.Bold, 0));
-        card.Children.Add(Line(StaffHrText.CardPrintTitle.Current, body, 14, FontWeights.Normal, 2));
-        card.Children.Add(qr);
-        card.Children.Add(Line(staffName, body, 20, FontWeights.SemiBold, 10));
-        card.Children.Add(Line(positionName, body, 15, FontWeights.Normal, 2));
-        var codeLine = Line(code, body, 10, FontWeights.Normal, 8);
-        codeLine.FlowDirection = FlowDirection.LeftToRight;
-        card.Children.Add(codeLine);
-        card.Children.Add(Line(StaffHrText.CardHelp.Current, body, 12, FontWeights.Normal, 10));
-        var frame = new Border
-        {
-            BorderBrush = Brushes.Black,
-            BorderThickness = new Thickness(1.5),
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(18),
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 60, 0, 0),
-            Child = card,
-        };
-        var page = new Border { Width = width, Height = height, Background = Brushes.White, Child = frame };
+        var card = Build(screen: false);
+        card.HorizontalAlignment = HorizontalAlignment.Center;
+        card.VerticalAlignment = VerticalAlignment.Top;
+        card.Margin = new Thickness(0, 48, 0, 0);
+        var page = new Border { Width = width, Height = height, Background = Brushes.White, Child = card };
         page.Measure(new Size(width, height));
         page.Arrange(new Rect(0, 0, width, height));
         page.UpdateLayout();
         return page;
+    }
+}
+
+/// <summary>Draws a <see cref="StaffCardLayout"/>: the same visual on screen, on paper and as the image.</summary>
+internal static class StaffCardVisual
+{
+    private static readonly Brush Ink = Frozen(Color.FromRgb(0x10, 0x1A, 0x20));
+    private static readonly Brush Muted = Frozen(Color.FromRgb(0x4A, 0x55, 0x5C));
+    private static readonly Brush Band = Frozen(Color.FromRgb(0x0B, 0x2A, 0x33));
+    private static readonly Brush Accent = Frozen(Color.FromRgb(0x1F, 0xB5, 0xC9));
+    private static readonly Brush PhotoBack = Frozen(Color.FromRgb(0xE6, 0xEC, 0xEE));
+    private static readonly Brush Edge = Frozen(Color.FromRgb(0xB8, 0xC2, 0xC6));
+
+    public static Border Build(StaffCardLayout layout, ImageSource? photo, ImageSource? qr, FontFamily heading, FontFamily body)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        var direction = layout.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+
+        // The band: TITANFIT and the card's title, with a thin accent line under it.
+        var brand = new TextBlock
+        {
+            Text = layout.Brand,
+            FontFamily = heading,
+            FontSize = 15,
+            FontWeight = FontWeights.ExtraBold,
+            Foreground = Brushes.White,
+            VerticalAlignment = VerticalAlignment.Center,
+            FlowDirection = FlowDirection.LeftToRight,
+        };
+        var title = new TextBlock
+        {
+            Text = layout.Title,
+            FontFamily = body,
+            FontSize = 9.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = Accent,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+        DockPanel.SetDock(brand, Dock.Left);
+        var bandRow = new DockPanel { LastChildFill = true };
+        bandRow.Children.Add(brand);
+        bandRow.Children.Add(title);
+        var band = new Border
+        {
+            Height = StaffCardLayout.BandHeight,
+            Background = Band,
+            Padding = new Thickness(StaffCardLayout.Padding, 0, StaffCardLayout.Padding, 0),
+            BorderBrush = Accent,
+            BorderThickness = new Thickness(0, 0, 0, 2),
+            Child = bandRow,
+        };
+
+        // The photo, or the initials on a light tile.
+        var photoTile = new Border
+        {
+            Width = StaffCardLayout.PhotoWidth,
+            Height = StaffCardLayout.PhotoHeight,
+            CornerRadius = new CornerRadius(8),
+            BorderBrush = Edge,
+            BorderThickness = new Thickness(0.75),
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = photo is null ? PhotoBack : new ImageBrush(photo) { Stretch = Stretch.UniformToFill },
+        };
+        if (photo is null)
+        {
+            photoTile.Child = new TextBlock
+            {
+                Text = layout.Initials,
+                FontFamily = heading,
+                FontSize = 24,
+                FontWeight = FontWeights.Bold,
+                Foreground = Muted,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+        }
+
+        // The name (up to two lines), the position, the footer.
+        var name = new TextBlock
+        {
+            FontFamily = heading,
+            FontSize = layout.NameFontSize,
+            FontWeight = FontWeights.Bold,
+            Foreground = Ink,
+            TextWrapping = TextWrapping.Wrap,
+            MaxHeight = layout.NameFontSize * 2.7,
+            LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+            LineHeight = layout.NameFontSize * 1.3,
+        };
+        BidiText.SetText(name, layout.Name);
+        var position = new TextBlock
+        {
+            FontFamily = body,
+            FontSize = layout.PositionFontSize,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = Muted,
+            Margin = new Thickness(0, 3, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+            MaxHeight = layout.PositionFontSize * 2.8,
+        };
+        BidiText.SetText(position, layout.Position);
+        var accentLine = new Border { Width = 26, Height = 2, Background = Accent, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(StaffCardLayout.Gap, 0, StaffCardLayout.Gap, 0) };
+        text.Children.Add(name);
+        text.Children.Add(position);
+        text.Children.Add(accentLine);
+
+        // The QR (never mirrored) and its code.
+        var qrImage = new Image { Source = qr, Width = StaffCardLayout.QrSide, Height = StaffCardLayout.QrSide, Stretch = Stretch.Uniform, FlowDirection = FlowDirection.LeftToRight };
+        RenderOptions.SetBitmapScalingMode(qrImage, BitmapScalingMode.NearestNeighbor);
+        var code = new TextBlock
+        {
+            Text = layout.Code,
+            FontFamily = body,
+            FontSize = 5.5,
+            Foreground = Muted,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            FlowDirection = FlowDirection.LeftToRight,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxWidth = StaffCardLayout.QrSide,
+        };
+        var qrPanel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        qrPanel.Children.Add(qrImage);
+        qrPanel.Children.Add(code);
+
+        var bodyGrid = new Grid { Margin = new Thickness(StaffCardLayout.Padding, 8, StaffCardLayout.Padding, 4) };
+        bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(text, 1);
+        Grid.SetColumn(qrPanel, 2);
+        bodyGrid.Children.Add(photoTile);
+        bodyGrid.Children.Add(text);
+        bodyGrid.Children.Add(qrPanel);
+
+        var footer = new TextBlock
+        {
+            Text = layout.Footer,
+            FontFamily = body,
+            FontSize = 6.5,
+            Foreground = Muted,
+            Margin = new Thickness(StaffCardLayout.Padding, 0, StaffCardLayout.Padding, 6),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        };
+
+        var root = new DockPanel { FlowDirection = direction, LastChildFill = true };
+        DockPanel.SetDock(band, Dock.Top);
+        DockPanel.SetDock(footer, Dock.Bottom);
+        root.Children.Add(band);
+        root.Children.Add(footer);
+        root.Children.Add(bodyGrid);
+        return new Border
+        {
+            Width = layout.Width,
+            Height = layout.Height,
+            CornerRadius = new CornerRadius(11),
+            Background = Brushes.White,
+            BorderBrush = Edge,
+            BorderThickness = new Thickness(0.75),
+            ClipToBounds = true,
+            Child = new Border { CornerRadius = new CornerRadius(11), ClipToBounds = true, Child = root },
+        };
+    }
+
+    private static SolidColorBrush Frozen(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 }

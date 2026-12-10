@@ -121,6 +121,13 @@ public sealed class AppDefinition
     public bool HasSounds { get; init; }
 
     /// <summary>
+    /// v0.8: how the app uses the ZKTeco fingerprint reader of the PC (<see cref="Hardware.FingerprintDevice"/>): the Reception
+    /// app holds it (check-in, kiosk, member enrolment), the Admin app opens it only to enrol a staff finger (the kiosk
+    /// window may hold it on the server PC). Started at the normal start only, never in the smoke screenshots.
+    /// </summary>
+    public Hardware.FingerprintReaderUse FingerprintReader { get; init; }
+
+    /// <summary>
     /// Optional, smoke screenshots only: small windows of the app that are not pages (the Admin app's rate reminder).
     /// Each is drawn at the bottom right of the screen after the smoke states, as <c>&lt;App&gt;-&lt;Id&gt;-&lt;lang&gt;.png</c>.
     /// </summary>
