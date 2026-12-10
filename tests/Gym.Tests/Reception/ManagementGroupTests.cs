@@ -145,7 +145,7 @@ public sealed class ManagementGroupTests
         Assert.DoesNotContain("reset-data", all);
         Assert.DoesNotContain(ReceptionApp.Definition.Pages, p => p.Id == "reset-data");
         Assert.Single(ReceptionApp.Definition.Pages, p => p.Id == "members"); // the Reception app's own
-        Assert.False(ReceptionPermissions.CanOpenPage("reset-data", AccessDto.Administrator));
+        Assert.False(StationManagement.CanOpen("reset-data", AccessDto.Administrator));
         Assert.False(StationManagement.CanOpen("check-in", AccessDto.Administrator)); // not a Management page
     }
 
