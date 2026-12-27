@@ -40,7 +40,7 @@ public sealed class AccountingReviewTests(ApiFactory fx) : IClassFixture<ApiFact
         Assert.Equal(0m, (await admin.GetWarehouseStockAsync()).Rows.SingleOrDefault(r => r.ProductId == item.Id)?.Total ?? 0m);
         Assert.Equal(0m, await OwedAsync(admin, supplier.Id));
         Assert.Equal(0m, (await admin.GetPurchasesReportAsync(fx.Today, fx.Today)).Total);
-        Assert.Equal("Wrong supplier", (await admin.GetPurchaseAsync(back.Id)).Cancelled?.Reason);
+        Assert.Equal("Wrong supplier", (await admin.GetPurchaseAsync(back.Id)).Summary.Cancelled?.Reason);
         Assert.Equal("purchase_cancelled", await CodeAsync(() => admin.CreatePurchaseReturnAsync(
             new CreatePurchaseReturnRequest(supplier.Id, Currency.Usd, Main, [new(item.Id, 1m, 100m)], bill.Id))));
     }
