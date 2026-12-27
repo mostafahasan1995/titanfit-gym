@@ -205,4 +205,214 @@ public sealed class AccountingReviewTests(ApiFactory fx) : IClassFixture<ApiFact
 
         Assert.Equal(61.54m, (await admin.GetWarehouseStockAsync()).Rows.Single(r => r.ProductId == powder.Id).Value);
     }
+
+    // The low findings (L1 to L12)
+
+    [Fact]
+    public async Task L1_a_refund_in_parts_takes_off_exactly_what_the_sale_added()
+    {
+        fx.Time.SetToday(new DateOnly(2027, 3, 1));
+        var admin = await fx.AdminAsync();
+        await admin.SetExchangeRateAsync(new SetExchangeRateRequest(13_333m));
+        var item = await admin.NewProductAsync(price: 0.33m, stock: 10);
+        var sale = await admin.CreateSaleAsync(new CreateSaleRequest("Till", [new(item.Id, 3)], Payment: new PaymentRequest(Currency.Syp)));
+        await admin.SetExchangeRateAsync(new SetExchangeRateRequest(20_000m));
+
+        for (var i = 0; i < 3; i++)
+        {
+            await admin.RefundSaleAsync(sale.Id, new RefundSaleRequest("Back", [new(item.Id, 1)]));
+        }
+
+        var report = await admin.GetSalesReportAsync(fx.Today, fx.Today);
+        Assert.Equal((0.99m, 0.99m), (report.Total, report.Refunds));
+        Assert.Equal(0m, (await admin.GetProfitReportAsync(fx.Today, fx.Today)).Cafeteria);
+    }
+
+    [Fact]
+    public async Task L2_L3_L4_a_payment_in_the_other_currency()
+    {
+        fx.Time.SetToday(new DateOnly(2027, 3, 2));
+        var admin = await fx.AdminAsync();
+        await admin.SetExchangeRateAsync(new SetExchangeRateRequest(13_000m));
+        var box = await BoxAsync(admin);
+        var item = await ItemAsync(admin);
+        var supplier = await SupplierAsync(admin);
+        var (_, staff) = await fx.StaffAsync(StaffRole.Reception);
+        var bill = (await admin.CreatePurchaseBillAsync(new CreatePurchaseBillRequest(supplier.Id, Currency.Syp, Main, [new(item.Id, 1m, 1_000_000m)]))).Item;
+
+        // 1,000,000 pounds are 76.923 dollars: the 40 pounds left are under one cent.
+        var paid = await admin.CreateVoucherAsync(new CreateVoucherRequest(VoucherPurpose.SupplierPayment, box, Currency.Usd, 76.92m, BillId: bill.Id));
+        Assert.Equal(1_000_000m, paid.Item.SettledAmount);
+        Assert.DoesNotContain(paid.Warnings, w => w.Kind == AccountingWarningKind.Overpaid);
+        Assert.Equal(0m, (await admin.GetPurchaseAsync(bill.Id)).Remaining);
+
+        var second = (await admin.CreatePurchaseBillAsync(new CreatePurchaseBillRequest(supplier.Id, Currency.Usd, Main, [new(item.Id, 1m, 50m)]))).Item;
+        Assert.Equal("invalid_amount", await CodeAsync(() => admin.CreateVoucherAsync( // 50 pounds are 0.00 dollars
+            new CreateVoucherRequest(VoucherPurpose.SupplierPayment, box, Currency.Syp, 50m, BillId: second.Id))));
+
+        // An advance that names a bill does not pay it.
+        var advance = (await admin.CreateVoucherAsync(
+            new CreateVoucherRequest(VoucherPurpose.StaffAdvance, box, Currency.Usd, 20m, SupplierId: supplier.Id, BillId: second.Id, StaffId: staff.Id))).Item;
+        Assert.Equal(((int?)null, (int?)null, (int?)staff.Id), (advance.SupplierId, advance.BillId, advance.StaffId));
+        Assert.Equal(50m, (await admin.GetPurchaseAsync(second.Id)).Remaining);
+        Assert.Equal(50m, await OwedAsync(admin, supplier.Id));
+    }
+
+    [Fact]
+    public async Task L5_only_a_finished_month_is_closed_and_it_keeps_a_suppliers_opening_balance()
+    {
+        fx.Time.SetToday(new DateOnly(2027, 3, 31));
+        var admin = await fx.AdminAsync();
+        var supplier = await admin.CreateSupplierAsync(new SaveSupplierRequest("Supplier L5", OpeningBalance: new CurrencyAmounts(40m)));
+        Assert.Equal("month_not_finished", await CodeAsync(() => admin.CloseMonthAsync(2027, 3, new MonthCloseRequest())));
+
+        fx.Time.SetToday(new DateOnly(2027, 4, 1));
+        await admin.CloseMonthAsync(2027, 3, new MonthCloseRequest());
+        try
+        {
+            Assert.Equal("month_closed", await CodeAsync(() => admin.UpdateSupplierAsync(supplier.Id, new SaveSupplierRequest("Supplier L5", OpeningBalance: new CurrencyAmounts(90m)))));
+            await admin.UpdateSupplierAsync(supplier.Id, new SaveSupplierRequest("Supplier L5b", OpeningBalance: new CurrencyAmounts(40m))); // only the name
+            Assert.Equal(40m, await OwedAsync(admin, supplier.Id));
+        }
+        finally
+        {
+            await admin.ReopenMonthAsync(2027, 3, new MonthCloseRequest());
+        }
+    }
+
+    [Fact]
+    public async Task L6_a_till_gets_only_the_amount_of_a_withdrawal_from_its_box()
+    {
+        fx.Time.SetToday(new DateOnly(2027, 4, 5));
+        var admin = await fx.AdminAsync();
+        var (cashier, _) = await fx.StaffAsync(StaffRole.Cashier);
+        var box = (await admin.CreateCashBoxAsync(new SaveCashBoxRequest("Till L6", "صندوق", SectionId: Cafeteria))).Id;
+        await cashier.OpenShiftAsync(new OpenShiftRequest("Till", Opening: new CurrencyAmounts(100m), CashBoxId: box));
+        fx.Time.Advance(TimeSpan.FromMinutes(1));
+        await admin.CreateVoucherAsync(new CreateVoucherRequest(VoucherPurpose.ManagementWithdrawal, box, Currency.Usd, 77.31m, PartyName: "Private name", Reason: "Private reason"));
+
+        var rows = new List<string>();
+        for (var (since, more) = (0L, true); more;)
+        {
+            var page = await cashier.GetSyncChangesAsync(SyncScopeNames.Cafeteria, since, 500);
+            rows.AddRange(page.Rows.Select(r => System.Text.Json.JsonSerializer.Serialize(r, GymJson.Options)));
+            (since, more) = (page.Next, page.HasMore);
+        }
+
+        Assert.Single(rows, r => r.Contains("77.31", StringComparison.Ordinal));
+        Assert.DoesNotContain(rows, r => r.Contains("Private", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task L7_a_refund_brings_back_only_goods_the_sale_took_from_the_stock()
+    {
+        fx.Time.SetToday(new DateOnly(2027, 4, 6));
+        var admin = await fx.AdminAsync();
+        var category = (await admin.GetCategoriesAsync())[0].Id;
+        SaveProductRequest Coffee(bool tracked) => new("Coffee L7", "قهوة", category, 3m, TracksStock: tracked);
+        var coffee = await admin.CreateProductAsync(Coffee(tracked: false));
+        var sale = await admin.CreateSaleAsync(new CreateSaleRequest("Till", [new(coffee.Id, 2)]));
+        await admin.UpdateProductAsync(coffee.Id, Coffee(tracked: true));
+
+        await admin.RefundSaleAsync(sale.Id, new RefundSaleRequest("Cold"));
+
+        Assert.Equal(0m, (await admin.GetProductAsync(coffee.Id)).Stock);
+    }
+
+    [Fact]
+    public async Task L8_a_bills_discount_is_shared_by_its_items_also_in_the_last_cost()
+    {
+        fx.Time.SetToday(new DateOnly(2027, 4, 7));
+        var admin = await fx.AdminAsync();
+        var (first, second) = (await ItemAsync(admin), await ItemAsync(admin));
+        var supplier = await SupplierAsync(admin);
+        await admin.CreatePurchaseBillAsync(new CreatePurchaseBillRequest(supplier.Id, Currency.Usd, Main, [new(first.Id, 10m, 30m), new(second.Id, 10m, 70m)], Discount: 100m));
+
+        var report = await admin.GetPurchasesReportAsync(fx.Today, fx.Today);
+        Assert.Equal((900m, 270m, 630m), (report.Total, report.ByItem.Single(i => i.ProductId == first.Id).Total, report.ByItem.Single(i => i.ProductId == second.Id).Total));
+        Assert.Equal(270m, (await admin.GetWarehouseStockAsync()).Rows.Single(r => r.ProductId == first.Id).Value);
+        Assert.Equal(27m, (await admin.GetProductCostsAsync()).Single(c => c.ProductId == first.Id).LastPurchaseCost);
+    }
+
+    [Fact]
+    public async Task L9_a_credit_in_the_other_currency_lowers_what_the_payroll_takes()
+    {
+        fx.Time.SetToday(new DateOnly(2026, 8, 20));
+        var admin = await fx.AdminAsync();
+        await admin.SetExchangeRateAsync(new SetExchangeRateRequest(10_000m));
+        var (_, staff) = await fx.StaffAsync(StaffRole.Reception);
+        var box = await BoxAsync(admin);
+        var before = (await admin.GetPayrollAsync(2026, 8)).Lines.Single(l => l.StaffId == staff.Id).Net;
+        await admin.CreatePayAdjustmentAsync(new SavePayAdjustmentRequest(staff.Id, 2026, 8, PayAdjustmentKind.Bonus, 500m - before, "Net of 500"));
+        await admin.CreateVoucherAsync(new CreateVoucherRequest(VoucherPurpose.StaffAdvance, box, Currency.Usd, 100m, StaffId: staff.Id));
+        await admin.CreateVoucherAsync(new CreateVoucherRequest(VoucherPurpose.DebtPayment, box, Currency.Syp, 300_000m, StaffId: staff.Id)); // 30 dollars, kept in pounds
+
+        Assert.Equal(70m, (await admin.GetPayrollAsync(2026, 8)).Lines.Single(l => l.StaffId == staff.Id).DebtDeduction);
+    }
+
+    [Fact]
+    public async Task L10_a_card_method_goes_to_a_bank_box_and_a_handover_names_a_real_count()
+    {
+        fx.Time.SetToday(new DateOnly(2027, 4, 8));
+        var admin = await fx.AdminAsync();
+        var box = await BoxAsync(admin);
+        Assert.Equal("bank_box_required", await CodeAsync(() => admin.CreatePaymentMethodAsync(new SavePaymentMethodRequest("Wallet", "محفظة", CashBoxId: box))));
+        Assert.Equal(AccountingIds.BankBox, (await admin.CreatePaymentMethodAsync(new SavePaymentMethodRequest("Wallet", "محفظة", CashBoxId: AccountingIds.BankBox))).CashBoxId);
+
+        var shift = await admin.OpenShiftAsync(new OpenShiftRequest("Till", Opening: CurrencyAmounts.Zero, CashBoxId: box));
+        Assert.Equal("stock_count_not_found", await CodeAsync(() => admin.CloseShiftAsync(shift.Id, new CloseShiftRequest(Counted: CurrencyAmounts.Zero, StockCountId: 999_999))));
+    }
+
+    [Fact]
+    public async Task L11_the_same_request_sent_twice_is_recorded_once()
+    {
+        fx.Time.SetToday(new DateOnly(2027, 4, 9));
+        var admin = await fx.AdminAsync();
+        var (box, other) = (await BoxAsync(admin), await BoxAsync(admin));
+        var item = await admin.NewProductAsync(price: 5m, stock: 10);
+        var supplier = await SupplierAsync(admin);
+        var member = await admin.NewMemberAsync();
+        var payment = (await admin.GetMemberSubscriptionsAsync(member.Id))[0].Id;
+        var sale = await admin.CreateSaleAsync(new CreateSaleRequest("Till", [new(item.Id, 2)]));
+
+        // Both at once, like a second click; the answers name the same document.
+        async Task<T> TwiceAsync<T>(Func<Guid, Task<T>> send, Func<T, long> id)
+        {
+            var request = Guid.NewGuid();
+            var answers = await Task.WhenAll(send(request), send(request));
+            Assert.Equal(id(answers[0]), id(answers[1]));
+            return answers[0];
+        }
+
+        await TwiceAsync(r => admin.CreateVoucherAsync(new CreateVoucherRequest(VoucherPurpose.OtherReceipt, box, Currency.Usd, 100m, RequestId: r)), a => a.Item.Id);
+        await TwiceAsync(r => admin.CreateCashTransferAsync(new CreateCashTransferRequest(box, other, Currency.Usd, 30m, RequestId: r)), a => a.Item.Id);
+        var bill = await TwiceAsync(
+            r => admin.CreatePurchaseBillAsync(new CreatePurchaseBillRequest(
+                supplier.Id, Currency.Usd, Main, [new(item.Id, 4m, 10m)], Payment: new(box, Currency.Usd, 15m), RequestId: r)),
+            a => a.Item.Id);
+        await TwiceAsync(r => admin.CreatePurchaseReturnAsync(new CreatePurchaseReturnRequest(supplier.Id, Currency.Usd, Main, [new(item.Id, 1m, 10m)], bill.Item.Id, RequestId: r)), a => a.Item.Id);
+        await TwiceAsync(r => admin.CreateStockTransferAsync(new CreateStockTransferRequest(Main, Cafeteria, [new(item.Id, 1m)], RequestId: r)), a => a.Item.Id);
+        await TwiceAsync(r => admin.CreateStockIssueAsync(new CreateStockIssueRequest(StockDocumentKind.Issue, Main, [new(item.Id, 1m)], "Cleaning", RequestId: r)), a => a.Item.Id);
+        await TwiceAsync(r => admin.RefundSaleAsync(sale.Id, new RefundSaleRequest("Back", [new(item.Id, 1)], box, RequestId: r)), a => a.Item.Id);
+        await TwiceAsync(r => admin.RefundSubscriptionAsync(payment, new RefundSubscriptionRequest("Back", 2m, Currency.Usd, box, RequestId: r)), a => a.Item.Id);
+
+        Assert.Equal((100m - 30m - 15m - 5m - 2m, 30m), (await UsdAsync(admin, box), await UsdAsync(admin, other)));
+        Assert.Equal(40m - 15m - 10m, await OwedAsync(admin, supplier.Id));
+        var stock = (await admin.GetWarehouseStockAsync()).Rows.Single(r => r.ProductId == item.Id);
+        Assert.Equal((1m, 10m), (stock.QuantityIn(Main), stock.QuantityIn(Cafeteria)));
+    }
+
+    [Fact]
+    public async Task L12_a_new_person_on_account_from_two_tills_at_once_is_one_person()
+    {
+        fx.Time.SetToday(new DateOnly(2027, 4, 10));
+        var admin = await fx.AdminAsync();
+        var item = await admin.NewProductAsync(price: 5m, stock: 10);
+        var name = "Visitor " + Guid.NewGuid().ToString("N")[..6];
+        var tills = new[] { await fx.CashierAsync(), await fx.CashierAsync(), await fx.CashierAsync() };
+
+        await Task.WhenAll(tills.Select(t => t.CreateSaleAsync(new CreateSaleRequest("Till", [new(item.Id, 1)], OnAccount: new OnAccountRequest(PersonName: name)))));
+
+        Assert.Equal(15m, Assert.Single(await admin.GetDebtorsAsync(), d => d.Name == name).Balance.Usd);
+    }
 }
