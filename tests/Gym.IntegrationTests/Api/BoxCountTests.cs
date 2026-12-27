@@ -253,6 +253,8 @@ public sealed class BoxCountTests(ApiFactory fx) : IClassFixture<ApiFactory>
         var first = await cashier.OpenShiftAsync(new OpenShiftRequest("Cafeteria", Opening: CurrencyAmounts.Zero, CashBoxId: cafeteria));
         Later();
         var second = await cashier.OpenShiftAsync(new OpenShiftRequest("Bar", Opening: CurrencyAmounts.Zero, CashBoxId: bar));
+        Assert.NotEqual(first.Id, second.Id); // a shift of its own, not the open one of the other box
+        Assert.Equal((cafeteria, bar), (first.CashBoxId, second.CashBoxId));
         Later();
 
         var atBar = await SellAsync(cashier, item.Id, bar, 2);
@@ -261,8 +263,7 @@ public sealed class BoxCountTests(ApiFactory fx) : IClassFixture<ApiFactory>
         Assert.Equal((second.Id, bar), (atBar.ShiftId, atBar.CashBoxId));
         Assert.Equal((first.Id, cafeteria), (atCafeteria.ShiftId, atCafeteria.CashBoxId));
         Assert.Equal((20m, 10m), ((await BoxAsync(admin, bar)).Balance.Usd, (await BoxAsync(admin, cafeteria)).Balance.Usd));
-        var again = await Assert.ThrowsAsync<GymApiException>(() => cashier.OpenShiftAsync(new OpenShiftRequest("Bar", CashBoxId: bar)));
-        Assert.Equal("shift_already_open", again.Code);
+        Assert.Equal(second.Id, (await cashier.OpenShiftAsync(new OpenShiftRequest("Bar", CashBoxId: bar))).Id); // one per box: the open one comes back
     }
 
     // M7
