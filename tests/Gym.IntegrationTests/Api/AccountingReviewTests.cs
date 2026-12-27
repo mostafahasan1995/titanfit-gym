@@ -215,7 +215,21 @@ public sealed class AccountingReviewTests(ApiFactory fx) : IClassFixture<ApiFact
         var admin = await fx.AdminAsync();
         await admin.SetExchangeRateAsync(new SetExchangeRateRequest(13_333m));
         var item = await admin.NewProductAsync(price: 0.33m, stock: 10);
-        var sale = await admin.CreateSaleAsync(new CreateSaleRequest("Till", [new(item.Id, 3)], Payment: new PaymentRequest(Currency.Syp)));
+
+        // Pounds in thousands: 0.99 dollars are paid with 13,000 pounds, which are 0.98 dollars again.
+        var settings = await admin.GetSettingsAsync();
+        await admin.UpdateSettingsAsync(settings with { SypRoundingStep = 1_000 });
+        ReceiptDto sale;
+        try
+        {
+            sale = await admin.CreateSaleAsync(new CreateSaleRequest("Till", [new(item.Id, 3)], Payment: new PaymentRequest(Currency.Syp)));
+        }
+        finally
+        {
+            await admin.UpdateSettingsAsync(settings);
+        }
+
+        Assert.Equal(13_000m, sale.PaidAmount);
         await admin.SetExchangeRateAsync(new SetExchangeRateRequest(20_000m));
 
         for (var i = 0; i < 3; i++)
