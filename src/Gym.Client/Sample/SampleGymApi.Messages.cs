@@ -64,7 +64,7 @@ public sealed partial class SampleGymApi
             SmsRuleDates.NextAllowed(start, smsSettings.AllowedFrom, smsSettings.AllowedTo).ToUniversalTime()));
     }
 
-    public async Task<SmsBatchDto> SendSmsAsync(SmsSendRequest request, CancellationToken ct = default)
+    public Task<SmsBatchDto> SendSmsAsync(SmsSendRequest request, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         var items = SmsItems(SmsAudienceOf(request), request.TemplateId, request.Text, request.Values);
@@ -80,8 +80,7 @@ public sealed partial class SampleGymApi
             smsLog.Add(SmsRow(item, SmsKind.Manual, template?.Name, smsSettings.TestMode ? SmsState.Test : SmsState.Waiting, DateTime.UtcNow, current?.FullName) with { NotBefore = at });
         }
 
-        await Task.CompletedTask.ConfigureAwait(true);
-        return new SmsBatchDto(NextId(), items.Count, smsSettings.TestMode, at);
+        return Task.FromResult(new SmsBatchDto(NextId(), items.Count, smsSettings.TestMode, at));
     }
 
     public Task<SmsNumbersDto> GetSmsNumbersAsync(SmsSendRequest request, CancellationToken ct = default)

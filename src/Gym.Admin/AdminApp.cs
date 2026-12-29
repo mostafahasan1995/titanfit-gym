@@ -79,6 +79,9 @@ internal static class AdminApp
             // Documents & contracts (H3): the editor, history, print previews, contracts in every state, signing, acceptances.
             .. AdminDocuments.SmokeStates,
 
+            // Messages (v0.9): sending, templates and the letter, automatic messages, the log, the settings, the first state.
+            .. AdminMessages.SmokeStates,
+
             // v0.8: the sidebar with another group opened by a click (Payroll & finance over the dashboard), and Reset data:
             // the confirm dialog, a wrong password, the result (the sample keeps its data).
             new("sidebar-group-open", "dashboard", view => AdminNav.OpenGroupForSmokeAsync(view, AdminNav.Finance.Id)),

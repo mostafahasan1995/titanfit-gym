@@ -231,6 +231,7 @@ public static class AlertMessages
     public static IReadOnlyList<string> ChangedFields(MemberChangeDto change, AppLanguage language)
     {
         ArgumentNullException.ThrowIfNull(change);
+        string? YesNo(bool? value) => value is null ? null : (value.Value ? CommonText.Yes : CommonText.No).For(language);
         if (change.RenewalStart is { } start)
         {
             return
@@ -254,6 +255,7 @@ public static class AlertMessages
             (FieldPhone, now.Phone, before?.Phone),
             (FieldNotes, now.Notes, before?.Notes),
             (FieldType, now.Type.ToString(), before?.Type.ToString()),
+            (Pages.MessagesText.NoMessages, now.NoMessages is null ? null : YesNo(now.NoMessages), now.NoMessages is null ? null : YesNo(before?.NoMessages)),
         };
         // From the old value to the new one, in the reading direction (right to left in Arabic).
         var arrow = language == AppLanguage.Arabic ? "←" : "→";

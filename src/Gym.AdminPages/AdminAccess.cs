@@ -41,6 +41,13 @@ internal static class AdminAccess
         [AdminDocuments.ContractsId] = [PermissionNames.DocumentsContracts],
         [AdminDocuments.AcceptancesId] = [PermissionNames.Documents],
 
+        // v0.9: messages to the members.
+        [AdminMessages.SendId] = [PermissionNames.MessagesSend],
+        [AdminMessages.LogId] = [PermissionNames.MessagesSend, PermissionNames.MessagesManage],
+        [AdminMessages.TemplatesId] = [PermissionNames.MessagesManage],
+        [AdminMessages.AutomaticId] = [PermissionNames.MessagesManage],
+        [AdminMessages.SettingsId] = [PermissionNames.MessagesManage],
+
         // v0.8: Reset data is for full administrators only (no permission opens it; the server checks the same).
         [Pages.ResetDataPage.Id] = [],
     };

@@ -46,6 +46,9 @@ internal static class AdminPages
         // Documents & contracts (H3): templates, staff contracts, acceptances.
         .. AdminDocuments.Pages,
 
+        // Messages (v0.9): send, templates, automatic messages, log, settings.
+        .. AdminMessages.Pages,
+
         // v0.8: Reset data (administrators only), in the Settings group.
         new(ResetDataPage.Id, UiIcons.Trash, ResetDataText.Nav, context => new ResetDataPage(context)),
     ]);

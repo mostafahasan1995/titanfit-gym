@@ -1,0 +1,20 @@
+<!--
+    Automatic messages (v0.9): one card for each (before the end, ended but still attending, welcome) with on/off, the
+    template, the days and the hour, and "Who would get it today?". All are off after the installation.
+-->
+<shell:PageView x:Class="Gym.Admin.Pages.AutomaticMessagesPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Gym.UI;assembly=Gym.UI"
+                xmlns:shell="clr-namespace:Gym.UI.Shell;assembly=Gym.UI"
+                xmlns:admin="clr-namespace:Gym.Admin.Controls"
+                xmlns:pages="clr-namespace:Gym.Admin.Pages">
+    <DockPanel>
+        <admin:MessageStatusBar x:Name="StatusBar" DockPanel.Dock="Top" Margin="0,0,0,12" />
+        <TextBlock DockPanel.Dock="Top" Style="{DynamicResource Text.Caption}" Margin="4,0,4,12" TextWrapping="Wrap" TextTrimming="None"
+                   Text="{ui:Loc {x:Static pages:MessagesText.AutomaticHint}}" />
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel x:Name="Cards" Margin="0,0,4,0" />
+        </ScrollViewer>
+    </DockPanel>
+</shell:PageView>

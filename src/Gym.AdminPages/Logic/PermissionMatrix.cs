@@ -42,6 +42,7 @@ public static class PermissionMatrix
         PermissionCatalog.GroupFinance => PermissionsText.GroupFinance,
         PermissionCatalog.GroupAccounting => PermissionsText.GroupAccounting,
         PermissionCatalog.GroupDocuments => PermissionsText.GroupDocuments,
+        PermissionCatalog.GroupMessages => PermissionsText.GroupMessages,
         _ => new LocalText(group, group),
     };
 

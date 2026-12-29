@@ -62,6 +62,9 @@ internal sealed class DocumentPrintPreview
     /// <summary>The page's own choices, shown in the options row (call <see cref="RefreshAsync"/> when they change).</summary>
     public UIElement? Extra { get; init; }
 
+    /// <summary>False: the document has one language only, there is nothing to choose.</summary>
+    public bool HasLanguages { get; init; } = true;
+
     /// <summary>A note above the pages (e.g. "Prints the saved version 3").</summary>
     public string? Note { get; init; }
 
@@ -123,8 +126,12 @@ internal sealed class DocumentPrintPreview
         };
 
         var options = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
-        languageSegment.Margin = new Thickness(0, 0, 14, 8);
-        options.Children.Add(languageSegment);
+        if (HasLanguages)
+        {
+            languageSegment.Margin = new Thickness(0, 0, 14, 8);
+            options.Children.Add(languageSegment);
+        }
+
         logo.Margin = new Thickness(0, 0, 14, 8);
         options.Children.Add(logo);
         if (Extra is FrameworkElement extra)

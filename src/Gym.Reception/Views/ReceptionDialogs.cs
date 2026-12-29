@@ -309,16 +309,22 @@ internal static class ReceptionDialogs
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(member);
         var input = new PhoneInput(member.Phone);
+        var noMessages = new CheckBox
+        {
+            Content = Gym.Admin.Pages.MessagesText.NoMessages.Current,
+            IsChecked = member.NoMessages,
+            Margin = new Thickness(0, 10, 0, 0),
+        };
         MemberDto? updated = null;
         await context.Ui.ShowDialogAsync(new DialogRequest
         {
             Title = ReceptionText.EditPhoneTitle,
-            Content = input,
+            Content = new StackPanel { Children = { input, noMessages } },
             PrimaryText = CommonText.Save,
             Width = 520,
             OnPrimary = () => TryAsync(context, async () =>
             {
-                updated = await context.Api.UpdateMemberAsync(member.Id, ToUpdate(member) with { Phone = input.Phone }).ConfigureAwait(true);
+                updated = await context.Api.UpdateMemberAsync(member.Id, ToUpdate(member) with { Phone = input.Phone, NoMessages = noMessages.IsChecked == true }).ConfigureAwait(true);
                 return true;
             }),
         }).ConfigureAwait(true);

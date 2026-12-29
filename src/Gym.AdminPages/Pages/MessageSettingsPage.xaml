@@ -1,0 +1,80 @@
+<!--
+    Message settings (v0.9): on/off and test mode, the Syriatel account, the allowed hours, the balance warning, and the
+    advanced part for a surprise after the contract. On the right the state of the account, "Check the account" and the trial
+    message. The password is only written, never shown.
+-->
+<shell:PageView x:Class="Gym.Admin.Pages.MessageSettingsPage"
+                xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:ui="clr-namespace:Gym.UI;assembly=Gym.UI"
+                xmlns:shell="clr-namespace:Gym.UI.Shell;assembly=Gym.UI"
+                xmlns:controls="clr-namespace:Gym.UI.Controls;assembly=Gym.UI"
+                xmlns:pages="clr-namespace:Gym.Admin.Pages">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1.35*" />
+            <ColumnDefinition Width="18" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Style="{DynamicResource Card}" Padding="0">
+            <DockPanel>
+                <Button x:Name="SaveButton" DockPanel.Dock="Bottom" Style="{DynamicResource Button.Primary}" Margin="20,10,20,16"
+                        ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Check}" Content="{ui:Loc {x:Static ui:CommonText.Save}}" Click="OnSaveClick" />
+                <ScrollViewer x:Name="FormScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <StackPanel Margin="20,14,20,10">
+                        <TextBlock Style="{DynamicResource Text.Overline}" Text="{ui:Loc {x:Static pages:MessagesText.Switches}}" />
+                        <CheckBox x:Name="EnabledBox" Content="{ui:Loc {x:Static pages:MessagesText.Enabled}}" Click="OnChanged" />
+                        <TextBlock Style="{DynamicResource Text.Caption}" Margin="34,0,0,4" TextWrapping="Wrap" TextTrimming="None" Text="{ui:Loc {x:Static pages:MessagesText.EnabledHint}}" />
+                        <CheckBox x:Name="TestBox" Content="{ui:Loc {x:Static pages:MessagesText.TestMode}}" Click="OnChanged" />
+                        <TextBlock Style="{DynamicResource Text.Caption}" Margin="34,0,0,0" TextWrapping="Wrap" TextTrimming="None" Text="{ui:Loc {x:Static pages:MessagesText.TestModeHint}}" />
+
+                        <TextBlock Style="{DynamicResource Text.Overline}" Margin="0,18,0,8" Text="{ui:Loc {x:Static pages:MessagesText.AccountPart}}" />
+                        <controls:ResponsiveColumns Columns="2" MinColumnWidth="190" Gap="14" RowGap="12">
+                            <controls:FormField Label="{ui:Loc {x:Static pages:MessagesText.UserName}}">
+                                <TextBox x:Name="UserBox" FlowDirection="LeftToRight" MaxLength="100" TextChanged="OnTextChanged" />
+                            </controls:FormField>
+                            <controls:FormField x:Name="PasswordField" Label="{ui:Loc {x:Static pages:MessagesText.Password}}">
+                                <PasswordBox x:Name="PasswordInput" MaxLength="200" PasswordChanged="OnChanged" />
+                            </controls:FormField>
+                            <controls:FormField Label="{ui:Loc {x:Static pages:MessagesText.Sender}}" Hint="{ui:Loc {x:Static pages:MessagesText.SenderHint}}">
+                                <TextBox x:Name="SenderBox" FlowDirection="LeftToRight" MaxLength="50" TextChanged="OnTextChanged" />
+                            </controls:FormField>
+                            <controls:FormField Label="{ui:Loc {x:Static pages:MessagesText.WayLabel}}">
+                                <ComboBox x:Name="WayBox" SelectionChanged="OnBoxChanged" />
+                            </controls:FormField>
+                            <controls:FormField Label="{ui:Loc {x:Static pages:MessagesText.AllowedFrom}}" Hint="{ui:Loc {x:Static pages:MessagesText.HoursHint}}">
+                                <ComboBox x:Name="FromBox" SelectionChanged="OnBoxChanged" />
+                            </controls:FormField>
+                            <controls:FormField Label="{ui:Loc {x:Static pages:MessagesText.AllowedTo}}">
+                                <ComboBox x:Name="ToBox" SelectionChanged="OnBoxChanged" />
+                            </controls:FormField>
+                            <controls:FormField x:Name="WarningField" Label="{ui:Loc {x:Static pages:MessagesText.BalanceWarning}}" Hint="{ui:Loc {x:Static pages:MessagesText.BalanceWarningHint}}">
+                                <TextBox x:Name="WarningBox" MaxLength="9" TextChanged="OnTextChanged" />
+                            </controls:FormField>
+                        </controls:ResponsiveColumns>
+
+                        <Border Style="{DynamicResource Divider}" Margin="0,18,0,10" />
+                        <Button x:Name="AdvancedButton" Style="{DynamicResource Button.Ghost}" HorizontalAlignment="Left" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Settings}" Click="OnAdvancedClick" />
+                        <StackPanel x:Name="AdvancedPanel" Visibility="Collapsed" />
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Column="2" Style="{DynamicResource Card}" Padding="20,16">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Style="{DynamicResource Text.H2}" Margin="0,0,0,10" Text="{ui:Loc {x:Static pages:MessagesText.AccountState}}" />
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                    <Button Style="{DynamicResource Button.Secondary}" ui:ThemeAssist.Icon="{x:Static ui:UiIcons.Sync}"
+                            Content="{ui:Loc {x:Static pages:MessagesText.Check}}" Click="OnCheckClick" />
+                    <Button Style="{DynamicResource Button.Ghost}" Margin="0,8,0,0" ui:ThemeAssist.Icon="{x:Static pages:MessageIcons.Plane}"
+                            Content="{ui:Loc {x:Static pages:MessagesText.Trial}}" Click="OnTrialClick" />
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <StackPanel x:Name="AccountPanel" />
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</shell:PageView>

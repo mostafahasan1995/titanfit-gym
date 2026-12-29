@@ -108,11 +108,21 @@ public static class PermissionsText
     public static LocalText GroupAccounting { get; } = new("Accounting", "المحاسبة");
 
     public static LocalText GroupDocuments { get; } = new("Documents", "الوثائق");
+
+    public static LocalText GroupMessages { get; } = new("Messages", "الرسائل");
 }
 
 /// <summary>The one-line explanation of each permission on the Permissions page.</summary>
 public static class PermissionHelp
 {
+    public static LocalText MessagesSend { get; } = new(
+        "Send messages to the members' phones, send again or cancel them, and read the log.",
+        "إرسال الرسائل إلى هواتف الأعضاء وإعادة إرسالها أو إلغاؤها، وقراءة السجل.");
+
+    public static LocalText MessagesManage { get; } = new(
+        "The templates, the automatic messages and the Syriatel account with its password.",
+        "القوالب والرسائل التلقائية وحساب سيريتل مع كلمة المرور.");
+
     public static LocalText AppReception { get; } = new(
         "Sign in to the Reception app (and let a reception PC sync).", "تسجيل الدخول إلى برنامج الاستقبال (ومزامنة جهاز الاستقبال).");
 
@@ -320,5 +330,7 @@ public static class PermissionHelp
         [PermissionNames.CafeteriaRefund] = CafeteriaRefund,
         [PermissionNames.Documents] = Documents,
         [PermissionNames.DocumentsContracts] = DocumentsContracts,
+        [PermissionNames.MessagesSend] = MessagesSend,
+        [PermissionNames.MessagesManage] = MessagesManage,
     };
 }

@@ -618,6 +618,7 @@ public partial class MembersPage : PageView
             [new Choice(MemberType.Regular, MembersText.RegularMember.For(language)), new Choice(MemberType.PrivateTrainer, MembersText.PrivateTrainer.For(language))],
             m.Type);
         var notes = Forms.MultiLine(MembersText.Notes, m.Notes, maxLength: 500);
+        var noMessages = Forms.Check(MessagesText.NoMessages, m.NoMessages);
 
         // H2: the members' custom fields (always optional).
         var fieldInputs = CustomFieldInputs.Create(fieldDefinitions, m.Fields, language);
@@ -629,6 +630,7 @@ public partial class MembersPage : PageView
             Forms.Columns(nationalNo.Field, phone.Field),
             type.Field,
             notes.Field,
+            noMessages,
         };
         if (!fieldInputs.IsEmpty)
         {
@@ -670,7 +672,8 @@ public partial class MembersPage : PageView
                     FormChecks.Optional(phone.Box.Text),
                     FormChecks.Optional(notes.Box.Text),
                     Forms.Selected<MemberType>(type.Box),
-                    Fields: fields.Count > 0 ? fields : null);
+                    Fields: fields.Count > 0 ? fields : null,
+                    NoMessages: noMessages.IsChecked == true);
                 try
                 {
                     await Context.Api.UpdateMemberAsync(m.Id, request).ConfigureAwait(true);

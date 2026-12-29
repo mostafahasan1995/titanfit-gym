@@ -71,6 +71,9 @@ internal static class AdminNav
 
     public static NavGroup Reports { get; } = new("reports", NavText.Reports, UiIcons.Reports);
 
+    /// <summary>v0.9: messages to the members' phones.</summary>
+    public static NavGroup Messages { get; } = new("messages", MessagesText.Group, MessageIcons.Bubble);
+
     public static NavGroup Settings { get; } = new("settings", NavText.Settings, UiIcons.Settings);
 
     /// <summary>The groups top to bottom with their pages in order (page ids).</summary>
@@ -83,6 +86,7 @@ internal static class AdminNav
         new(Accounting, AdminAccounting.Order),
         new(Cafeteria, ["cafeteria-items"]),
         new(Reports, ["reports", "weekly-report"]),
+        new(Messages, AdminMessages.Order),
         new(Settings, ["settings", "permissions", "lists", "custom-fields", AdminDocuments.TemplatesId, AdminDocuments.AcceptancesId, "backups", ResetDataPage.Id]),
     ];
 
