@@ -46,7 +46,7 @@ public sealed record SmsSendRequest(
     string? Text = null,
     IReadOnlyDictionary<int, string>? Values = null,
     DateTime? SendAt = null,
-    Guid RequestId = default);
+    Guid? RequestId = null);
 
 /// <param name="Messages">How many messages go out (one per number and text).</param>
 /// <param name="Parts">What they take off the balance.</param>

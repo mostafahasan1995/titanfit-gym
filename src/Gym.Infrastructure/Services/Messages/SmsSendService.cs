@@ -62,7 +62,7 @@ public sealed class SmsSendService(GymDbContext db, GymClock clock, SettingsServ
     public async Task<SmsBatchDto> SendAsync(SmsSendRequest request, int staffId, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var requestId = request.RequestId == Guid.Empty ? Guid.NewGuid() : request.RequestId;
+        var requestId = request.RequestId is { } given && given != Guid.Empty ? given : Guid.NewGuid();
         if (await db.SmsBatches.AsNoTracking().FirstOrDefaultAsync(b => b.RequestId == requestId, ct) is { } first)
         {
             return ToDto(first);
