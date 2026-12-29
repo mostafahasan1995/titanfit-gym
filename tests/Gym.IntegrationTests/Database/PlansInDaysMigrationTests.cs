@@ -28,10 +28,11 @@ public sealed class PlansInDaysMigrationTests : IAsyncLifetime
         {
             await db.GetService<IMigrator>().MigrateAsync(LastV07Migration);
 
-            // Members did not change in v0.8: written through the model. Staff did (v0.8 part 3: staff.photo_file, a later
-            // migration), so the v0.7 staff row is written in SQL.
-            db.Members.Add(member);
-            await db.SaveChangesAsync();
+            // Written in SQL: the tables of the model got columns in later migrations (staff.photo_file, members.no_messages).
+            await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO members (id, type, first_name, last_name, qr_code, search_name, created_at, updated_at)
+                VALUES ({member.Id}, 'Regular', {member.FirstName}, {member.LastName}, {member.QrCode}, 'before days', now(), now())
+                """);
             await db.Database.ExecuteSqlRawAsync(
                 "INSERT INTO staff (id, full_name, type, is_active, security_stamp, created_at) VALUES (900, 'Sara', 'Reception', true, gen_random_uuid(), now())");
 

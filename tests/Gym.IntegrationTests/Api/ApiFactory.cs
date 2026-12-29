@@ -71,6 +71,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             ["Backup:ScheduleEnabled"] = "false",
             ["Backup:PgDumpPath"] = PgDump,
             ["Discovery:Enabled"] = "false", // H2: no UDP listener per test database
+            ["Messages:WorkerEnabled"] = "false", // the message tests run the queue themselves
             ["Updates:ScheduleEnabled"] = "false",
             ["Updates:AppPath"] = UpdateAppPath,
             ["Updates:Version"] = UpdateVersion,

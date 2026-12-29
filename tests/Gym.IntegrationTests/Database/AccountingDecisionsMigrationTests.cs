@@ -14,6 +14,7 @@ public sealed class AccountingDecisionsMigrationTests : IAsyncLifetime
 {
     private const string LastV08Migration = "20261210002832_StaffPhotos";
     private const string LastA2Migration = "20261228090000_UpdatePermission";
+    private const string ThisMigration = "20261228220705_AccountingDecisions";
 
     private static readonly DateTimeOffset Now = new(2026, 12, 20, 15, 0, 0, TimeSpan.Zero);
     private static readonly string[] NewColumns = ["expenses.credit", "payroll_lines.carried_over"];
@@ -36,7 +37,7 @@ public sealed class AccountingDecisionsMigrationTests : IAsyncLifetime
         Assert.NotEqual("", rows["payroll_lines"]);
         Assert.NotEqual("", rows["vouchers"]);
 
-        await db.Database.MigrateAsync();
+        await db.GetService<IMigrator>().MigrateAsync(ThisMigration); // later ones have tests of their own
 
         // Every table, column, key, check and index of before is still there, word for word.
         Assert.Empty(tables.Except(await TablesAsync(db)));

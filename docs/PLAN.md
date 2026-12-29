@@ -740,6 +740,38 @@ Asked by the owner on 2026-12-27. Branch `late-visits` (from `accounting`). No m
 
 **Smoke screenshots:** Admin and Reception `unpaid-visits-notice`, Admin `unpaid-visits`; Reception `unpaid-visits`, `members-renew`, `members-renew-today`.
 
+## Messages to the members' phones (v0.9)
+
+SMS through Syriatel (BMS). Only the server talks to Syriatel; the apps ask the server. Built before the contract with Syriatel: whatever is not known yet is a setting. **A new installation is off and in test mode: nothing leaves the PC.** Migration `Messages` only adds: `members.no_messages` (default false) and the tables `sms_settings` (one row), `sms_templates`, `sms_rules`, `sms_batches`, `sms_messages`.
+
+**Rules** (`src/Gym.Domain/Messages`)
+- Length: Arabic 70 letters, then 67 per part; Latin 160, then 153. Numbers: only Syrian mobiles, `09…`, `9639…`, `+963…`, `00963…`, Arabic digits; everything else counts as "no mobile number".
+- Blanks `(1)`, `(2)` … of a template: first name, full name, plan, start, end, days left, gym name, or text typed when sending. The separator is taken out of the values.
+- Syriatel's answers (`SmsAnswers`): a whole number is the job; a known sentence is an error; anything else is "not clear". What a good answer looks like is a setting.
+- A call that did not leave (no connection, unknown certificate) is tried again. A call that left and got no clear answer is **Unknown** and is never sent again by itself; a person may, after the warning that it may arrive twice.
+- A problem of the account (login, balance, sender name, hours, blocked address) keeps the messages waiting and pauses the queue (5, 15, 30, 60 minutes; no connection 1 to 30). Saving the settings or a good account check ends the pause.
+- After a restored backup the waiting messages of that backup are cancelled.
+
+**Server** (`src/Gym.Infrastructure/Services/Messages`, `src/Gym.Api/Messages/SmsWorker.cs`)
+- `SmsQueue`: a message is claimed in the database before the call (`FOR UPDATE SKIP LOCKED`), so two workers or a restart never send it twice. Job states are asked for after 2, 10, 30, 60, 120 and 240 minutes, for 24 hours at most.
+- `SmsRuleService`: three automatic messages (N days before the end; ended and still attending; welcome), once a day at their hour, or later that day when the PC was off. A unique key per membership, rule and day keeps anybody from getting one twice. One that could not leave on its day is cancelled.
+- `SmsCaller`: https only, no redirects, no proxy. A certificate Windows does not know is shown once with its fingerprint and accepted by a person; from then on only that one works. Another address drops the password and the accepted certificate.
+- The password is encrypted at rest (AES-GCM, a key of its own from the server's key ring). It is in the address of each call, so nothing logs or shows an address or an exception text, and it is taken out of every stored answer. The API says only whether one is set.
+
+**Pages** (Admin, group Messages; `messages.send`, `messages.manage`)
+- **Send** (`messages-send`): who gets it, template or free text, now or later, a preview with the count and the parts, who has no mobile number; the numbers as a CSV file.
+- **Templates** (`messages-templates`): text with blanks, code and state at Syriatel, the letter for the stamp (print, PDF). The four ready ones can be stopped, not deleted.
+- **Automatic** (`messages-automatic`): the three rules, and who would get one today.
+- **Log** (`messages-log`): every message with its state and Syriatel's answer, totals per day and month, send again, cancel.
+- **Settings** (`messages-settings`): on / off, test mode, account, sender name, allowed hours, low balance, check, trial message, and under "Advanced" the address, pages and parameter names.
+- "Does not want messages" is on the member form in Admin and Reception.
+
+**To fill in after the contract:** user name, password, sender name, way (template or free text), the code of each accepted template; then check the account, send a trial message, switch test mode off, and switch on the automatic messages wanted.
+
+**Not known until the first real call:** the exact text of a good answer, the number form of the template page, the certificate, whether the gym's line is let in (Syriatel admits Syrian addresses only).
+
+**Tests:** `tests/Gym.Tests/Messages`, `tests/Gym.Tests/Admin/MessageLogicTests.cs`, `tests/Gym.IntegrationTests/Messages` (a fake https server on this PC; no test calls Syriatel), `Database/MessagesMigrationTests.cs`.
+
 ## UI and theme (TITANFIT)
 
 - **Design files:** `design/*.dc.html`.
@@ -1077,6 +1109,11 @@ Roles: **A** = Admin, **R** = Reception, **C** = Cashier. Admin can call everyth
 | `GET/POST /api/accounting/refunds/sales/{saleId}` | `accounting.refunds`, `cafeteria.refund` (only from the box of the own open shift: 409 `no_open_shift`, 403 `not_own_box`) | A2: the refunds of a sale, refund at the till |
 | `GET /api/accounting/refunds`, `POST …/refunds/sales/{saleId}`, `POST …/refunds/subscriptions/{id}` | `accounting.refunds` | A1: refunds |
 | `GET /api/accounting/reports/sections?from=&to=`, `GET …/months`, `POST …/months/{year}/{month}/close`, `/reopen` | `accounting.sections`; `accounting.month-close` | A1: section profit, month close |
+| `GET /api/messages/status`, `GET …/log`, `GET …/totals?from=&to=&byMonth=` | `messages.send` or `messages.manage` | v0.9: state and balance, the log, totals |
+| `GET /api/messages/options`, `GET …/members`, `POST …/preview`, `/send`, `/numbers`, `/resend`, `/cancel` | `messages.send` | v0.9: send (`requestId`: the same press twice is one sending) (400 `sms_…`: `sms_off`, `sms_not_set_up`, `sms_no_recipients` …) |
+| `GET/POST/PUT/DELETE /api/messages/templates`, `GET …/templates/letter?ids=` | `messages.manage` | v0.9: templates, the letter |
+| `GET /api/messages/rules`, `PUT …/rules/{kind}`, `GET …/rules/{kind}/today` | `messages.manage` | v0.9: automatic messages, who gets one today |
+| `GET/PUT /api/messages/settings`, `POST …/settings/check`, `/certificate`, `/trial` | `messages.manage` | v0.9: settings (never the password), account check, trial message |
 | `GET /api/updates/status`, `POST …/check`, `POST …/start` | `system.update` (status and check: also `settings`) | One-press update: the release that waits, look now, the button (409 `update_changed`, `update_running`, `update_not_approved`) |
 | `GET/PUT /api/updates/settings` | `settings` | The two times of the look (never the addresses) |
 | `GET /api/updates/station/{name}` | anyone on the LAN | The signed list and the Station setup of the running version |
@@ -1401,6 +1438,7 @@ Answers received during step 2.1. Private trainers, staff types and ratings are 
 17. **Local-first, on site:** test with the real network: pull the server PC's cable during work, check the banner, the waiting count, the offline receipts, then the sync and the admin alerts. Station clocks should be right (an edit's time decides which one wins; a clock ahead of the server is not trusted).
 18. **Local-first limits (owner decides):** a new or edited cafeteria item, the admin's pages and changing a password need the server. A station PC replaced or reinstalled from scratch loads everything again at its first online login (its unsent work is in its database file: keep `%ProgramData%\TitanFit\local` when moving a PC). The DPAPI key is tied to the PC: a database file copied to another PC cannot be opened (by design).
 19. ~~**Repeat check-ins the same day**~~ decided 2026-12-02: warn only, never block (see "Business rules", check-in): recorded and marked repeat, the orange card with today's earlier times, a 2-minute double scan is the same entry, "check-ins today" counts people. A limit to entries per day, or a block, would be a new owner decision.
+20. **Messages (v0.9):** the contract with Syriatel. After it: fill in the settings and the template codes, and try one message at the gym (see "Messages to the members' phones"). Off and in test mode until then.
 
 ## Working rules
 

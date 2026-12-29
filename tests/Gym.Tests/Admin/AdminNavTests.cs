@@ -16,13 +16,13 @@ public sealed class AdminNavTests
     public void The_groups_follow_the_owners_order_and_names()
     {
         Assert.Equal(
-            ["home", "members", "staff", "finance", "accounting", "cafeteria", "reports", "settings"],
+            ["home", "members", "staff", "finance", "accounting", "cafeteria", "reports", "messages", "settings"],
             AdminNav.Layout.Select(g => g.Group.Id));
         Assert.Equal(
-            ["الرئيسية", "الأعضاء والاشتراكات", "الموظفون", "الرواتب والمالية", "المحاسبة", "الكافتيريا والمخزون", "التقارير", "الإعدادات"],
+            ["الرئيسية", "الأعضاء والاشتراكات", "الموظفون", "الرواتب والمالية", "المحاسبة", "الكافتيريا والمخزون", "التقارير", "الرسائل", "الإعدادات"],
             AdminNav.Layout.Select(g => g.Group.Label.Ar));
         Assert.Equal(
-            ["Home", "Members & subscriptions", "Staff", "Payroll & finance", "Accounting", "Cafeteria & stock", "Reports", "Settings"],
+            ["Home", "Members & subscriptions", "Staff", "Payroll & finance", "Accounting", "Cafeteria & stock", "Reports", "Messages", "Settings"],
             AdminNav.Layout.Select(g => g.Group.Label.En));
     }
 
@@ -60,6 +60,7 @@ public sealed class AdminNavTests
         Assert.Equal(["cash-boxes", "cash-collections", "vouchers", "suppliers", "purchases", "debts", "refunds", "warehouses", "section-profit", "month-close", "accounting-setup"], Of(AdminNav.Accounting));
         Assert.Equal(["cafeteria-items"], Of(AdminNav.Cafeteria));
         Assert.Equal(["reports", "weekly-report"], Of(AdminNav.Reports));
+        Assert.Equal(["messages-send", "messages-templates", "messages-automatic", "messages-log", "messages-settings"], Of(AdminNav.Messages));
         Assert.Equal(
             ["settings", "permissions", "lists", "custom-fields", "documents", "acceptances", "backups", ResetDataPage.Id],
             Of(AdminNav.Settings));

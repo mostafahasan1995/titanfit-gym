@@ -43,6 +43,7 @@ public sealed class DataResetTests
             "members", "member_field_values", "member_changes", "subscriptions", "check_ins", "sales", "sale_lines", "stock_movements",
             "shifts", "attendance_punches", "punch_corrections", "schedule_days", "leaves", "overtime_requests", "overtime_approvals",
             "absence_reviews", "payroll_runs", "payroll_lines", "pay_adjustments", "penalties", "expenses", "sync_alerts", "sync_operations",
+            "sms_messages", "sms_batches",
         })
         {
             Assert.Contains(DataResetPlan.Steps, s => s.Table == table && !s.IsPartial);
@@ -52,6 +53,7 @@ public sealed class DataResetTests
         {
             "staff", "positions", "position_permissions", "staff_permissions", "work_shifts", "plans", "products", "product_categories",
             "settings", "exchange_rates", "custom_field_definitions", "document_templates", "staff_contracts", "audit_log",
+            "sms_settings", "sms_templates", "sms_rules",
         })
         {
             Assert.Contains(table, kept);

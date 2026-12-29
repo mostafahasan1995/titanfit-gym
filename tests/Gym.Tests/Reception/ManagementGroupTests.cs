@@ -124,7 +124,9 @@ public sealed class ManagementGroupTests
     [InlineData(PermissionNames.FinancePay, new[] { "positions", "pay-rules" })]
     [InlineData(PermissionNames.Lists, new[] { "lists", "custom-fields" })]
     [InlineData(PermissionNames.Documents, new[] { "documents", "acceptances" })]
-    public void A_permission_of_two_admin_pages_opens_both(string permission, string[] pages) =>
+    [InlineData(PermissionNames.MessagesSend, new[] { "messages-send", "messages-log" })]
+    [InlineData(PermissionNames.MessagesManage, new[] { "messages-templates", "messages-automatic", "messages-log", "messages-settings" })]
+    public void A_permission_of_several_admin_pages_opens_them_all(string permission, string[] pages) =>
         Assert.Equal(pages, StationManagement.Visible(Receptionist(permission)));
 
     [Fact]

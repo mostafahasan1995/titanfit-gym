@@ -21,6 +21,7 @@ public sealed class ApiWithoutDatabaseFactory : WebApplicationFactory<Program>
             ["Storage:DataPath"] = dataPath,
             ["Backup:ScheduleEnabled"] = "false",
             ["Discovery:Enabled"] = "false",
+            ["Messages:WorkerEnabled"] = "false",
             ["Updates:ScheduleEnabled"] = "false",
         }));
         if (Settings is { } settings)

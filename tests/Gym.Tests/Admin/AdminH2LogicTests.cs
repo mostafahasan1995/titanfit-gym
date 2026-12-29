@@ -64,7 +64,8 @@ public sealed class AdminH2LogicTests
 
         Assert.Equal(
             new[] { PermissionCatalog.GroupApps, PermissionCatalog.GroupReception, PermissionCatalog.GroupCafeteria, PermissionCatalog.GroupAdmin,
-                PermissionCatalog.GroupHr, PermissionCatalog.GroupFinance, PermissionCatalog.GroupAccounting, PermissionCatalog.GroupDocuments },
+                PermissionCatalog.GroupHr, PermissionCatalog.GroupFinance, PermissionCatalog.GroupAccounting, PermissionCatalog.GroupDocuments,
+                PermissionCatalog.GroupMessages },
             groups.Select(g => g.Key));
         Assert.Equal(PermissionCatalog.Names, groups.SelectMany(g => g.Items).Select(i => i.Name));
         Assert.All(PermissionCatalog.Names, name =>
