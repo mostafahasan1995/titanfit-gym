@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using Gym.Admin.Controls;
 using Gym.Admin.Logic;
+using Gym.Client.Sample;
 using Gym.Contracts;
 using Gym.Domain;
 using Gym.UI;
@@ -39,6 +40,7 @@ public partial class SendMessagePage : PageView
         previewSoon = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         previewSoon.Tick += async (_, _) => await PreviewAsync().ConfigureAwait(true);
         InitializeComponent();
+        MessagesUi.MessageInput(FreeTextBox);
         ValuesHost.Children.Add(values);
         values.Changed += (_, _) => Changed();
         FillAudience();
@@ -94,6 +96,11 @@ public partial class SendMessagePage : PageView
         LaterButton.IsChecked = later;
         NowButton.IsChecked = !later;
         values.Show(Template, Context.Language, typed);
+        if (audience == SmsAudience.Plan && options?.Plans.FirstOrDefault(p => p.Days == 30) is { } month)
+        {
+            PlanBox.SelectedItem = PlanBox.Items.OfType<Choice>().FirstOrDefault(c => Equals(c.Value, month.Id));
+        }
+
         ShowInputs();
         filling = false;
         await PreviewAsync().ConfigureAwait(true);
@@ -113,6 +120,7 @@ public partial class SendMessagePage : PageView
 
     internal async Task WithoutForSmokeAsync()
     {
+        (Context.Api as SampleGymApi)?.UseOddPhones();
         await ShowForSmokeAsync(SmsAudience.All, 1).ConfigureAwait(true);
         _ = ShowWithoutAsync();
     }

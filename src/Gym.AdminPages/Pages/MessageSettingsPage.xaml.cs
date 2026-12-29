@@ -70,6 +70,16 @@ public partial class MessageSettingsPage : PageView
         return Task.CompletedTask;
     }
 
+    /// <summary>The page as it opens the first time.</summary>
+    internal async Task FreshForSmokeAsync()
+    {
+        check = null;
+        changed = false;
+        AdvancedPanel.Visibility = Visibility.Collapsed;
+        await OnShownAsync(CancellationToken.None).ConfigureAwait(true);
+        FormScroller.ScrollToTop();
+    }
+
     internal async Task CheckForSmokeAsync() => await CheckAsync().ConfigureAwait(true);
 
     internal Task CertificateForSmokeAsync()
@@ -251,13 +261,13 @@ public partial class MessageSettingsPage : PageView
             Add(new StatusPill
             {
                 Tone = result.Error is null ? PillTone.Good : PillTone.Bad,
-                Text = (result.Error is null ? MessagesText.CheckOk : MessagesText.Problem).For(language),
+                Text = (result.Error is null ? MessagesText.CheckOk : MessagesText.CheckFailed).For(language),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(0, 0, 0, 10),
             });
             if (result.Error is { } error)
             {
-                AddText(MessageErrors.Of(error).For(language), "Brush.Text");
+                AddText((error == SmsError.Certificate ? MessagesText.CertificateLook : MessageErrors.Of(error)).For(language), "Brush.Text");
             }
         }
 
@@ -291,7 +301,7 @@ public partial class MessageSettingsPage : PageView
 
         if (check?.Error == SmsError.Certificate && check.Certificate is not null)
         {
-            var open = new Button { Content = MessagesText.CertificateFingerprint.For(language), HorizontalAlignment = HorizontalAlignment.Left };
+            var open = new Button { Content = MessagesText.CertificateShow.For(language), HorizontalAlignment = HorizontalAlignment.Left };
             open.SetResourceReference(StyleProperty, "Button.Secondary");
             ThemeAssist.SetIcon(open, UiIcons.Lock);
             var shown = check;
@@ -397,6 +407,7 @@ public partial class MessageSettingsPage : PageView
         var free = settings.Way == SmsWay.FreeText;
         var template = Forms.Pick(MessagesText.Template, templates.Select(t => new Choice(t.Id, t.Name)), templates.FirstOrDefault(t => t.Code is not null)?.Id);
         var text = Forms.MultiLine(MessagesText.FreeText, "", SmsText.MaxLength);
+        MessagesUi.MessageInput(text.Box);
         var values = new TypedValues();
         SmsTemplateDto? Chosen() => FinanceUi.SelectedId(template.Box) is { } id ? templates.FirstOrDefault(t => t.Id == id) : null;
         values.Show(Chosen(), language);

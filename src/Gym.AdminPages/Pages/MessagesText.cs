@@ -13,7 +13,7 @@ public static class MessagesText
 
     public static LocalText Templates { get; } = new("Message templates", "قوالب الرسائل");
 
-    public static LocalText Automatic { get; } = new("Automatic messages", "الرسائل التلقائية");
+    public static LocalText Automatic { get; } = new("Automatic messages", "رسائل تلقائية");
 
     public static LocalText Log { get; } = new("Message log", "سجل الرسائل");
 
@@ -369,7 +369,7 @@ public static class MessagesText
 
     public static LocalText Answer { get; } = new("Syriatel's answer", "جواب سيريتل");
 
-    public static LocalText Problem { get; } = new("What happened", "ما الذي حدث");
+    public static LocalText CheckFailed { get; } = new("The check failed", "لم ينجح الفحص");
 
     public static LocalText SentBy { get; } = new("Sent by", "أرسلها");
 
@@ -564,6 +564,12 @@ public static class MessagesText
         "هذه الشهادة مختلفة عن التي قبلتها سابقًا. اسأل سيريتل إن كانت قد غيّرتها قبل أن تقبلها.");
 
     public static LocalText CertificateAccept { get; } = new("Trust it", "أثق بها");
+
+    public static LocalText CertificateShow { get; } = new("Look at the certificate", "عرض الشهادة");
+
+    public static LocalText CertificateLook { get; } = new(
+        "The certificate of Syriatel's service is not trusted yet. Look at it and accept it once.",
+        "شهادة خدمة سيريتل غير موثوقة بعد. اعرضها واقبلها مرة واحدة.");
 
     public static LocalText CertificateFingerprint { get; } = new("Fingerprint of the certificate", "بصمة الشهادة");
 

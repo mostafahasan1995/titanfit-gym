@@ -9,7 +9,7 @@ namespace Gym.Contracts;
 public static class SmsLetter
 {
     public static DocumentPrintDto Print(
-        DocumentGymInfo gym, string? sender, IReadOnlyList<SmsTemplateDto> templates, DateOnly today, DateTime nowUtc)
+        DocumentGymInfo gym, string? sender, IReadOnlyList<SmsTemplateDto> templates, DateTime nowUtc)
     {
         ArgumentNullException.ThrowIfNull(gym);
         ArgumentNullException.ThrowIfNull(templates);
@@ -26,7 +26,7 @@ public static class SmsLetter
         return DocumentRender.Print(new DocumentPrintInput(
             "sms-letter", "كتاب اعتماد قوالب الرسائل", DocumentLanguage.Ar, gym, sections,
             [new PrintSignatureDto(DocumentRender.Roles.Employer, "التوقيع والختم", gym.Manager)],
-            SmsText.Date(today), gym.Name + " · كتاب اعتماد قوالب الرسائل", true, null, nowUtc));
+            null, gym.Name + " · كتاب اعتماد قوالب الرسائل", true, null, nowUtc));
     }
 
     private static string BlankName(SmsBlankDef? blank) => blank?.Source switch

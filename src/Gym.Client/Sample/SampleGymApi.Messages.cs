@@ -200,7 +200,7 @@ public sealed partial class SampleGymApi
         var d = documentSettings;
         return Task.FromResult(SmsLetter.Print(
             new DocumentGymInfo(d.GymName ?? GymSettings.DefaultGymName, d.LegalName, d.Address, d.Phone, d.ManagerName, d.RegistrationNo),
-            smsSettings.Sender, chosen, Today, DateTime.UtcNow));
+            smsSettings.Sender, chosen, DateTime.UtcNow));
     }
 
     public Task<IReadOnlyList<SmsRuleDto>> GetSmsRulesAsync(CancellationToken ct = default) => ListOf(smsRules);
@@ -317,6 +317,13 @@ public sealed partial class SampleGymApi
         smsSettings = new SmsSettingsDto(
             false, true, null, false, false, null, SmsWay.Template, new TimeOnly(9, 0), new TimeOnly(21, 0), SmsSettings.DefaultBalanceWarning, new SmsGateway(),
             null, null, null, null);
+    }
+
+    /// <summary>Smoke screenshots: two members without a mobile number.</summary>
+    public void UseOddPhones()
+    {
+        members[17].Phone = "011 000 0000";
+        members[18].Phone = null;
     }
 
     private void SeedMessages()

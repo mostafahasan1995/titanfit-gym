@@ -105,7 +105,7 @@ public partial class MessageLogPage : PageView
         var chosen = Chosen.Select(m => m.Id).ToHashSet();
         var rows = (log?.Items ?? []).Select(m => new MessageLogRow(
             m,
-            DateText.ShortDate(DateOnly.FromDateTime(m.CreatedAt.ToLocalTime()), language),
+            SmsText.Date(DateOnly.FromDateTime(m.CreatedAt.ToLocalTime())),
             DateText.Time(m.CreatedAt),
             string.IsNullOrWhiteSpace(m.MemberName) ? "—" : m.MemberName,
             Direction(m.MemberName),

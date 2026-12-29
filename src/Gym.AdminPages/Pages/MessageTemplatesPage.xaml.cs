@@ -43,8 +43,12 @@ public partial class MessageTemplatesPage : PageView
 
     internal async Task EditForSmokeAsync(int id)
     {
-        await ShowForSmokeAsync(id).ConfigureAwait(true);
-        _ = EditAsync(Selected);
+        if (id > 0)
+        {
+            await ShowForSmokeAsync(id).ConfigureAwait(true);
+        }
+
+        _ = EditAsync(id > 0 ? Selected : null);
     }
 
     internal Task LetterForSmokeAsync()
@@ -94,7 +98,7 @@ public partial class MessageTemplatesPage : PageView
 
         DetailName.Text = template.Name;
         DetailUsed.Visibility = template.IsUsedByRule ? Visibility.Visible : Visibility.Collapsed;
-        BidiText.SetText(DetailText, template.Text);
+        MessagesUi.ShowMessage(DetailText, template.Text);
         var example = MessagesUi.Example(template.Text, template.Blanks, language);
         ExampleHost.Children.Clear();
         ExampleHost.Children.Add(MessagesUi.Bubble(example));
@@ -145,6 +149,7 @@ public partial class MessageTemplatesPage : PageView
             MessagesText.State, Enum.GetValues<SmsTemplateState>().Select(s => new Choice(s, MessagesUi.Name(s).For(language))), template?.State ?? SmsTemplateState.Draft);
         var date = Forms.Date(MessagesText.StateDate, template?.StateDate);
         var text = Forms.MultiLine(MessagesText.TemplateText, template?.Text, SmsText.MaxLength);
+        MessagesUi.MessageInput(text.Box);
         text.Field.Hint = BidiText.FixNumbers(MessagesText.TemplateTextHint.For(language), language);
         var notes = Forms.Text(MessagesText.Notes, template?.Notes, maxLength: SmsTemplate.NotesMaxLength);
 
@@ -172,7 +177,7 @@ public partial class MessageTemplatesPage : PageView
         void ShowExample()
         {
             var filled = MessagesUi.Example(text.Box.Text, Current(), language);
-            BidiText.SetText(example, filled.Length > 0 ? filled : "…");
+            MessagesUi.ShowMessage(example, filled.Length > 0 ? filled : "…");
             length.Text = BidiText.FixNumbers(MessagesUi.Length(filled, language), language);
         }
 

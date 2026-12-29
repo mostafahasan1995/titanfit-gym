@@ -69,7 +69,7 @@ public sealed class SmsTemplateService(GymDbContext db, GymClock clock, Settings
 
         var settings = await gym.GetAsync(ct);
         var sender = (await SmsSettingsService.ReadAsync(db, ct)).Sender;
-        return SmsLetter.Print(DocumentService.GymInfo(settings), sender, templates.Select(t => ToDto(t, false)).ToList(), clock.Today, clock.UtcNow);
+        return SmsLetter.Print(DocumentService.GymInfo(settings), sender, templates.Select(t => ToDto(t, false)).ToList(), clock.UtcNow);
     }
 
     internal static SmsTemplateDto ToDto(SmsTemplate t, bool isUsed) =>

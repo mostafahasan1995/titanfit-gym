@@ -64,15 +64,15 @@ internal static class AdminMessages
         new("messages-settings-advanced", SettingsId, view => ((MessageSettingsPage)view).AdvancedForSmokeAsync()),
 
         // The state after the installation: off, in test mode, nothing filled in.
-        new("messages-fresh-settings", SettingsId, FreshAsync),
-        new("messages-fresh-send", SendId, FreshAsync),
-        new("messages-fresh-log", LogId, FreshAsync),
+        new("messages-fresh-settings", SettingsId, view => FreshAsync(view, page => ((MessageSettingsPage)page).FreshForSmokeAsync())),
+        new("messages-fresh-send", SendId, view => FreshAsync(view, page => page.OnShownAsync(CancellationToken.None))),
+        new("messages-fresh-log", LogId, view => FreshAsync(view, page => ((MessageLogPage)page).ShowForSmokeAsync(null))),
     ];
 
-    private static Task FreshAsync(System.Windows.FrameworkElement view)
+    private static Task FreshAsync(System.Windows.FrameworkElement view, Func<PageView, Task> show)
     {
         var page = (PageView)view;
         (page.Context.Api as SampleGymApi)?.UseFreshMessages();
-        return page.OnShownAsync(CancellationToken.None);
+        return show(page);
     }
 }

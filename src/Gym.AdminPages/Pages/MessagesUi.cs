@@ -164,8 +164,36 @@ internal static class MessagesUi
     public static Border Bubble(string text)
     {
         var block = new TextBlock();
-        BidiText.SetText(block, text);
+        ShowMessage(block, text);
         return Bubble(block);
+    }
+
+    /// <summary>The text of a message in its own direction, also when the program is in the other language.</summary>
+    public static void ShowMessage(TextBlock block, string text)
+    {
+        block.Text = text;
+        block.FlowDirection = DirectionOf(text);
+    }
+
+    /// <summary>An input for the text of a message: it follows the direction of what is typed.</summary>
+    public static TextBox MessageInput(TextBox box)
+    {
+        box.Padding = LongTextPadding;
+        void Follow()
+        {
+            if (box.Text.Length == 0)
+            {
+                box.ClearValue(FrameworkElement.FlowDirectionProperty);
+            }
+            else
+            {
+                box.FlowDirection = DirectionOf(box.Text);
+            }
+        }
+
+        box.TextChanged += (_, _) => Follow();
+        Follow();
+        return box;
     }
 
     /// <summary>What Syriatel answered: read only, but it can be selected and copied.</summary>
@@ -180,7 +208,12 @@ internal static class MessagesUi
         FontSize = 13,
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         VerticalContentAlignment = VerticalAlignment.Top,
+        Padding = LongTextPadding,
     };
+
+    private static Thickness LongTextPadding => new(14, 10, 14, 10);
+
+    private static FlowDirection DirectionOf(string text) => BidiText.HasRtl(text) ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
 
     /// <summary>A name and its value on one line.</summary>
     public static Grid Line(LocalText name, string value, bool leftToRight = false)
