@@ -66,6 +66,12 @@ public sealed class MemberEditService(GymDbContext db, GymClock clock)
             before = before with { Fields = await CustomFieldValues.OfMemberAsync(db, id, ct) };
         }
 
+        // "No messages" likewise: only an edit that sets it (an older app does not know it).
+        if (request.NoMessages is not null)
+        {
+            before = before with { NoMessages = member.NoMessages };
+        }
+
         var previous = JsonSerializer.Serialize(before, GymJson.Options);
         // The edits applied after the version this edit was made on, from another PC (by its database id, not its name:
         // two PCs may both be called "Reception 1"). An edit of the same PC built on its own earlier edit is no conflict.

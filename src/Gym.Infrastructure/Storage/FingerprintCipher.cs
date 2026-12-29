@@ -34,6 +34,7 @@ public sealed class FingerprintCipher
     public const string OldKeyPattern = "fingerprints-old-*.key";
 
     private static readonly byte[] Magic = "TFE1"u8.ToArray();
+    private static readonly byte[] SecretMagic = "TFS1"u8.ToArray();
     private static readonly byte[] Entropy = "TitanFit fingerprint templates v1"u8.ToArray();
 
     private readonly string? keysPath;
@@ -112,6 +113,58 @@ public sealed class FingerprintCipher
 
         return null;
     }
+
+    /// <summary>
+    /// A short secret (v0.9: Syriatel's password), stored as <c>TFS1</c> + nonce + tag + ciphertext. Its key is derived from
+    /// the current key for this <paramref name="purpose"/> only (HKDF), so it lives and moves with the same key ring: the copy
+    /// next to every backup, the export and the import.
+    /// </summary>
+    public byte[] ProtectText(string text, string purpose)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentException.ThrowIfNullOrEmpty(purpose);
+        var plain = System.Text.Encoding.UTF8.GetBytes(text);
+        var stored = new byte[Overhead + plain.Length];
+        SecretMagic.CopyTo(stored, 0);
+        var nonce = stored.AsSpan(SecretMagic.Length, NonceBytes);
+        RandomNumberGenerator.Fill(nonce);
+        using var aes = new AesGcm(SecretKey(ring.Current, purpose), TagBytes);
+        aes.Encrypt(nonce, plain, stored.AsSpan(Overhead), stored.AsSpan(SecretMagic.Length + NonceBytes, TagBytes), SecretMagic);
+        return stored;
+    }
+
+    /// <summary>The secret of <see cref="ProtectText"/>, or null when no key of this server reads it (another PC's backup).</summary>
+    public string? TryUnprotectText(byte[]? stored, string purpose)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(purpose);
+        if (stored is not { Length: >= Overhead } || !stored.AsSpan(0, SecretMagic.Length).SequenceEqual(SecretMagic))
+        {
+            return null;
+        }
+
+        var keys = ring;
+        foreach (var key in keys.Older.Prepend(keys.Current))
+        {
+            var plain = new byte[stored.Length - Overhead];
+            try
+            {
+                using var aes = new AesGcm(SecretKey(key, purpose), TagBytes);
+                aes.Decrypt(
+                    stored.AsSpan(SecretMagic.Length, NonceBytes), stored.AsSpan(Overhead),
+                    stored.AsSpan(SecretMagic.Length + NonceBytes, TagBytes), plain, SecretMagic);
+                return System.Text.Encoding.UTF8.GetString(plain);
+            }
+            catch (CryptographicException)
+            {
+                // Not with this key: the next one.
+            }
+        }
+
+        return null;
+    }
+
+    private static byte[] SecretKey(byte[] key, string purpose) =>
+        HKDF.DeriveKey(HashAlgorithmName.SHA256, key, KeyBytes, info: System.Text.Encoding.UTF8.GetBytes("TitanFit secret: " + purpose));
 
     /// <summary>The current key as a portable file (<see cref="FingerprintKeyFile"/>).</summary>
     public byte[] ExportKeyFile(DateTime createdAt) => FingerprintKeyFile.Write(ring.Current, createdAt);

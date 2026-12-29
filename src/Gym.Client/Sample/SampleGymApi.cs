@@ -220,6 +220,7 @@ public sealed partial class SampleGymApi : IGymApi
         row.NationalNo = request.NationalNo;
         row.Phone = request.Phone?.Replace(" ", "", StringComparison.Ordinal);
         row.Notes = request.Notes;
+        row.NoMessages = request.NoMessages ?? row.NoMessages;
         row.Type = request.Type;
         SetMemberFields(id, request.Fields);
         Live.PublishMemberChanged(new MemberChangedEvent(id, MemberChangeKind.Updated));
@@ -1091,7 +1092,8 @@ public sealed partial class SampleGymApi : IGymApi
         FingerprintCount: fingerprints.Count(f => f.MemberId == m.Id),
         Deleted: m.Deleted,
         Fields: MemberFields(m.Id),
-        UnpaidVisits: UnpaidOf(m.Id));
+        UnpaidVisits: UnpaidOf(m.Id),
+        NoMessages: m.NoMessages);
 
     /// <summary>The days a member came after his membership ended (the server's rule), or null.</summary>
     private UnpaidVisitsDto? UnpaidOf(Guid memberId) =>
@@ -1303,6 +1305,8 @@ public sealed partial class SampleGymApi : IGymApi
         public string? Phone { get; set; }
 
         public string? Notes { get; set; }
+
+        public bool NoMessages { get; set; }
 
         public bool HasPhoto { get; set; }
 

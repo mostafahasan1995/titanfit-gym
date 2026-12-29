@@ -36,7 +36,7 @@ public static class DbErrors
         "ux_fingerprints_staff_finger" or "ux_fingerprints_member_finger" => new("duplicate_fingerprint", "This finger is already enrolled."),
         "ux_cash_movements_reverses" => new("already_cancelled", "This was already cancelled."),
         "ux_vouchers_request" or "ux_purchases_request" or "ux_cash_transfers_request" or "ux_stock_documents_request" or "ux_refunds_request"
-            or "ux_cash_collections_request" =>
+            or "ux_cash_collections_request" or "ux_sms_batches_request" =>
             new("duplicate_request", "This was already recorded."),
         _ => new("duplicate", "The data conflicts with an existing record."),
     };

@@ -26,7 +26,8 @@ public sealed record MemberDto(
     int FingerprintCount = 0,
     DeletedInfoDto? Deleted = null,
     IReadOnlyList<CustomFieldValueDto>? Fields = null,
-    UnpaidVisitsDto? UnpaidVisits = null)
+    UnpaidVisitsDto? UnpaidVisits = null,
+    bool NoMessages = false)
 {
     /// <summary>Deleted (soft, H2): hidden from searches, refused at check-in, Restore brings him back.</summary>
     public bool IsDeleted => Deleted is not null;
@@ -68,6 +69,7 @@ public sealed record CreateMemberRequest(
     PaymentRequest? Payment = null,
     IReadOnlyList<CustomFieldValueDto>? Fields = null);
 
+/// <param name="NoMessages">He wants no messages on his phone; null keeps what is stored (an app from before v0.9).</param>
 public sealed record UpdateMemberRequest(
     string FirstName,
     string LastName,
@@ -80,7 +82,8 @@ public sealed record UpdateMemberRequest(
     string? Notes = null,
     MemberType Type = MemberType.Regular,
     long? BaseVersion = null,
-    IReadOnlyList<CustomFieldValueDto>? Fields = null);
+    IReadOnlyList<CustomFieldValueDto>? Fields = null,
+    bool? NoMessages = null);
 
 /// <param name="StartDate">
 /// The start day shown on the screen: the first unpaid visit, or today when that was chosen. Used only between the day after

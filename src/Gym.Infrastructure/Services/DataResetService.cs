@@ -58,6 +58,10 @@ public static class DataResetPlan
         new("stock_documents"),
         new("month_closes"),
 
+        // The messages sent to the members (v0.9).
+        new("sms_messages"),
+        new("sms_batches"),
+
         // Members with everything that hangs on them: acceptances of the documents, fingerprints, custom field values,
         // check-ins, payments (memberships and private training), trainer links.
         new("document_acceptances", "member_id IS NOT NULL"),
@@ -100,7 +104,8 @@ public static class DataResetPlan
     /// The setup that stays: staff and their logins, positions and pay terms, permissions, work shifts, cards, pay extras,
     /// plans, items and categories, settings and gym hours, exchange rates and currency changes, the lists and custom
     /// field definitions (and the staff's values), the pay rules, document templates and staff contracts, the audit log. A1:
-    /// the sections, cash boxes, warehouses, suppliers (their opening balance becomes 0) and item costs.
+    /// the sections, cash boxes, warehouses, suppliers (their opening balance becomes 0) and item costs. v0.9: the messages'
+    /// templates, automatic messages and settings.
     /// The staff's fingerprints and document acceptances stay too (only the members' rows of those tables go).
     /// </summary>
     public static IReadOnlyList<string> Kept { get; } =
@@ -110,6 +115,7 @@ public static class DataResetPlan
         "currency_changes", "pay_item_types", "pay_rules", "leave_types", "payment_methods", "custom_field_definitions",
         "expense_categories", "document_templates", "document_template_versions", "staff_contracts", "audit_log",
         "sync_meta", "sections", "cash_boxes", "warehouses", "suppliers", "product_costs",
+        "sms_templates", "sms_rules", "sms_settings",
     ];
 
     /// <summary>Server bookkeeping emptied at the end: the deletes above leave a tombstone per row, useless after the new epoch.</summary>

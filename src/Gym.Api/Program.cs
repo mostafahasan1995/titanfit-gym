@@ -4,6 +4,7 @@ using Gym.Api.Backups;
 using Gym.Api.Discovery;
 using Gym.Api.Endpoints;
 using Gym.Api.Live;
+using Gym.Api.Messages;
 using Gym.Api.Updates;
 using Gym.Infrastructure.Backups;
 using Gym.Infrastructure.Storage;
@@ -20,6 +21,8 @@ using Microsoft.Extensions.Hosting.WindowsServices;
 //                                Storage:DataPath/backup-settings.json. Backup:PgDumpPath overrides where pg_dump is.
 //   Updates:ScheduleEnabled      the daily look for a new release (default true); the gym's choices are in
 //                                Storage:DataPath/update-settings.json
+//   Messages:WorkerEnabled       the messages to the members' phones in the background (default true; off and in test mode
+//                                until the manager changes the message settings)
 // The server installer writes the machine values (connection string, data path) to %ProgramData%\TitanFit\server.json.
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
@@ -50,6 +53,10 @@ builder.Services.AddSingleton<IUpdateTask, WindowsUpdateTask>();
 builder.Services.AddSingleton<UpdateHold>();
 builder.Services.AddSingleton<UpdateCenter>();
 builder.Services.AddHostedService<UpdateScheduler>();
+
+// The messages: only this PC talks to Syriatel.
+builder.Services.Configure<SmsOptions>(builder.Configuration.GetSection(SmsOptions.SectionName));
+builder.Services.AddHostedService<SmsWorker>();
 
 // H2: the server's stable id and the LAN discovery answer on UDP 5081.
 builder.Services.AddSingleton<ServerIdentity>();

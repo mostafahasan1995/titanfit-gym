@@ -67,6 +67,7 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
         var member = await FindAsync(id, ct);
         ApplyDetails(member, request.FirstName, request.LastName, request.FatherName, request.MotherName,
             request.BirthDate, request.BirthPlace, request.NationalNo, request.Phone, request.Notes);
+        member.NoMessages = request.NoMessages ?? member.NoMessages;
         var type = Guard.Defined(request.Type, "Member type");
         if (type != member.Type)
         {
@@ -112,7 +113,8 @@ public sealed class MemberService(GymDbContext db, GymClock clock, SettingsServi
                 ? new DeletedInfoDto(deletedAt, m.DeletedById, m.DeletedById is { } by ? await db.Staff.AsNoTracking().Where(s => s.Id == by).Select(s => s.FullName).FirstOrDefaultAsync(ct) : null, m.DeleteNote)
                 : null,
             await CustomFieldValues.OfMemberAsync(db, id, ct),
-            (await UnpaidVisitQueries.OfMemberAsync(db, clock, id, row.MembershipEnd, ct)).ToDto());
+            (await UnpaidVisitQueries.OfMemberAsync(db, clock, id, row.MembershipEnd, ct)).ToDto(),
+            m.NoMessages);
     }
 
     /// <summary>The members who came after their membership ended and did not renew, most days first.</summary>

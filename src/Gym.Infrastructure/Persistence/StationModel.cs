@@ -73,6 +73,7 @@ internal static class GymEntityTypes
         typeof(Warehouse), typeof(StockDocument), typeof(StockDocumentLine), typeof(ProductCost), typeof(Supplier), typeof(Purchase),
         typeof(PurchaseLine), typeof(Person), typeof(DebtMovement), typeof(PayrollDebt), typeof(Refund), typeof(RefundLine),
         typeof(CashCollection), typeof(CashCollectionLine),
+        typeof(SmsSettings), typeof(SmsTemplate), typeof(SmsRule), typeof(SmsBatch), typeof(SmsMessage),
     ];
 }
 

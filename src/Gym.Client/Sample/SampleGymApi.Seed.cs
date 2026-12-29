@@ -185,6 +185,7 @@ public sealed partial class SampleGymApi
         SeedDocuments();
         SeedStaffPhotos();
         SeedAccounting();
+        SeedMessages();
     }
 
     private void SeedCafeteria(Random random)

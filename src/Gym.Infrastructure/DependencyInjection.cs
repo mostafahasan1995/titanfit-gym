@@ -66,6 +66,16 @@ public static class DependencyInjection
         services.AddScoped<PayRuleService>();
         services.AddScoped<DocumentService>();
         services.AddScoped<ContractService>();
+
+        // The messages (v0.9): the call to Syriatel is one object of the server, the rest per request.
+        services.AddOptions<SmsOptions>();
+        services.TryAddSingleton<SmsCaller>();
+        services.AddScoped<SmsSettingsService>();
+        services.AddScoped<SmsTemplateService>();
+        services.AddScoped<SmsSendService>();
+        services.AddScoped<SmsRuleService>();
+        services.AddScoped<SmsLogService>();
+        services.AddScoped<SmsQueue>();
         return services;
     }
 

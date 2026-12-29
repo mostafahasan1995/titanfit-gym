@@ -205,6 +205,14 @@ public static class PermissionNames
     /// <summary>The staff contracts: create, edit a draft, sign, renew, end, print.</summary>
     public const string DocumentsContracts = "documents.contracts";
 
+    // Messages
+
+    /// <summary>Send messages to the members' phones, and their log.</summary>
+    public const string MessagesSend = "messages.send";
+
+    /// <summary>The messages' templates, automatic messages and settings (with Syriatel's user name and password).</summary>
+    public const string MessagesManage = "messages.manage";
+
     /// <summary>The H1 Reception role's names, in the order the H1 Permissions page lists them (the compatibility endpoint).</summary>
     public static IReadOnlyList<string> Reception { get; } =
         [CheckIn, MembersView, MembersCreate, MembersRenew, MembersEdit, MembersQr, PrivateTrainers, StaffAttendance];
@@ -268,6 +276,7 @@ public static class PermissionCatalog
     public const string GroupFinance = "finance";
     public const string GroupAccounting = "accounting";
     public const string GroupDocuments = "documents";
+    public const string GroupMessages = "messages";
 
     public static IReadOnlyList<PermissionInfo> All { get; } =
     [
@@ -337,6 +346,9 @@ public static class PermissionCatalog
 
         new(PermissionNames.Documents, PermissionApp.Admin, GroupDocuments, "Documents: templates, printing, acceptances", "الوثائق: النماذج والطباعة والموافقات"),
         new(PermissionNames.DocumentsContracts, PermissionApp.Admin, GroupDocuments, "Staff contracts", "عقود الموظفين"),
+
+        new(PermissionNames.MessagesSend, PermissionApp.Admin, GroupMessages, "Send messages to members, and the log", "إرسال رسائل للمشتركين والسجل"),
+        new(PermissionNames.MessagesManage, PermissionApp.Admin, GroupMessages, "Message templates, automatic messages and settings", "قوالب الرسائل والرسائل التلقائية وإعداداتها"),
     ];
 
     public static IReadOnlyList<string> Names { get; } = All.Select(p => p.Name).ToList();

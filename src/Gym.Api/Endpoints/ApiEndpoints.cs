@@ -23,5 +23,6 @@ internal static class ApiEndpoints
         api.MapListEndpoints();
         api.MapDocumentEndpoints();
         api.MapAccountingEndpoints();
+        api.MapMessageEndpoints();
     }
 }

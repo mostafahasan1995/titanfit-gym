@@ -37,6 +37,9 @@ public class Member
 
     public string? Notes { get; set; }
 
+    /// <summary>He wants no messages on his phone (v0.9): neither sent by hand nor automatic.</summary>
+    public bool NoMessages { get; set; }
+
     /// <summary>File name of the photo in the server's photo folder, or null.</summary>
     public string? PhotoFile { get; set; }
 

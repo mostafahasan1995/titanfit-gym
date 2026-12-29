@@ -25,6 +25,17 @@ public static class AuditActions
 
     /// <summary>A paid payroll cancelled (the entity id is <c>yyyy-MM</c>).</summary>
     public const string PayrollCancel = "payroll.cancel";
+
+    /// <summary>v0.9, the messages: settings (never the password), a template, an automatic message, a sending, a file of numbers…</summary>
+    public const string MessageSettings = "messages.settings";
+    public const string MessageCertificate = "messages.certificate";
+    public const string MessageTemplate = "messages.template";
+    public const string MessageTemplateDelete = "messages.template-delete";
+    public const string MessageRule = "messages.rule";
+    public const string MessageSend = "messages.send";
+    public const string MessageResend = "messages.resend";
+    public const string MessageCancel = "messages.cancel";
+    public const string MessageNumbers = "messages.numbers";
 }
 
 /// <summary>What <see cref="AuditEntry.Entity"/> says (H2).</summary>
@@ -41,6 +52,9 @@ public static class AuditEntities
     public const string Month = "month";
     public const string Expense = "expense";
     public const string Payroll = "payroll";
+
+    /// <summary>v0.9.</summary>
+    public const string Messages = "messages";
 }
 
 /// <summary>The detail of <see cref="AuditActions.RenewalStart"/>: <c>start=2026-12-28;rule=2026-12-21;days=3</c>.</summary>
