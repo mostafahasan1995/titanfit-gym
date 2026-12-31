@@ -17,11 +17,7 @@ public sealed class NewMemberPlanTests
         var chosen = new List<int>();
         var cards = NewMemberPage.PlanCards(Plans, 1, AppLanguage.English, enabled: true, plan => chosen.Add(plan.Id));
 
-        // As on the page: the cards are the source of an ItemsControl, laid out.
-        var list = new ItemsControl { ItemsSource = cards };
-        list.Measure(new Size(800, 600));
-        list.Arrange(new Rect(0, 0, 800, 600));
-        Assert.All(cards, card => Assert.True(list.IsAncestorOf(card)));
+        Show(cards);
         Assert.Equal([1], Checked());
 
         foreach (var (press, id) in new[] { (1, 2), (2, 3), (0, 1), (1, 2) })
@@ -35,4 +31,35 @@ public sealed class NewMemberPlanTests
 
         int[] Checked() => [.. cards.Where(card => card.IsChecked == true).Select(card => ((PlanDto)card.Tag).Id)];
     });
+
+    /// <summary>What was wrong until 0.9.0, so that the test above is known to see it.</summary>
+    [Fact]
+    public void Without_the_group_name_every_pressed_card_stays_chosen() => Sta.Run(() =>
+    {
+        var cards = NewMemberPage.PlanCards(Plans, 1, AppLanguage.English, enabled: true, _ => { });
+        foreach (var card in cards)
+        {
+            card.GroupName = "";
+        }
+
+        Show(cards);
+        cards[1].IsChecked = true;
+
+        Assert.True(cards[0].IsChecked);
+        Assert.True(cards[1].IsChecked);
+    });
+
+    /// <summary>As on the page: the cards are the source of an ItemsControl, laid out (no theme in the tests, so with its own template).</summary>
+    private static void Show(IReadOnlyList<RadioButton> cards)
+    {
+        var list = new ItemsControl
+        {
+            Template = new ControlTemplate(typeof(ItemsControl)) { VisualTree = new FrameworkElementFactory(typeof(ItemsPresenter)) },
+            ItemsSource = cards,
+        };
+        list.Measure(new Size(800, 600));
+        list.Arrange(new Rect(0, 0, 800, 600));
+        list.UpdateLayout();
+        Assert.All(cards, card => Assert.True(card.IsDescendantOf(list)));
+    }
 }
