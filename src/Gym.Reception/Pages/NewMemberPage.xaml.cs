@@ -381,7 +381,21 @@ public partial class NewMemberPage : PageView, IUnfinishedWork
 
     private void BuildPlanChoices()
     {
-        var language = Context.Language;
+        PlanChoices.ItemsSource = PlanCards(plans, selectedPlan?.Id, Context.Language, saved is null, plan =>
+        {
+            selectedPlan = plan;
+            UpdateSummary();
+        });
+    }
+
+    /// <summary>
+    /// One card per plan, one chosen at a time. The group name is needed: cards given to an ItemsControl as its source have
+    /// no logical parent, and without one WPF does not know that they belong together. Until 0.9.0 every card that was
+    /// pressed stayed chosen, and going back to an earlier one did nothing.
+    /// </summary>
+    internal static IReadOnlyList<RadioButton> PlanCards(
+        IReadOnlyList<PlanDto> plans, int? selectedId, AppLanguage language, bool enabled, Action<PlanDto> choose)
+    {
         var buttons = new List<RadioButton>();
         foreach (var plan in plans)
         {
@@ -389,18 +403,14 @@ public partial class NewMemberPage : PageView, IUnfinishedWork
             content.Children.Add(new TextBlock { Text = PlanLengthText.Days(plan.Days, language), FontWeight = FontWeights.SemiBold, FontSize = 15 });
             content.Children.Add(new MoneyText { Amount = plan.Price, FontSize = 14, Margin = new Thickness(0, 4, 0, 0) });
             content.Children.Add(new SypText { Amount = plan.Price, FontSize = 12, Margin = new Thickness(0, 2, 0, 0) });
-            var button = new RadioButton { Content = content, Margin = new Thickness(0, 0, 8, 8), Tag = plan, IsEnabled = saved is null };
+            var button = new RadioButton { Content = content, GroupName = "NewMemberPlan", Margin = new Thickness(0, 0, 8, 8), Tag = plan, IsEnabled = enabled };
             button.SetResourceReference(StyleProperty, "Choice.Card");
-            button.IsChecked = plan.Id == selectedPlan?.Id;
-            button.Checked += (_, _) =>
-            {
-                selectedPlan = plan;
-                UpdateSummary();
-            };
+            button.IsChecked = plan.Id == selectedId;
+            button.Checked += (_, _) => choose(plan);
             buttons.Add(button);
         }
 
-        PlanChoices.ItemsSource = buttons;
+        return buttons;
     }
 
     private void OnTypeChecked(object sender, RoutedEventArgs e)

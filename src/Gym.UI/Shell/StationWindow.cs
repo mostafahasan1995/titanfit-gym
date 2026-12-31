@@ -222,7 +222,7 @@ public sealed partial class StationWindow : Window
         }
 
         var view = new ServerSettingsView(
-            services, Settings, App.DefaultStationName, FindsServerOnLan ? new Func<Task>(FindInsteadAsync) : null, FindsServerOnLan ? await SectionsAsync().ConfigureAwait(true) : null);
+            services, Settings, App.App, App.DefaultStationName, FindsServerOnLan ? new Func<Task>(FindInsteadAsync) : null, FindsServerOnLan ? await SectionsAsync().ConfigureAwait(true) : null);
         var saved = await Overlay.ShowDialogAsync(new DialogRequest
         {
             Title = CommonText.ServerSettings,
@@ -408,8 +408,9 @@ public sealed partial class StationWindow : Window
             if (api is ILocalFirstApi placed)
             {
                 // A1: another section: the open page shows its box and stock at once.
-                var moved = placed.SectionId != Settings.SectionId;
-                placed.SectionId = Settings.SectionId;
+                var section = Settings.SectionOf(App.App);
+                var moved = placed.SectionId != section;
+                placed.SectionId = section;
                 if (moved && Shell is { CurrentPage: { } page } open)
                 {
                     await open.ShowPageAsync(page).ConfigureAwait(true);

@@ -114,6 +114,43 @@ public sealed class StationSettingsTests : IDisposable
     }
 
     [Fact]
+    public void The_bars_section_from_0_9_0_is_the_cafeteria_apps_and_never_the_receptions()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, """{ "serverUrl": "http://localhost:5080", "sectionId": 2 }""");
+
+        var settings = new StationSettingsStore(FilePath).Load();
+
+        Assert.Equal(2, settings.SectionOf(GymApp.Cafeteria));
+        Assert.Null(settings.SectionOf(GymApp.Reception));
+        Assert.Null(settings.SectionOf(GymApp.Admin));
+    }
+
+    [Fact]
+    public void Two_open_apps_do_not_overwrite_each_others_section()
+    {
+        new StationSettingsStore(FilePath).Save(new StationSettings { ServerUrl = "http://localhost:5080" });
+        var reception = new StationSettingsStore(FilePath) { App = GymApp.Reception };
+        var cafeteria = new StationSettingsStore(FilePath) { App = GymApp.Cafeteria };
+        var admin = new StationSettingsStore(FilePath) { App = GymApp.Admin };
+        var (atReception, atCafeteria, atAdmin) = (reception.Load(), cafeteria.Load(), admin.Load());
+
+        cafeteria.Save(atCafeteria.WithSection(GymApp.Cafeteria, 2));
+        reception.Save(atReception with { Language = AppLanguage.Arabic });
+        Assert.Equal((2, null), Sections());
+
+        reception.Save(atReception.WithSection(GymApp.Reception, 7));
+        cafeteria.Save(atCafeteria.WithSection(GymApp.Cafeteria, 3));
+        admin.Save(atAdmin);
+        Assert.Equal((3, 7), Sections());
+
+        cafeteria.Save(atCafeteria.WithSection(GymApp.Cafeteria, null));
+        Assert.Equal((null, 7), Sections());
+
+        (int?, int?) Sections() => (admin.Load().SectionId, admin.Load().ReceptionSectionId);
+    }
+
+    [Fact]
     public void Saving_over_a_longer_file_from_the_setup_keeps_the_other_settings_and_no_old_text()
     {
         // station.json as Windows PowerShell writes it (station-config.ps1, wide indentation), longer than the new one.

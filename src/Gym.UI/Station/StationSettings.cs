@@ -24,11 +24,16 @@ public sealed record StationSettings
     public string? StationName { get; init; }
 
     /// <summary>
-    /// A1: the section this PC works for (Reception, Bar, Cafeteria or one the manager added): its cash box and warehouse.
-    /// Missing = the app's own section (Reception or Cafeteria), as before.
+    /// A1: the section the Cafeteria app on this PC sells for (Bar, Cafeteria or one the manager added): its cash box and
+    /// warehouse. Missing = Cafeteria. Until 0.9.0 the Reception app followed it too, so trying the bar on the reception's PC
+    /// put the subscriptions into the bar's box; Reception has its own now (<see cref="ReceptionSectionId"/>).
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? SectionId { get; init; }
+
+    /// <summary>The section the Reception app on this PC works for. Missing = Reception.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ReceptionSectionId { get; init; }
 
     /// <summary>UI language at start. The EN / عربي switch saves the last choice here.</summary>
     [JsonConverter(typeof(LanguageCodeConverter))]
@@ -74,6 +79,21 @@ public sealed record StationSettings
     /// <summary>The same for the Reception app.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DateOnly? ReceptionNoticeDay { get; init; }
+
+    /// <summary>The section <paramref name="app"/> works for on this PC, or null for the app's own.</summary>
+    public int? SectionOf(Shell.GymApp app) => app switch
+    {
+        Shell.GymApp.Reception => ReceptionSectionId,
+        Shell.GymApp.Cafeteria => SectionId,
+        _ => null,
+    };
+
+    public StationSettings WithSection(Shell.GymApp app, int? sectionId) => app switch
+    {
+        Shell.GymApp.Reception => this with { ReceptionSectionId = sectionId },
+        Shell.GymApp.Cafeteria => this with { SectionId = sectionId },
+        _ => this,
+    };
 
     /// <summary>The day <paramref name="app"/> last showed its notice here, or null.</summary>
     public DateOnly? NoticeDayOf(Shell.GymApp app) => app switch
@@ -198,6 +218,12 @@ public sealed class StationSettingsStore(string filePath)
 
     public string FilePath { get; } = filePath;
 
+    /// <summary>
+    /// The app that saves. Reception and Cafeteria can be open together, each with the settings it read at its start: a save
+    /// keeps the section the other app has in the file. Null: everything is written as given.
+    /// </summary>
+    public Shell.GymApp? App { get; init; }
+
     /// <summary>False on the first run (no file yet): the app asks for the server address.</summary>
     public bool Exists => File.Exists(FilePath);
 
@@ -233,6 +259,12 @@ public sealed class StationSettingsStore(string filePath)
         if (!string.IsNullOrEmpty(folder))
         {
             Directory.CreateDirectory(folder);
+        }
+
+        if (App is { } app && File.Exists(FilePath))
+        {
+            var there = Load().WithSection(app, settings.SectionOf(app));
+            settings = settings with { SectionId = there.SectionId, ReceptionSectionId = there.ReceptionSectionId };
         }
 
         var bytes = JsonSerializer.SerializeToUtf8Bytes(settings, Json);

@@ -8,7 +8,7 @@ public static class StationSectionText
 {
     public static LocalText Section { get; } = new("This PC's section", "قسم هذا الجهاز");
 
-    public static LocalText SectionHint { get; } = new("Sales, payments and shifts on this PC use this section's cash box and warehouse.", "مبيعات هذا الجهاز ودفعاته وورديته تُسجَّل على صندوق هذا القسم ومستودعه.");
+    public static LocalText SectionHint { get; } = new("For this app only: its sales, payments and shifts on this PC use this section's cash box and warehouse.", "لهذا البرنامج فقط: مبيعاته ودفعاته وورديته على هذا الجهاز تُسجَّل على صندوق هذا القسم ومستودعه.");
 
     public static LocalText Default { get; } = new("As the app (default)", "حسب التطبيق (الافتراضي)");
 

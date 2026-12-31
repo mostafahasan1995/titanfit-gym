@@ -38,7 +38,7 @@ public sealed class StationServices
     /// </summary>
     public static StationServices ForServer(string? settingsPath = null, AppDefinition? app = null) => new()
     {
-        Store = new StationSettingsStore(settingsPath ?? StationSettingsStore.DefaultPath),
+        Store = new StationSettingsStore(settingsPath ?? StationSettingsStore.DefaultPath) { App = app?.App },
         CreateApi = settings =>
         {
             if (app?.OpenLocalFirst is not { } open)
@@ -49,7 +49,7 @@ public sealed class StationServices
             // H2: the station finds its server again on the LAN by this id when the address stops answering.
             var local = open(settings);
             local.ServerId = settings.ServerId;
-            local.SectionId = settings.SectionId;
+            local.SectionId = settings.SectionOf(app.App);
             return local;
         },
         CreateLive = api =>

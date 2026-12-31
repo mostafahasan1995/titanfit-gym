@@ -13,12 +13,14 @@ public partial class ServerSettingsView : UserControl
 {
     private readonly StationServices services;
     private readonly StationSettings current;
+    private readonly GymApp app;
     private readonly string defaultStationName;
     private readonly Func<Task>? findServer;
 
+    /// <param name="app">The app that is open: the section is chosen for it alone.</param>
     /// <param name="sections">A1: the sections this PC can work for (Reception and Cafeteria); null hides the field.</param>
     /// <param name="findServer">Opens the server picker instead of this dialog (Reception and Cafeteria); null hides the button.</param>
-    internal ServerSettingsView(StationServices services, StationSettings current, string defaultStationName, Func<Task>? findServer = null,
+    internal ServerSettingsView(StationServices services, StationSettings current, GymApp app, string defaultStationName, Func<Task>? findServer = null,
         IReadOnlyList<Gym.Contracts.SectionDto>? sections = null)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -26,6 +28,7 @@ public partial class ServerSettingsView : UserControl
         InitializeComponent();
         this.services = services;
         this.current = current;
+        this.app = app;
         this.defaultStationName = defaultStationName;
         this.findServer = findServer;
         FindPanel.Visibility = findServer is null ? Visibility.Collapsed : Visibility.Visible;
@@ -37,11 +40,12 @@ public partial class ServerSettingsView : UserControl
         if (sections is not null)
         {
             SectionField.Visibility = Visibility.Visible;
-            foreach (var choice in StationSections.Choices(sections, current.SectionId, UiLanguage.Current))
+            var section = current.SectionOf(app);
+            foreach (var choice in StationSections.Choices(sections, section, UiLanguage.Current))
             {
                 var item = new ComboBoxItem { Content = choice.Name, Tag = choice.Id };
                 SectionBox.Items.Add(item);
-                if (choice.Id == current.SectionId)
+                if (choice.Id == section)
                 {
                     SectionBox.SelectedItem = item;
                 }
@@ -90,12 +94,16 @@ public partial class ServerSettingsView : UserControl
         {
             ServerUrl = url,
             StationName = station.Length == 0 || station == defaultStationName ? null : station,
-            SectionId = SectionField.Visibility == Visibility.Visible ? (SectionBox.SelectedItem as ComboBoxItem)?.Tag as int? : current.SectionId,
             Language = UiLanguage.Current,
             Theme = UiTheme.Current,
             ReducedMotion = ReduceMotionBox.IsChecked == true,
             SoundMuted = SoundService.IsMuted,
         };
+        if (SectionField.Visibility == Visibility.Visible)
+        {
+            updated = updated.WithSection(app, (SectionBox.SelectedItem as ComboBoxItem)?.Tag as int?);
+        }
+
         if (!services.IsSample)
         {
             try
